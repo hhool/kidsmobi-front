@@ -85,8 +85,12 @@ async function main() {
   if (!full) {
     const added = urls.filter((u) => !prev.has(u));
     const removed = [...prev].filter((u) => !urls.includes(u));
-    toSubmit = added;
-    console.log(`delta: +${added.length} added, -${removed.length} removed (previous ${prev.size})`);
+    // --force means "resubmit the whole sitemap even when nothing changed".
+    // It used to leave toSubmit as the empty delta, so the run printed
+    // "Nothing to submit" while claiming to force — a retry path that could
+    // never retry (the hub rejects everything until key verification settles).
+    toSubmit = force ? urls : added;
+    console.log(`delta: +${added.length} added, -${removed.length} removed (previous ${prev.size})${force ? ' [force: resubmitting all]' : ''}`);
     if (added.length === 0 && removed.length === 0 && !force) {
       console.log('No changes since last submission. Use --force to resubmit all, or --full.');
       return;
