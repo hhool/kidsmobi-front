@@ -58,9 +58,16 @@ import { DEFAULT_CMS_PAGE_BLUEPRINT } from "../src/lib/cmsSectionSeo";
 import { guidesCategoryCanonicalPath } from "../src/lib/canonicalPath";
 
 const ROOT = process.env.CHECK_SPA_CANONICALS_ROOT || "dist";
-// Expected origin must follow the deployment; hardcoding the old domain made
-// this guard permanently red after a domain migration.
-const ORIGIN = (process.env.SITE_ORIGIN || "https://balancebiketoddler.com").replace(/\/$/, "");
+// Expected origin must follow the deployment. The comment here used to explain
+// that hardcoding the old domain made the guard permanently red after a domain
+// migration, while the default on the next line still WAS that old domain. On
+// an env-less run (the local case, and any CI job without SITE_ORIGIN) every
+// expected canonical was "https://balancebiketoddler.comhttps://kidstravellab.com/…"
+// — the old origin prepended to a route that already carried the new one, i.e.
+// the guard failed 238 routes for a reason that did not exist in the artifact.
+// Default now matches what the build produces; the legacy value stays reachable
+// via SITE_ORIGIN for anyone auditing an old build.
+const ORIGIN = (process.env.SITE_ORIGIN || "https://kidstravellab.com").replace(/\/$/, "");
 
 const ASSET_PATHS = [
   AGE_PATH,
