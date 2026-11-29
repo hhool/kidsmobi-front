@@ -56,6 +56,7 @@ import {
   type GuidesCompositeCopy,
 } from "../lib/guidesCompositePage";
 import type { GuidesTopicPageId } from "../lib/guidesTopicPages";
+import SectionFaq from "./SectionFaq";
 
 /**
  * Local mirror of App.tsx's langPath(): the guides family is translated, so a
@@ -1556,6 +1557,15 @@ export default function GuidesSection({
               // Anything the static page publishes must therefore be rendered
               // by the SPA too — suppressing the wizard <h1> here is not
               // enough, it leaves the hydrated page with no <h1> at all.
+              //
+              // That applies to the Q&A as well, and it did not: these pages
+              // publish a two-question FAQPage (built from GUIDES_TOPIC_PAGES
+              // in scripts/prerender-pages.ts) while the SPA showed none of it.
+              // Nothing else in this component substitutes for it - the
+              // `faqData` array at the top of the file is a different set of
+              // six general bike questions and is not rendered anywhere. One
+              // module already owns the pairs; this renders that module, not a
+              // copy of it.
               <>
                 <h1 className="km-page-title km-home-statement-title text-slate-900 max-w-5xl">
                   {topicPage.h1}
@@ -1563,6 +1573,15 @@ export default function GuidesSection({
                 <p className="km-heading-copy km-body-copy text-sm md:text-base text-slate-500 font-semibold max-w-4xl leading-relaxed">
                   {topicPage.introHeading}
                 </p>
+                {topicPage.faqs?.length ? (
+                  <div className="max-w-4xl">
+                    <SectionFaq
+                      route={`/guides/${activeCategory ?? ""}`}
+                      lang={lang}
+                      faqs={topicPage.faqs}
+                    />
+                  </div>
+                ) : null}
               </>
             ) : (
               <>
@@ -2069,6 +2088,17 @@ export default function GuidesSection({
         >
           <div dangerouslySetInnerHTML={{ __html: renderGuideCategoryIndexHtml() }} />
         </section>
+      )}
+
+      {/* The hub's two questions, read from the module the prerender also
+          reads. They were published in the FAQPage node while the SPA rendered
+          no Q&A at all, so the crawler document answered questions the reader
+          could not see. English /guides only: /zh/guides publishes no FAQPage
+          of its own. */}
+      {lang === "en" && !selectedGuideState && !topicPage && !compositeCopy && (
+        <div className="max-w-4xl">
+          <SectionFaq route="/guides" lang={lang} />
+        </div>
       )}
 
       {/* ========================================================

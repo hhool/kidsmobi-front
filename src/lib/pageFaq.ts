@@ -147,12 +147,34 @@ export const REVIEWS_FAQS_ZH: PageFaq[] = [
 ];
 
 /**
+ * The /guides hub's two questions.
+ *
+ * These lived only in scripts/prerender-pages.ts, where both the FAQPage node
+ * and the visible blocks restated them. A restated pair drifts, and here the
+ * halves failed differently: the prerender showed both, the SPA hub showed
+ * neither, so a crawler saw a two-question FAQPage and a reader saw no Q&A at
+ * all. Both now read this list.
+ */
+export const GUIDES_FAQS: PageFaq[] = [
+  {
+    q: "Which questions do parents ask first?",
+    a: "The guide library starts with the practical questions: which size is safest, which frame is easiest to control, and which product fits the family routine.",
+  },
+  {
+    q: "How do the guides answer real search queries?",
+    a: "Each guide is written so a reader can land on the page, get an answer first, and then dig into the supporting logic.",
+  },
+];
+
+/**
  * The FAQ set for a section route, or undefined when the route publishes none.
  *
  * The route keys are the prerender's own routes (`/about`, `/news`,
- * `/reviews`). The Chinese editions of those pages (/zh/news exists,
+ * `/reviews`, `/guides`). The Chinese editions of those pages (/zh/news exists,
  * /zh/about and /zh/reviews do not) publish their own schema, so they are
- * not served from here.
+ * not served from here. /guides/<topic> does not come from here either: its
+ * pairs belong to the topic page they describe and live in
+ * src/lib/guidesTopicPages.ts.
  */
 export function sectionFaqsFor(
   route: string,
@@ -161,5 +183,6 @@ export function sectionFaqsFor(
   if (route === "/about") return lang === "zh" ? ABOUT_FAQS_ZH : ABOUT_FAQS;
   if (route === "/news") return lang === "zh" ? NEWS_FAQS_ZH : NEWS_FAQS;
   if (route === "/reviews") return lang === "zh" ? REVIEWS_FAQS_ZH : REVIEWS_FAQS;
+  if (route === "/guides") return GUIDES_FAQS;
   return undefined;
 }

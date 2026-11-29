@@ -262,7 +262,7 @@ import { buildProductDetailKeywords, resolveRouteKeywords, CATEGORY_TDK_MAP } fr
 import { buildProductFaqsFromDisplayFields, faqPageSchema, FAQ_MIN_QUESTIONS, type ProductFaq } from "../src/lib/productFaq";
 import { resolveProductAgeRange } from "../src/lib/productAgeRange";
 import { resolveProductBrand } from "../src/lib/productBrand";
-import { ABOUT_FAQS, NEWS_FAQS, REVIEWS_FAQS, type PageFaq } from "../src/lib/pageFaq";
+import { ABOUT_FAQS, GUIDES_FAQS, NEWS_FAQS, REVIEWS_FAQS, type PageFaq } from "../src/lib/pageFaq";
 import { getHubContent, hubClusterGroup, hubReferenceCards } from "../src/lib/productHubContent";
 import { hubGuideCards, HUB_GUIDE_HEADINGS } from "../src/lib/hubGuideLinks";
 import { renderRichContentHtml } from "../src/lib/richContentHtml";
@@ -2886,24 +2886,11 @@ function renderGuidesPage(cmsGuides: CmsGuide[] = []): RoutePage {
     {
       "@context": "https://schema.org",
       "@type": "FAQPage",
-      mainEntity: [
-        {
-          "@type": "Question",
-          name: "Which questions do parents ask first?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "The guide library starts with the practical questions: which size is safest, which frame is easiest to control, and which product fits the family routine.",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "How do the guides answer real search queries?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "Each guide is written so a reader can land on the page, get an answer first, and then dig into the supporting logic.",
-          },
-        },
-      ],
+      mainEntity: GUIDES_FAQS.map((faq) => ({
+        "@type": "Question",
+        name: faq.q,
+        acceptedAnswer: { "@type": "Answer", text: faq.a },
+      })),
     },
   ];
   return {
@@ -2926,8 +2913,8 @@ function renderGuidesPage(cmsGuides: CmsGuide[] = []): RoutePage {
       </section>
       ${renderGuideCategoryIndexHtml()}
       <section style="padding: 22px 0;">
-        <h2 style="margin: 0 0 12px; font-size: 1.5rem;">Which questions do parents ask first?</h2>
-        <p style="margin: 0 0 14px;"><strong>Short answer:</strong> the guide library starts with the practical questions: which size is safest, which frame is easiest to control, and which product fits the family routine.</p>
+        <h2 style="margin: 0 0 12px; font-size: 1.5rem;">${escapeHtml(GUIDES_FAQS[0].q)}</h2>
+        <p style="margin: 0 0 14px;"><strong>Short answer:</strong> ${escapeHtml(GUIDES_FAQS[0].a)}</p>
         <p style="margin: 0 0 14px;">The point is to turn a vague category search into a sequence of decisions that can be checked and compared.</p>
         <p style="margin: 0 0 14px;">Each guide ends with a source check and a clear next step, so readers can move from a quick answer to a confident buying decision without guessing.</p>
         <p style="margin: 0 0 14px; font-size: 0.88rem; color: #475569; font-weight: 600;">By <strong>BalanceBikeToddler Editorial Team</strong> · <time datetime="${guidesPageDates.published}">Published ${guidesPageDates.published}</time> · <time datetime="${guidesPageDates.modified}">Updated ${guidesPageDates.modified}</time></p>
@@ -2953,8 +2940,8 @@ function renderGuidesPage(cmsGuides: CmsGuide[] = []): RoutePage {
         ${usingCmsGuides ? `<p style="margin: 14px 0 0; font-size: 0.9rem; color: #475569;">${listedGuides.length} published guide${listedGuides.length === 1 ? "" : "s"} in the library. Browse by topic: ${GUIDES_TOPIC_PAGE_IDS.map((topic) => `<a href="/guides/${topic}">${escapeHtml(GUIDES_TOPIC_PAGES[topic].h1)}</a>`).join(" · ")}.</p>` : ""}
       </section>
       <section style="padding: 22px 0; border-top: 1px solid #e2e8f0;">
-        <h2 style="margin: 0 0 12px; font-size: 1.5rem;">How do the guides answer real search queries?</h2>
-        <p style="margin: 0 0 14px;"><strong>Short answer:</strong> each guide is written so a reader can land on the page, get an answer first, and then dig into the supporting logic.</p>
+        <h2 style="margin: 0 0 12px; font-size: 1.5rem;">${escapeHtml(GUIDES_FAQS[1].q)}</h2>
+        <p style="margin: 0 0 14px;"><strong>Short answer:</strong> ${escapeHtml(GUIDES_FAQS[1].a)}</p>
         <p style="margin: 0 0 14px;">That structure is better for humans and easier for crawlers to segment into useful chunks.</p>
         <figure style="margin: 0; padding: 14px 16px; border-left: 4px solid #f97316; background: #fff7ed;">
           <blockquote cite="https://www.cpsc.gov/Business--Manufacturing/Business-Education/Business-Guidance/Childrens-Products" style="margin: 0;">
