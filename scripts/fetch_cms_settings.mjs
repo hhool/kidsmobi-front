@@ -13,7 +13,7 @@ import { fileURLToPath } from "url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const OUT = resolve(__dirname, "cms-snapshots", "settings.json");
 // The public site 307-redirects /api/cms/* to the store subdomain; follow it.
-const ENDPOINT = process.env.CMS_SETTINGS_URL || "https://balancebiketoddler.com/api/cms/settings";
+const ENDPOINT = process.env.CMS_SETTINGS_URL || "https://kidstravellab.com/api/cms/settings";
 
 async function main() {
   const res = await fetch(ENDPOINT, { redirect: "follow" });

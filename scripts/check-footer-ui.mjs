@@ -70,6 +70,21 @@ const RULES = [
     break: (s) => ({ ...s, app: s.app.replace('href={buildSocialShareUrl(', 'href="#" data-legacy={buildSocialShareUrl(') }),
   },
   {
+    // The check above proves the builder is CALLED; it does not look at what
+    // is passed in. A hardcoded origin in the third argument survived a domain
+    // migration because of exactly that gap: the call existed, the argument was
+    // a stale literal, and the share link pointed at the old site.
+    name: "share link takes its URL from the origin resolver, not a literal",
+    file: "app",
+    ok: (s) =>
+      /typeof window === "undefined"\s*\?\s*`\$\{SITE_ORIGIN\}\/`/.test(s.app) &&
+      !/buildSocialShareUrl\([^)]*https:\/\//.test(s.app),
+    break: (s) => ({
+      ...s,
+      app: s.app.replace("typeof window === \"undefined\" ? `${SITE_ORIGIN}/`", "typeof window === \"undefined\" ? \"https://example.com/\""),
+    }),
+  },
+  {
     name: "share glyphs live in one module",
     file: "social+share",
     ok: (s) => s.social.includes("export const SOCIAL_BRAND_PATHS") && !s.share.includes("const BRAND_PATHS"),

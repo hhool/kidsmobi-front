@@ -1,4 +1,5 @@
 import type { SEOConfig } from "../types";
+import { PRIVACY_EMAIL } from "../lib/entityGraph";
 import { AGE_DATASET } from "./ageData.generated";
 
 /**
@@ -553,7 +554,7 @@ export const TRANSPARENCY_PAGES: LocalizedTransparencyPage[] = [
           title: "California residents can say no to data sharing",
           body: [
             "If you are a California resident, you have rights under the California Consumer Privacy Act as amended by the CPRA: to know what personal information we collect, to delete it, to correct inaccuracies, and to opt out of any \"sale\" or \"sharing\" of personal information. BalanceBikeToddler does not sell personal information, and we do not use cross-context behavioral advertising that would count as \"sharing\" under the law.",
-            "To exercise any of these rights, email privacy@balancebiketoddler.com. We verify the request through the email address on file and respond within the timeframe the law requires. You will not be denied service or given a degraded experience for exercising these rights."
+            `To exercise any of these rights, email ${PRIVACY_EMAIL}. We verify the request through the email address on file and respond within the timeframe the law requires. You will not be denied service or given a degraded experience for exercising these rights.`
           ],
         },
         {
@@ -561,7 +562,7 @@ export const TRANSPARENCY_PAGES: LocalizedTransparencyPage[] = [
           title: "This site is not directed at children under 13",
           body: [
             "BalanceBikeToddler is written for parents and caregivers making purchase decisions. We do not knowingly collect personal information from children under 13. The Smart Wizard asks for a child's height, age and fit clues to return sizing help, but those values are computed locally in the browser and are not transmitted to us as identifying information about a minor.",
-            "If a parent believes we have inadvertently received personal information from a child under 13, contact privacy@balancebiketoddler.com and we will delete it promptly."
+            `If a parent believes we have inadvertently received personal information from a child under 13, contact ${PRIVACY_EMAIL} and we will delete it promptly.`
           ],
         },
       ],
@@ -627,7 +628,7 @@ export const TRANSPARENCY_PAGES: LocalizedTransparencyPage[] = [
           title: "加州居民可以拒绝数据流动",
           body: [
             "如果你是加州居民，依据《加州消费者隐私法》（CCPA）及其修订案《加州隐私权法》（CPRA），你有权知道我们收集了哪些个人信息、要求删除、更正不准确之处，并选择退出任何个人信息的「出售」或「共享」。BalanceBikeToddler 不出售个人信息，也不使用会被法律认定为「共享」的跨场景行为广告。",
-            "要行使上述任何权利，请发送邮件至 privacy@balancebiketoddler.com。我们会通过该邮箱地址核验请求，并在法律要求的时限内回应。你不会因为行使这些权利而被拒绝服务或获得缩水的体验。"
+            `要行使上述任何权利，请发送邮件至 ${PRIVACY_EMAIL}。我们会通过该邮箱地址核验请求，并在法律要求的时限内回应。你不会因为行使这些权利而被拒绝服务或获得缩水的体验。`
           ],
         },
         {
@@ -635,7 +636,7 @@ export const TRANSPARENCY_PAGES: LocalizedTransparencyPage[] = [
           title: "本站不面向 13 岁以下儿童",
           body: [
             "BalanceBikeToddler 是写给为购买做决定的家长和照护者的。我们不会故意收集 13 岁以下儿童的个人信息。Smart Wizard 会询问孩子的身高、年龄和适配线索以返回尺寸建议，但这些数值在浏览器本地计算，不会作为可识别未成年人身份的信息传给我们。",
-            "如果家长认为我们不慎收到了 13 岁以下儿童的个人信息，请联系 privacy@balancebiketoddler.com，我们会尽快删除。"
+            `如果家长认为我们不慎收到了 13 岁以下儿童的个人信息，请联系 ${PRIVACY_EMAIL}，我们会尽快删除。`
           ],
         },
       ],
@@ -784,8 +785,8 @@ export const TRANSPARENCY_PAGES: LocalizedTransparencyPage[] = [
       seo: {
         title: "Search Performance Note: Our Own Baseline, Published in Full",
         description:
-          "Our Google Search Console baseline for balancebiketoddler.com: 171 impressions, 0 external clicks, 94.7% balance-bike demand against 8.9% balance-bike inventory — and what we changed because of it.",
-        keywords: ["search performance note", "balance bike search demand", "site transparency report", "balancebiketoddler data"],
+          "Our Google Search Console baseline for this site: 171 impressions, 0 external clicks, 94.7% balance-bike demand against 8.9% balance-bike inventory — and what we changed because of it.",
+        keywords: ["search performance note", "balance bike search demand", "site transparency report", "search baseline data"],
       },
     },
     zh: {
@@ -896,8 +897,8 @@ export const TRANSPARENCY_PAGES: LocalizedTransparencyPage[] = [
       seo: {
         title: "Search Performance Note: Our Own Baseline, Published in Full",
         description:
-          "Our Google Search Console baseline for balancebiketoddler.com: 171 impressions, 0 external clicks, 94.7% balance-bike demand against 8.9% balance-bike inventory — and what we changed because of it.",
-        keywords: ["search performance note", "balance bike search demand", "site transparency report", "balancebiketoddler data"],
+          "Our Google Search Console baseline for this site: 171 impressions, 0 external clicks, 94.7% balance-bike demand against 8.9% balance-bike inventory — and what we changed because of it.",
+        keywords: ["search performance note", "balance bike search demand", "site transparency report", "search baseline data"],
       },
     },
   },

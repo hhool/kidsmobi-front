@@ -22,7 +22,7 @@
  * CMS product id as the final path segment.
  */
 const API_BASE = (process.env.CMS_API_BASE || "https://store.balancebiketoddler.com").replace(/\/+$/, "");
-const SITE_BASE = (process.env.SITE_BASE || "https://balancebiketoddler.com").replace(/\/+$/, "");
+const SITE_BASE = (process.env.SITE_BASE || "https://kidstravellab.com").replace(/\/+$/, "");
 const CATEGORY_PATH = "/products/kids-bikes/";
 
 const sm = await fetch(`${SITE_BASE}/sitemap.xml`, { headers: { Accept: "application/xml" } });

@@ -62,7 +62,7 @@ const ROOT = process.env.CHECK_SPA_TITLES_ROOT || "dist";
 // cwd-relative like the sibling guards and the prerender's snapshot dir.
 const SETTINGS_SNAPSHOT = path.resolve("scripts", "cms-snapshots", "settings.json");
 const CMS_SETTINGS_ENDPOINT =
-  process.env.CMS_SETTINGS_URL || "https://balancebiketoddler.com/api/cms/settings";
+  process.env.CMS_SETTINGS_URL || "https://kidstravellab.com/api/cms/settings";
 
 const decode = (text: string) =>
   text

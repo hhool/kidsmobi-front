@@ -21,7 +21,11 @@ import { ACTIVE_CATEGORY_GUIDE_LIST, type CategoryGuide } from "../src/data/cate
 import { renderHubRichMediaBlocksHtml } from "./richMediaHtml";
 import type { HubRichMediaBlock } from "../src/lib/cmsD1Service";
 
-const ORIGIN = "https://balancebiketoddler.com";
+// This file is imported by the prerender bundle, which runs under Node where
+// SITE_ORIGIN is set. A literal here put the old domain into JSON-LD item URLs;
+// it survived only because the HTML rewriter happens to rewrite the literal
+// form too, which is luck rather than a source of truth.
+const ORIGIN = (process.env.SITE_ORIGIN || "https://kidstravellab.com").replace(/\/+$/, "");
 
 const esc = (s: unknown) =>
   String(s ?? "")

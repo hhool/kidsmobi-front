@@ -18,7 +18,7 @@ import { join, resolve } from "path";
 // CHECK_CONTENT_ROOT points at another build tree so a known-bad dist can be
 // replayed instead of rebuilt (used to prove this guard catches regressions).
 const DIST = resolve(process.cwd(), process.env.CHECK_CONTENT_ROOT || "dist");
-const SITE_BASE = (process.env.SEO_SITE_BASE_URL || "https://balancebiketoddler.com").replace(/\/+$/, "");
+const SITE_BASE = (process.env.SEO_SITE_BASE_URL || "https://kidstravellab.com").replace(/\/+$/, "");
 
 /** Pages that are legitimately not articles (a Cloudflare-style error page). */
 const BODY_ALLOWLIST = new Set(["dist/404.html", "dist/index.html"]);

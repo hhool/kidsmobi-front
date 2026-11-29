@@ -69,7 +69,9 @@ function runAgainst({ guidesHtml, zhGuidesHtml, homeHtml, sitemapXml, appSrc, st
 
   const locs = new Set(
     [...String(sitemapXml || "").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) =>
-      m[1].replace("https://balancebiketoddler.com", "").replace(/\/$/, "") || "/",
+      // Strip whatever origin the build used — hardcoding one made this
+      // compare paths against full URLs after the domain migration.
+      m[1].replace(/^https?:\/\/[^/]+/, "").replace(/\/$/, "") || "/",
     ),
   );
   if (locs.size === 0) bad("sitemap has no <loc> entries — cannot verify hrefs");
@@ -92,7 +94,7 @@ async function main() {
       guidesHtml: `<body>${expectedHtml}<footer></footer></body>`,
       zhGuidesHtml: "<html lang='zh'><h2>中文选购指南</h2></html>",
       homeHtml: "<html><section id='safety_audits_anchor'></section></html>",
-      sitemapXml: `<urlset>${hrefs.map((h) => `<loc>https://balancebiketoddler.com${h}</loc>`).join("")}</urlset>`,
+      sitemapXml: `<urlset>${hrefs.map((h) => `<loc>https://kidstravellab.com${h}</loc>`).join("")}</urlset>`,
       appSrc: 'import StaticHeaderNav from "./components/StaticHeaderNav";',
       staticNavSrc: 'const items = [{ href: "/guides", label: t.navGuides }];',
       guidesSectionSrc: 'import { renderGuideCategoryIndexHtml } from "../lib/guideCategoryIndexHtml";',

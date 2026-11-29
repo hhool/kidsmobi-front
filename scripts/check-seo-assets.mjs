@@ -7,7 +7,7 @@ const root = resolve(process.cwd(), process.env.CHECK_SEO_ASSETS_ROOT || 'public
 const robots = readFileSync(resolve(root, 'robots.txt'), 'utf8');
 const sitemap = readFileSync(resolve(root, 'sitemap.xml'), 'utf8');
 const redirects = readFileSync(resolve(root, '_redirects'), 'utf8');
-const expectedSiteBase = (process.env.SEO_SITE_BASE_URL || 'https://balancebiketoddler.com').replace(/\/+$/, '');
+const expectedSiteBase = (process.env.SEO_SITE_BASE_URL || 'https://kidstravellab.com').replace(/\/+$/, '');
 
 const required = [
   {

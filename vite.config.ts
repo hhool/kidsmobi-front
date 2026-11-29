@@ -15,8 +15,13 @@ export default defineConfig(() => {
       // Inject site identity at build time for the SPA runtime (JSON-LD,
       // document.title, UI brand). The prerender/home writers use the same env
       // vars at their own write points — one identity, no HTML placeholder drift.
-      'import.meta.env.VITE_SITE_ORIGIN': JSON.stringify(process.env.SITE_ORIGIN || 'https://balancebiketoddler.com'),
-      'import.meta.env.VITE_SITE_BRAND': JSON.stringify(process.env.SITE_BRAND || 'BalanceBikeToddler'),
+      //
+      // The fallbacks are the CURRENT site. They used to be the pre-migration
+      // domain, which meant any build without the env vars silently baked the
+      // old origin into the bundle — the one place the prerender rewriter
+      // cannot reach, because it never sees the JS.
+      'import.meta.env.VITE_SITE_ORIGIN': JSON.stringify(process.env.SITE_ORIGIN || 'https://kidstravellab.com'),
+      'import.meta.env.VITE_SITE_BRAND': JSON.stringify(process.env.SITE_BRAND || 'KidsTravelLab'),
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

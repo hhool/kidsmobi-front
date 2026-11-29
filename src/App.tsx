@@ -202,7 +202,7 @@ import {
   type CookieConsentChoice,
 } from "./lib/consentState";
 import { dropPrerenderedDuplicates } from "./lib/seoJsonLd";
-import { normalizeEntityGraph, SITE_BRAND } from "./lib/entityGraph";
+import { normalizeEntityGraph, resolveSiteOrigin, SITE_BRAND, SITE_ORIGIN, SUPPORT_EMAIL } from "./lib/entityGraph";
 import { setReferenceClusterConfig, CLUSTER_HEADINGS } from "./lib/referenceCluster";
 import { buildSocialShareUrl, SOCIAL_BRAND_PATHS } from "./lib/socialShare";
 import { CATEGORY_TDK_MAP, buildProductDetailKeywords } from "./lib/pageKeywords";
@@ -2694,11 +2694,7 @@ export default function App() {
   };
 
   const resolveOgImageUrl = (overrideImageUrl?: string) => {
-    const origin =
-      cmsSettings?.seoGlobal?.siteOrigin ||
-      (cmsSettings as any)?.siteOrigin ||
-      (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-      window.location.origin;
+    const origin = resolveSiteOrigin(cmsSettings);
 
     const source = String(overrideImageUrl || DEFAULT_OG_IMAGE_PATH).trim();
     if (!source) {
@@ -2743,9 +2739,9 @@ export default function App() {
     // document ended up advertising each pair twice — measured on /guides and
     // on /guides/beginner/balance-bike-by-age, 6 tags for 3 pairs. Duplicate
     // hreflang for the same language is an error Google reports, and the copies
-    // disagreed about the origin (the prerender writes
-    // https://balancebiketoddler.com, the SPA writes window.location.origin),
-    // so the two sets also pointed at different hosts.
+    // disagreed about the origin (the prerender wrote the build origin, the
+    // SPA wrote window.location.origin), so the two sets also pointed at
+    // different hosts.
     //
     // Every rel="alternate" this site emits is an hreflang pair — verified
     // across the whole build: 156 tags, all of them carrying hreflang, none of
@@ -2820,10 +2816,7 @@ export default function App() {
 
   useEffect(() => {
     const canonicalOrigin =
-      cmsSettings?.seoGlobal?.siteOrigin ||
-      (cmsSettings as any)?.siteOrigin ||
-      (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-      window.location.origin;
+      resolveSiteOrigin(cmsSettings);
 
     // Language alternates for the translated families (guides, news). Both
     // editions are self-canonical and cross-linked, so Google can pair them
@@ -2885,10 +2878,7 @@ export default function App() {
     // treating it as a duplicate of the homepage.
     if (isRouteNotFound) {
       const notFoundCanonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const notFoundTitle = lang === "zh"
         ? `页面未找到 (404) | ${SITE_BRAND}`
         : `Page Not Found (404) | ${SITE_BRAND}`;
@@ -2921,10 +2911,7 @@ export default function App() {
         updateMetaTag("keywords", kws.join(", "));
         const canonicalPath = normalizeCanonicalPath(currentPath);
         const canonicalOrigin =
-          cmsSettings?.seoGlobal?.siteOrigin ||
-          (cmsSettings as any)?.siteOrigin ||
-          (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-          window.location.origin;
+          resolveSiteOrigin(cmsSettings);
         const canonicalUrl = `${canonicalOrigin}${canonicalPath}`;
         const noIndex = shouldNoIndexCurrentPath(canonicalPath, window.location.search, window.location.hostname);
         updateCanonicalLink(canonicalUrl);
@@ -3064,10 +3051,7 @@ export default function App() {
         // Unknown product id under /products/<id>: self-canonical + noindex
         // so the empty detail view is not indexed as thin/duplicate content.
         const missingCanonicalOrigin =
-          cmsSettings?.seoGlobal?.siteOrigin ||
-          (cmsSettings as any)?.siteOrigin ||
-          (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-          window.location.origin;
+          resolveSiteOrigin(cmsSettings);
         const missingTitle = lang === "zh"
           ? `产品未找到 (404) | ${SITE_BRAND}`
           : `Product Not Found (404) | ${SITE_BRAND}`;
@@ -3109,10 +3093,7 @@ export default function App() {
       updateMetaTag("keywords", kws.join(", "));
       const canonicalPath = normalizeCanonicalPath(currentPath);
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${canonicalPath}${window.location.search}`;
 
       updateCanonicalLink(canonicalUrl);
@@ -3174,10 +3155,7 @@ export default function App() {
         // "Alternate page" entry for /transparency/privacy-policy/.
         const canonicalPath = transparencyCanonicalPath(localizedPage.path);
         const canonicalOrigin =
-          cmsSettings?.seoGlobal?.siteOrigin ||
-          (cmsSettings as any)?.siteOrigin ||
-          (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-          window.location.origin;
+          resolveSiteOrigin(cmsSettings);
         const canonicalUrl = `${canonicalOrigin}${canonicalPath}`;
         const noIndex = shouldNoIndexCurrentPath(canonicalPath, window.location.search, window.location.hostname);
 
@@ -3245,10 +3223,7 @@ export default function App() {
     if (activeTab === "safety") {
       const safetySeo = recallSeo[lang] || recallSeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${RECALL_SAFETY_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(RECALL_SAFETY_PATH, window.location.search, window.location.hostname);
 
@@ -3283,10 +3258,7 @@ export default function App() {
     if (activeTab === "sizing") {
       const sizingSeoData = sizingSeo[lang] || sizingSeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${SIZING_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(SIZING_PATH, window.location.search, window.location.hostname);
 
@@ -3316,10 +3288,7 @@ export default function App() {
     if (activeTab === "kids-bike-sizing") {
       const sizingSeoData = kidsBikeSizingSeo[lang] || kidsBikeSizingSeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${KIDS_SIZING_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(KIDS_SIZING_PATH, window.location.search, window.location.hostname);
 
@@ -3350,10 +3319,7 @@ export default function App() {
     if (activeTab === "safety-standards") {
       const safetySeoData = safetySeo[lang] || safetySeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${SAFETY_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(SAFETY_PATH, window.location.search, window.location.hostname);
 
@@ -3385,10 +3351,7 @@ export default function App() {
     if (activeTab === "kids-bike-safety-standards") {
       const kidsSafetySeoData = kidsSafetySeo[lang] || kidsSafetySeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${KIDS_SAFETY_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(KIDS_SAFETY_PATH, window.location.search, window.location.hostname);
 
@@ -3419,10 +3382,7 @@ export default function App() {
     if (activeTab === "kids-bike-weight") {
       const kidsWeightSeoData = kidsWeightSeo[lang] || kidsWeightSeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${KIDS_WEIGHT_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(KIDS_WEIGHT_PATH, window.location.search, window.location.hostname);
 
@@ -3451,10 +3411,7 @@ export default function App() {
     if (activeTab === "kids-bike-stability") {
       const kidsStabilitySeoData = kidsStabilitySeo[lang] || kidsStabilitySeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${KIDS_STABILITY_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(KIDS_STABILITY_PATH, window.location.search, window.location.hostname);
 
@@ -3483,10 +3440,7 @@ export default function App() {
     if (activeTab === "kids-bike-what-buyers-say") {
       const kidsBuyerSeoData = kidsBuyerFeedbackSeo[lang] || kidsBuyerFeedbackSeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${KIDS_BUYER_FEEDBACK_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(KIDS_BUYER_FEEDBACK_PATH, window.location.search, window.location.hostname);
 
@@ -3515,10 +3469,7 @@ export default function App() {
     if (activeTab === "kids-bike-recalls") {
       const kidsRecallsSeoData = kidsRecallsSeo[lang] || kidsRecallsSeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${KIDS_RECALLS_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(KIDS_RECALLS_PATH, window.location.search, window.location.hostname);
 
@@ -3554,10 +3505,7 @@ export default function App() {
       if (scooterSeo) {
         const seoData = scooterSeo[lang] || scooterSeo.en;
         const canonicalOrigin =
-          cmsSettings?.seoGlobal?.siteOrigin ||
-          (cmsSettings as any)?.siteOrigin ||
-          (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-          window.location.origin;
+          resolveSiteOrigin(cmsSettings);
         const canonicalUrl = `${canonicalOrigin}${scooterPath}`;
         const noIndex = shouldNoIndexCurrentPath(scooterPath, window.location.search, window.location.hostname);
         const docTitle = buildDocumentTitle(seoData.title);
@@ -3594,10 +3542,7 @@ export default function App() {
       if (rideOnSeo) {
         const seoData = rideOnSeo[lang] || rideOnSeo.en;
         const canonicalOrigin =
-          cmsSettings?.seoGlobal?.siteOrigin ||
-          (cmsSettings as any)?.siteOrigin ||
-          (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-          window.location.origin;
+          resolveSiteOrigin(cmsSettings);
         const canonicalUrl = `${canonicalOrigin}${rideOnPath}`;
         const noIndex = shouldNoIndexCurrentPath(rideOnPath, window.location.search, window.location.hostname);
         const docTitle = buildDocumentTitle(seoData.title);
@@ -3636,10 +3581,7 @@ export default function App() {
       if (clusterSeo) {
         const seoData = clusterSeo[lang] || clusterSeo.en;
         const canonicalOrigin =
-          cmsSettings?.seoGlobal?.siteOrigin ||
-          (cmsSettings as any)?.siteOrigin ||
-          (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-          window.location.origin;
+          resolveSiteOrigin(cmsSettings);
         const canonicalUrl = `${canonicalOrigin}${clusterPath}`;
         const noIndex = shouldNoIndexCurrentPath(clusterPath, window.location.search, window.location.hostname);
         const docTitle = buildDocumentTitle(seoData.title);
@@ -3675,10 +3617,7 @@ export default function App() {
       const guide = getCategoryGuideByTab(activeTab);
       if (guide) {
         const canonicalOrigin =
-          cmsSettings?.seoGlobal?.siteOrigin ||
-          (cmsSettings as any)?.siteOrigin ||
-          (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-          window.location.origin;
+          resolveSiteOrigin(cmsSettings);
         const canonicalUrl = `${canonicalOrigin}${guidePath}`;
         const noIndex = shouldNoIndexCurrentPath(guidePath, window.location.search, window.location.hostname);
         const docTitle = buildDocumentTitle(guide.title);
@@ -3709,10 +3648,7 @@ export default function App() {
     if (activeTab === "weight-build") {
       const weightSeoData = weightSeo[lang] || weightSeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${WEIGHT_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(WEIGHT_PATH, window.location.search, window.location.hostname);
 
@@ -3741,10 +3677,7 @@ export default function App() {
     if (activeTab === "by-age") {
       const ageSeoData = ageSeo[lang] || ageSeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${AGE_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(AGE_PATH, window.location.search, window.location.hostname);
 
@@ -3773,10 +3706,7 @@ export default function App() {
     if (activeTab === "kids-by-age") {
       const kidsAgeSeoData = kidsAgeSeo[lang] || kidsAgeSeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${KIDS_AGE_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(KIDS_AGE_PATH, window.location.search, window.location.hostname);
 
@@ -3805,10 +3735,7 @@ export default function App() {
     if (activeTab === "kids-bike-price") {
       const kidsPriceSeoData = kidsPriceSeo[lang] || kidsPriceSeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${KIDS_PRICE_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(KIDS_PRICE_PATH, window.location.search, window.location.hostname);
 
@@ -3837,10 +3764,7 @@ export default function App() {
     if (activeTab === "buyer-feedback") {
       const buyerFeedbackSeoData = buyerFeedbackSeo[lang] || buyerFeedbackSeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${BUYER_FEEDBACK_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(BUYER_FEEDBACK_PATH, window.location.search, window.location.hostname);
 
@@ -3869,10 +3793,7 @@ export default function App() {
     if (activeTab === "stability-track") {
       const stabilitySeoData = stabilitySeo[lang] || stabilitySeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${STABILITY_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(STABILITY_PATH, window.location.search, window.location.hostname);
 
@@ -3901,10 +3822,7 @@ export default function App() {
     if (activeTab === "budget-bike") {
       const budgetSeoData = budgetSeo[lang] || budgetSeo.en;
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${BUDGET_PATH}`;
       const noIndex = shouldNoIndexCurrentPath(BUDGET_PATH, window.location.search, window.location.hostname);
 
@@ -3947,10 +3865,7 @@ export default function App() {
     const articleCanonicalPath = articleSeoMeta ? normalizeCanonicalPath(articleSeoMeta.canonicalPath) : "";
     if (articleSeoMeta && articleCanonicalPath && articleCanonicalPath === normalizeCanonicalPath(currentPath)) {
       const canonicalOrigin =
-        cmsSettings?.seoGlobal?.siteOrigin ||
-        (cmsSettings as any)?.siteOrigin ||
-        (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-        window.location.origin;
+        resolveSiteOrigin(cmsSettings);
       const canonicalUrl = `${canonicalOrigin}${articleCanonicalPath}`;
       const noIndex = shouldNoIndexCurrentPath(articleCanonicalPath, window.location.search, window.location.hostname);
 
@@ -4266,10 +4181,7 @@ export default function App() {
     );
 
     const canonicalOrigin =
-      cmsSettings?.seoGlobal?.siteOrigin ||
-      (cmsSettings as any)?.siteOrigin ||
-      (import.meta.env.VITE_PRIMARY_SITE_ORIGIN as string | undefined) ||
-      window.location.origin;
+      resolveSiteOrigin(cmsSettings);
     const canonicalUrl = `${canonicalOrigin}${canonicalPath}`;
     updateCanonicalLink(canonicalUrl);
     updateMetaProperty("og:url", canonicalUrl);
@@ -6285,7 +6197,7 @@ Would you like to compare brands like Woom, Specialized, or Decathlon, or should
                 </li>
                 <li>
                   <a
-                    href="mailto:hello@balancebiketoddler.com"
+                    href={`mailto:${SUPPORT_EMAIL}`}
                     className="block py-1.5 hover:text-orange-500 transition-colors text-slate-400"
                   >
                     {lang === "en" ? "Contact" : "联系"}
@@ -6321,7 +6233,11 @@ Would you like to compare brands like Woom, Specialized, or Decathlon, or should
                 <a
                   href={buildSocialShareUrl(
                     "facebook",
-                    typeof window === "undefined" ? "https://balancebiketoddler.com/" : window.location.href,
+                    // During prerender there is no `window`, so the share
+                    // target has to come from the single origin resolver —
+                    // a literal here shipped the old domain inside an
+                    // encoded query string on every page.
+                    typeof window === "undefined" ? `${SITE_ORIGIN}/` : window.location.href,
                     "",
                   )}
                   target="_blank"

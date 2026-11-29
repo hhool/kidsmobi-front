@@ -30,7 +30,8 @@ const DIST = resolve(process.cwd(), "dist");
 const SITEMAP = join(DIST, "sitemap.xml");
 const FRAME = resolve(process.cwd(), "public", "llms.txt");
 const OUT = join(DIST, "llms.txt");
-const SITE = "https://balancebiketoddler.com";
+// The sitemap is the only origin source; a second literal here was unused and
+// would have been the stale one the moment the domain changed.
 
 /** Read <title> from a prerendered HTML file, stripped of the site suffix. */
 function titleFor(loc) {

@@ -15,6 +15,10 @@
  *   node scripts/point-evaluation-covers.mjs --write
  */
 import { execFileSync } from "node:child_process";
+
+// Covers are served from the site itself; the old literal here was checked
+// against a host the build no longer serves.
+const SITE_BASE = (process.env.SEO_SITE_BASE_URL || "https://kidstravellab.com").replace(/\/+$/, "");
 import { adminHeaders } from "./_cmsAdminToken.mjs";
 
 const API_BASE = "https://store.balancebiketoddler.com";
@@ -103,7 +107,7 @@ for (const [id, coverPath] of Object.entries(COVERS)) {
   if (write) {
     const code = execFileSync(
       "curl",
-      ["-s", "--noproxy", "*", "-o", "/dev/null", "-w", "%{http_code}", `https://balancebiketoddler.com${coverPath}`],
+      ["-s", "--noproxy", "*", "-o", "/dev/null", "-w", "%{http_code}", `${SITE_BASE}${coverPath}`],
       { encoding: "utf8" },
     ).trim();
     if (code !== "200") {
@@ -151,7 +155,7 @@ if (write) {
   for (const coverPath of Object.values(COVERS)) {
     const code = execFileSync(
       "curl",
-      ["-s", "--noproxy", "*", "-o", "/dev/null", "-w", "%{http_code}", `https://balancebiketoddler.com${coverPath}`],
+      ["-s", "--noproxy", "*", "-o", "/dev/null", "-w", "%{http_code}", `${SITE_BASE}${coverPath}`],
       { encoding: "utf8" },
     ).trim();
     console.log(`  probe ${code} ${coverPath}`);

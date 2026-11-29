@@ -26,7 +26,7 @@ import { readFileSync, existsSync, statSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const DIST = resolve(process.env.CHECK_NEWS_COVERS_ROOT || "dist");
-const SITE_BASE = (process.env.SEO_SITE_BASE_URL || "https://balancebiketoddler.com").replace(/\/+$/, "");
+const SITE_BASE = (process.env.SEO_SITE_BASE_URL || "https://kidstravellab.com").replace(/\/+$/, "");
 const MIN_BYTES = 5_000;
 const MAX_BYTES = 400_000;
 

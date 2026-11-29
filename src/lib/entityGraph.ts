@@ -33,13 +33,71 @@ import { OFFICIAL_X_URL } from "./socialShare";
 export const SITE_ORIGIN =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_SITE_ORIGIN) ||
   (typeof process !== "undefined" && process.env?.SITE_ORIGIN) ||
-  "https://balancebiketoddler.com";
+  "https://kidstravellab.com";
 
 /** Display brand name — single resolver shared by SPA titles, JSON-LD and UI. */
 export const SITE_BRAND =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_SITE_BRAND) ||
   (typeof process !== "undefined" && process.env?.SITE_BRAND) ||
-  "BalanceBikeToddler";
+  "KidsTravelLab";
+
+/**
+ * The origin the page should declare itself to be at.
+ *
+ * This replaced 29 copies of the same four-term fallback chain in App.tsx
+ * (`cmsSettings.seoGlobal.siteOrigin || cmsSettings.siteOrigin ||
+ * import.meta.env.VITE_PRIMARY_SITE_ORIGIN || window.location.origin`).
+ * Two of those terms were broken:
+ *
+ *  - `VITE_PRIMARY_SITE_ORIGIN` was never injected by vite.config.ts, so it
+ *    was always undefined — 29 dead branches that looked like a real
+ *    precedence rule.
+ *  - The CMS term did work, and that was the problem: the `global` settings
+ *    record still carried the pre-migration origin, so every hydrated page
+ *    re-declared the OLD domain in canonical and og:url. The prerendered
+ *    HTML was correct and the SPA overrode it — the exact failure shape the
+ *    migration was supposed to end.
+ *
+ * So the CMS field is only honoured when it agrees with this deployment's
+ * origin. A stale CMS value cannot outvote the build's own identity; the
+ * build is the thing that knows where it is being served from.
+ */
+export function resolveSiteOrigin(cmsSettings: unknown): string {
+  const fallback =
+    typeof window !== "undefined" && window.location?.origin
+      ? window.location.origin
+      : SITE_ORIGIN;
+  const declared = String(
+    (cmsSettings as { seoGlobal?: { siteOrigin?: unknown } } | null)?.seoGlobal?.siteOrigin ||
+      (cmsSettings as { siteOrigin?: unknown } | null)?.siteOrigin ||
+      "",
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  if (!declared) return fallback;
+  const canonical = (origin: string) => origin.replace(/^https?:\/\//i, "").replace(/\/+$/, "").toLowerCase();
+  // A CMS record that names a different site is a stale record, not a
+  // preference. Letting it win is what put the old domain in the canonical.
+  return canonical(declared) === canonical(SITE_ORIGIN) || canonical(declared) === canonical(fallback)
+    ? declared
+    : fallback;
+}
+
+/**
+ * The accountable mailbox behind the contact buttons.
+ *
+ * Kept on a domain that has working MX. `kidstravellab.com` publishes no MX
+ * record, so rewriting the address to the new brand would turn every contact
+ * button on the site into a dead end — the reader would see the new domain and
+ * the mail would bounce. A migrated site should look migrated, but not at the
+ * cost of the only contact channel a reader has.
+ *
+ * Switch to an @kidstravellab.com address once its mail is set up; this
+ * constant is the single place to do it.
+ */
+export const CONTACT_EMAIL = "contact@balancebiketoddler.com";
+export const SUPPORT_EMAIL = "hello@balancebiketoddler.com";
+export const PRIVACY_EMAIL = "privacy@balancebiketoddler.com";
 
 export const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
 export const EDITORIAL_DESK_ID = `${SITE_ORIGIN}/#editorial-desk`;

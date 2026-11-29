@@ -3,6 +3,7 @@ import { ShieldCheck, Award, MessageSquare, Flame, CheckCircle, Lock, Users, Han
 import Breadcrumbs from "./Breadcrumbs";
 import SectionFaq from "./SectionFaq";
 import { getPageCopy } from "../config/pageCopy";
+import { CONTACT_EMAIL } from "../lib/entityGraph";
 
 interface AboutSectionProps {
   lang?: "zh" | "en";
@@ -298,16 +299,16 @@ export default function AboutSection({ lang = "zh" }: AboutSectionProps) {
             </p>
             <div className="flex flex-col items-center gap-3">
                 <a
-                  href="mailto:contact@balancebiketoddler.com"
+                  href={`mailto:${CONTACT_EMAIL}`}
                   className="inline-flex items-center gap-3 px-10 py-5 bg-linear-to-r from-orange-500 via-orange-500 to-amber-500 text-white text-xs md:text-sm font-black uppercase tracking-widest rounded-full shadow-lg shadow-orange-500/20 hover:shadow-orange-500/40 hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
                 >
                   {aboutCopy.contactCta}
                 </a>
                 <a
-                  href="mailto:contact@balancebiketoddler.com"
+                  href={`mailto:${CONTACT_EMAIL}`}
                   className="text-sm font-semibold text-slate-700 hover:text-orange-600 underline underline-offset-4 decoration-orange-300"
                 >
-                  contact@balancebiketoddler.com
+                  {CONTACT_EMAIL}
                 </a>
             </div>
         </section>
@@ -527,16 +528,16 @@ export default function AboutSection({ lang = "zh" }: AboutSectionProps) {
           </p>
           <div className="flex flex-col items-center gap-3">
                 <a
-                  href="mailto:contact@balancebiketoddler.com"
+                  href={`mailto:${CONTACT_EMAIL}`}
                   className="inline-flex items-center gap-3 px-10 py-5 bg-linear-to-r from-orange-500 via-orange-500 to-amber-500 text-white text-xs md:text-sm font-black uppercase tracking-widest rounded-full shadow-lg shadow-orange-500/20 hover:shadow-orange-500/40 hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
                 >
                   {aboutCopy.contactCta}
               </a>
               <a
-                href="mailto:contact@balancebiketoddler.com"
+                href={`mailto:${CONTACT_EMAIL}`}
                 className="text-sm font-semibold text-slate-700 hover:text-orange-600 underline underline-offset-4 decoration-orange-300"
               >
-                contact@balancebiketoddler.com
+                {CONTACT_EMAIL}
               </a>
           </div>
       </section>

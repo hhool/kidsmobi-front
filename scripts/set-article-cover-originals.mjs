@@ -29,7 +29,7 @@ import { fileURLToPath } from "node:url";
 
 const APPLY = process.argv.includes("--apply");
 const API_BASE = (process.env.CMS_API_BASE || "https://store.balancebiketoddler.com").replace(/\/+$/, "");
-const SITE_BASE = (process.env.SEO_SITE_BASE_URL || "https://balancebiketoddler.com").replace(/\/+$/, "");
+const SITE_BASE = (process.env.SEO_SITE_BASE_URL || "https://kidstravellab.com").replace(/\/+$/, "");
 const TOKEN = String(process.env.CMS_ADMIN_ALL_TOKEN || "").trim();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 

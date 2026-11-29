@@ -43,10 +43,11 @@
  */
 
 // Site origin + display brand for the rebrand deployment - read from environment.
-const SITE_ORIGIN = process.env.SITE_ORIGIN || 'https://balancebiketoddler.com';
-const SITE_BRAND = process.env.SITE_BRAND || 'BalanceBikeToddler';
+const SITE_ORIGIN = process.env.SITE_ORIGIN || 'https://kidstravellab.com';
+const SITE_BRAND = process.env.SITE_BRAND || 'KidsTravelLab';
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { rewriteSiteOrigin } from "./siteOriginRewrite.mjs";
 import { dirname, join, resolve } from "node:path";
 
 function readArg(flag, fallback) {
@@ -1045,7 +1046,7 @@ function main() {
   // media subdomain) does not start with this literal and is never touched.
   const DEFAULT_ORIGIN_HOME = "https://balancebiketoddler.com";
   if (SITE_ORIGIN.replace(/\/$/, "") !== DEFAULT_ORIGIN_HOME) {
-    html = html.split(DEFAULT_ORIGIN_HOME).join(SITE_ORIGIN.replace(/\/$/, ""));
+    html = rewriteSiteOrigin(html, DEFAULT_ORIGIN_HOME, SITE_ORIGIN.replace(/\/$/, ""));
   }
   // Brand token (TITLE case only) — lowercase form belongs to domains/emails.
   if (SITE_BRAND !== "BalanceBikeToddler") {

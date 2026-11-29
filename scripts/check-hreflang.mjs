@@ -33,7 +33,7 @@ import { join, resolve } from "node:path";
 
 const DIST = resolve(process.env.CHECK_HREFLANG_ROOT || "dist");
 // Follow the deployment origin so the guard stays valid across a domain migration.
-const SITE = (process.env.SITE_ORIGIN || "https://balancebiketoddler.com").replace(/\/$/, "");
+const SITE = (process.env.SITE_ORIGIN || "https://kidstravellab.com").replace(/\/$/, "");
 const WANT = ["en", "zh", "x-default"];
 
 const problems = [];

@@ -8,7 +8,8 @@ import { TRANSPARENCY_PAGES } from "../src/data/transparencyPages";
 import { credibleReviewCount, MAX_PLAUSIBLE_REVIEW_COUNT } from "../src/lib/reviewSignal";
 import { applyResponsiveImagesToHtml } from "../src/lib/responsiveImages";
 import { applyFirstPaintToHtml } from "../src/lib/firstPaint";
-import { applyEntityGraphToHtml, SITE_SAME_AS } from "../src/lib/entityGraph";
+import { applyEntityGraphToHtml, SITE_SAME_AS, CONTACT_EMAIL } from "../src/lib/entityGraph";
+import { rewriteSiteOrigin } from "./siteOriginRewrite.mjs";
 import { renderGuideCategoryIndexHtml } from "../src/lib/guideCategoryIndexHtml";
 import { HERO_BG_IMAGES } from "../src/lib/heroImages";
 import {
@@ -648,7 +649,12 @@ function applySiteOriginToHtml(html: string): string {
   const DEFAULT_ORIGIN = "https://balancebiketoddler.com";
   const target = PUBLIC_SITE_BASE.replace(/\/$/, "");
   let out = html;
-  if (target !== DEFAULT_ORIGIN) out = out.split(DEFAULT_ORIGIN).join(target);
+  // One implementation, shared with the static-home assembler. The encoded
+  // spellings of an origin are a real shipping shape — a share intent puts the
+  // page URL in a query string — and a rule that lives in two write points
+  // drifts. The first version of this function only replaced the literal form,
+  // which let the old domain ride along inside every encoded share link.
+  if (target !== DEFAULT_ORIGIN) out = rewriteSiteOrigin(out, DEFAULT_ORIGIN, target);
   if (SITE_BRAND !== DEFAULT_BRAND) out = out.split(DEFAULT_BRAND).join(SITE_BRAND);
   return out;
 }
@@ -4720,7 +4726,7 @@ function renderAboutPage(): RoutePage {
       <section style="padding: 22px 0; border-top: 1px solid #e2e8f0;">
         <h2 style="margin: 0 0 12px; font-size: 1.5rem;">How can a reader reach us?</h2>
         <p style="margin: 0 0 14px;"><strong>Short answer:</strong> by email. Corrections, missing sources and product questions all arrive in the same inbox, and a correction that checks out is fixed on the page it applies to rather than buried in a reply.</p>
-        <p style="margin: 0 0 14px;">Write to <a href="mailto:contact@balancebiketoddler.com">contact@balancebiketoddler.com</a>. The address is the same one the site's contact buttons use, so there is one accountable mailbox behind every page on this site.</p>
+        <p style="margin: 0 0 14px;">Write to <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>. The address is the same one the site's contact buttons use, so there is one accountable mailbox behind every page on this site.</p>
       </section>
     `,
   };

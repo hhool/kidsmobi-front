@@ -77,6 +77,30 @@ const canonicalViolations = [];
 const ogViolations = [];
 const jsonldViolations = [];
 const brandViolations = [];
+// Legacy-origin scan that also catches percent-encoded spellings.
+let encodedOriginCount = 0;
+let encodedExpectedCount = 0;
+let allowedTotal = 0;
+const encodedViolations = [];
+const missingExpected = [];
+const allowedReasons = new Map();
+const legacyToken = /balancebiketoddler\.com/g;
+
+// Deliberate, truthful mentions of the legacy domain. Each entry is a narrow
+// pattern with a reason; anything not matching one of these is a leak.
+const LEGACY_ALLOWED = [
+  {
+    // Three mailboxes. kidstravellab.com has no MX record, so these are the
+    // only addresses that actually receive mail.
+    pattern: /(?:contact|hello|privacy)@balancebiketoddler\.com/g,
+    why: "contact mailbox on a domain with working MX",
+  },
+  {
+    // The recorded filename of a GSC export shown on a transparency page.
+    pattern: /balancebiketoddler\.com-Performance-on-Search-[\d-]+\.zip/g,
+    why: "GSC export filename (historical record)",
+  },
+];
 
 for (const file of files) {
   const html = readFileSync(file, "utf8");
@@ -126,6 +150,56 @@ for (const file of files) {
 
   // media subdomain must survive the literal rewrite
   mediaRefCount += (html.match(/https:\/\/store\.balancebiketoddler\.com/g) || []).length;
+
+  // ENCODED FORMS of the old origin.
+  //
+  // The rewrites above only see the literal `https://balancebiketoddler.com`.
+  // A share intent carries the page URL inside a query string, so the same
+  // origin also travels as https%3A%2F%2F… and https%3A//… . The footer's
+  // Facebook button shipped that shape on every page and this guard reported
+  // zero legacy origins, because it was grepping for one spelling.
+  //
+  // Strip the preserved media subdomain first, then look for ANY appearance of
+  // the legacy host token — encoded or not. If a legacy origin is somewhere we
+  // have not thought of, this still catches it.
+  if (isCustom) {
+    const withoutMedia = html.split(MEDIA).join("");
+    // store.balancebiketoddler.com may also appear percent-encoded inside an
+    // image URL param; that is a media reference too, not an origin.
+    const encodedMedia = MEDIA.replace(/:/g, "%3A").replace(/\//g, "%2F");
+    const withoutEncodedMedia = withoutMedia.split(encodedMedia).join("").split(MEDIA.replace(/:/g, "%3A")).join("");
+
+    // TRUTHFUL mentions are not leaks. Two categories survive on purpose:
+    //  1. the three contact mailboxes, which live on a domain that has MX;
+    //     kidstravellab.com publishes none, so rewriting them would make every
+    //     contact link bounce;
+    //  2. a Google Search Console export FILENAME recorded on a transparency
+    //     page — that is the name of a file that was really exported.
+    // They are listed here rather than deleted, so the count is visible and a
+    // NEW spelling cannot hide behind them.
+    let allowed = 0;
+    let residue = withoutEncodedMedia;
+    for (const { pattern, why } of LEGACY_ALLOWED) {
+      const found = residue.match(pattern);
+      if (!found) continue;
+      allowed += found.length;
+      allowedReasons.set(why, (allowedReasons.get(why) || 0) + found.length);
+      residue = residue.replace(pattern, "");
+    }
+
+    const encodedHits = [...residue.matchAll(legacyToken)].length;
+    encodedOriginCount += encodedHits;
+    if (encodedHits > 0) {
+      const at = residue.search(legacyToken);
+      const sample = residue.slice(Math.max(0, at - 60)).slice(0, 140);
+      encodedViolations.push(`${rel}: ${encodedHits} legacy origin reference(s): …${sample.replace(/\s+/g, " ")}`);
+    }
+    allowedTotal += allowed;
+    // Positive truth: the file must actually name the expected origin, so a
+    // rewritten-but-empty artifact cannot pass by containing nothing at all.
+    if (html.includes(EXPECT)) encodedExpectedCount += 1;
+    else missingExpected.push(rel);
+  }
 }
 
 // The sitemap is a second write point with its own identity fields: <loc>
@@ -185,6 +259,18 @@ if (EXPECT_BRAND) {
 // (An empty/zero build would be caught by the canonical/og count checks above.)
 if (isCustom && mediaRefCount > 0) {
   record(true, `media subdomain preserved (${mediaRefCount} references)`);
+}
+
+if (isCustom) {
+  record(encodedOriginCount === 0,
+    encodedOriginCount ? `legacy origin still referenced, any spelling (${encodedViolations.length} file(s)):\n    ${encodedViolations.slice(0, 8).join("\n    ")}`
+      : "no file references the legacy origin in any spelling (literal, percent-encoded, lower-cased)");
+  record(allowedTotal > 0,
+    `counted ${allowedTotal} deliberate legacy-domains mention(s): ${[...allowedReasons].map(([w, n]) => `${n}x ${w}`).join("; ") || "none"}`);
+  record(encodedExpectedCount > 0, `asserted ${encodedExpectedCount} files positively name ${EXPECT}`);
+  record(missingExpected.length === 0,
+    missingExpected.length ? `${missingExpected.length} file(s) never name the expected origin: ${missingExpected.slice(0, 5).join(", ")}`
+      : "every file names the expected origin");
 }
 
 let failed = 0;
