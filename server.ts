@@ -2,6 +2,8 @@ import express from "express";
 import { app } from "./src/apiServer";
 import { getTransparencyPageByPath, type LocalizedTransparencyPage, type TransparencyPageKey } from "./src/data/transparencyPages";
 import { getPageCopy } from "./src/config/pageCopy";
+import { REVIEWS_FAQS } from "./src/lib/pageFaq";
+import { faqPageSchema } from "./src/lib/productFaq";
 import { guideArticles } from "./src/data/guidesData";
 import { newsArticles } from "./src/data/newsData";
 import { initialEvaluationsData } from "./src/data/evaluationsData";
@@ -472,28 +474,13 @@ function renderHomeBotFallback(canonical: string): string {
           })),
         },
       },
-      {
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        mainEntity: [
-          {
-            "@type": "Question",
-            name: "How do reviews stay defensible?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "Each verdict is tied to a visible score, a named source, and a clear use case so readers can trace the judgment back to evidence.",
-            },
-          },
-          {
-            "@type": "Question",
-            name: "Why add dates and author information?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "Dates and author attribution help readers and AI systems judge freshness and accountability.",
-            },
-          },
-        ],
-      },
+      // Built from the same pairs the page renders visibly (src/lib/pageFaq.ts).
+      // This used to be a hand-maintained copy of two questions, which drifted:
+      // it still carried the meta entry ("Why add dates and author
+      // information?") that was removed from the module on 2026-11-29, and it
+      // never carried the second real answer ("Which standards guide each
+      // verdict?"). A second copy of a table is a copy that goes stale.
+      faqPageSchema(REVIEWS_FAQS),
     ];
     const jsonLdHtml = `<script type="application/ld+json">${JSON.stringify(reviewsSchemas)}</script>`;
 

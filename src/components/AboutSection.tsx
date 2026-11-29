@@ -320,6 +320,15 @@ export default function AboutSection({ lang = "zh" }: AboutSectionProps) {
             BalanceBikeToddler operates under a zero-tracker, zero-advertisement rulebook. Accounts and data are fully encrypted. We never share pediatric profiles or personal data with corporate affiliates.
           </p>
         </section>
+
+        {/* The visible Q&A the page's FAQPage schema points at. This component
+            renders TWO branches — `isEn` above and the Chinese one below — and
+            the block used to exist only in the second. A zh visitor therefore
+            got a page whose FAQPage schema named three questions the page did
+            not show, which is exactly the defect src/lib/pageFaq.ts exists to
+            prevent. Both branches render it now, and scripts/check-faq-
+            visibility.mjs fails if either stops. */}
+        <SectionFaq route="/about" lang={lang} />
       </div>
     );
   }

@@ -3089,8 +3089,13 @@ function renderNewsPage(cmsNews: CmsNews[] = []): RoutePage {
         <p style="margin: 0 0 14px;">The electric dirt bike for kids space moves fast, so we summarize spec changes in plain language. If you ride a foldable electric scooter to school, our updates flag the models worth waiting for and the ones to skip.</p>
       </section>
       <section style="padding: 22px 0;">
-        <h2 style="margin: 0 0 12px; font-size: 1.5rem;">Which updates matter to families?</h2>
-        <p style="margin: 0 0 14px;"><strong>Short answer:</strong> the news page tracks launches, standards, and industry changes that can alter what parents should buy or avoid.</p>
+        <h2 style="margin: 0 0 12px; font-size: 1.5rem;">${escapeHtml(NEWS_FAQS[0].q)}</h2>
+        ${/* The answer is the module's own string, not a second hand-written
+             copy of it. The copy here used to read "the news page tracks …"
+             while the FAQPage node built from src/lib/pageFaq.ts said "The page
+             tracks …", so the schema described a sentence the page never
+             printed. check-faq-visibility compares the two surfaces. */ ""}
+        <p style="margin: 0 0 14px;"><strong>Short answer:</strong> ${escapeHtml(NEWS_FAQS[0].a)}</p>
         <p style="margin: 0 0 14px;">It is written to answer the immediate question first and then show the underlying context.</p>
         <p style="margin: 0 0 14px;">Each item is tied to a date, a category, and a buyer takeaway, which makes the page easier to skim, quote, and compare across updates.</p>
         <p style="margin: 0 0 14px; font-size: 0.88rem; color: #475569; font-weight: 600;">By <strong>BalanceBikeToddler Editorial Team</strong> · <time datetime="${newsPageDates.published}">Published ${newsPageDates.published}</time> · <time datetime="${newsPageDates.modified}">Updated ${newsPageDates.modified}</time></p>
@@ -3100,7 +3105,11 @@ function renderNewsPage(cmsNews: CmsNews[] = []): RoutePage {
         ])}
       </section>
       <section style="padding: 22px 0; border-top: 1px solid #e2e8f0;">
-        <h2 style="margin: 0 0 12px; font-size: 1.5rem;">Which stories are most citable?</h2>
+        <h2 style="margin: 0 0 12px; font-size: 1.5rem;">${escapeHtml(NEWS_FAQS[1].q)}</h2>
+        ${/* Same rule: the paragraph is the module's answer. The schema carried
+             this question from the start while the section below it listed
+             cards only — a question with no visible answer in the same block. */ ""}
+        <p style="margin: 0 0 14px;"><strong>Short answer:</strong> ${escapeHtml(NEWS_FAQS[1].a)}</p>
         ${listedNews.map((item) => `
           <section class="article-card" style="padding: 14px 0; border-top: 1px solid #f1f5f9; display: flex; gap: 16px; align-items: flex-start;">
             ${item.cover ? `<a class="article-card-thumb" href="${escapeHtml(new URL(item.url).pathname)}" style="display: block;">
@@ -3269,7 +3278,7 @@ function renderProductsPage(cmsProductsFull: CmsProductFull[] = []): RoutePage {
           name: "Why does this page matter?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "It gives readers a quick comparison map before they dive into individual product pages or reviews.",
+            text: "It gives readers a quick comparison map before they open a product detail page or review.",
           },
         },
       ],
@@ -3524,7 +3533,7 @@ function renderReviewsPage(
           <li><a href="https://www.iso.org/standard/78085.html">ISO 8098</a> — bicycle safety baseline</li>
         </ul>
       </section>
-      ${renderFaqSection(REVIEWS_FAQS[2], true)}
+      ${renderFaqSection(REVIEWS_FAQS[1], true)}
     `,
     jsonLd: reviewsSchemas,
   };

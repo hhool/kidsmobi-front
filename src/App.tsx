@@ -41,6 +41,7 @@ import { resolveProductImages, normalizeMediaUrl } from "./lib/productImages";
 import { getProductDisplayTitle, getProductImageAlt, getProductsPageSeoTitle } from "./lib/productSeoText";
 import { productCategoryPath, productDetailPath, productCategoryUrlSlug, productDetailUrlSlug } from "./lib/productCategoryPaths";
 import { buildProductFaqsFromDisplayFields, faqPageSchema, FAQ_MIN_QUESTIONS } from "./lib/productFaq";
+import { ABOUT_FAQS, ABOUT_FAQS_ZH } from "./lib/pageFaq";
 import { resolveProductBrand } from "./lib/productBrand";
 import { getHubContent, hubClusterGroup, hubReferenceCards } from "./lib/productHubContent";
 import { hubGuideCards, HUB_GUIDE_HEADINGS } from "./lib/hubGuideLinks";
@@ -4308,43 +4309,13 @@ export default function App() {
       inLanguage: lang,
     };
 
+    // Built from the same pairs AboutSection renders visibly (src/lib/pageFaq.ts).
+    // This was a fourth hand-written copy of the /about questions, phrased
+    // slightly differently from the module ("Why include dates…" vs the same
+    // question worded for the page). AboutSection already reads the module, so
+    // the schema and the visible list could disagree without anything failing.
     const aboutFaqSchema = seoKey === "about"
-      ? {
-          "@context": "https://schema.org",
-          "@type": "FAQPage",
-          mainEntity: [
-            {
-              "@type": "Question",
-              name: lang === "zh" ? "这页是谁写的？" : "Who wrote this page?",
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: lang === "zh"
-                  ? `由 ${SITE_BRAND} Editorial Team 撰写，并标注发布日期与更新时间。`
-                  : `It is written by the ${SITE_BRAND} Editorial Team with published and updated dates attached.`,
-              },
-            },
-            {
-              "@type": "Question",
-              name: lang === "zh" ? "这里的内容如何核实？" : "How can readers verify the content?",
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: lang === "zh"
-                  ? "页面提供来源链接、引用语句，以及可直接对照的审核表。"
-                  : "The page provides source links, short quotations, and a table readers can compare directly against the product page.",
-              },
-            },
-            {
-              "@type": "Question",
-              name: lang === "zh" ? "为什么有日期和作者信息？" : "Why include dates and author information?",
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: lang === "zh"
-                  ? "这些字段帮助搜索系统和 AI 平台理解内容的新鲜度与责任归属。"
-                  : "Those fields help search systems and AI platforms understand freshness and accountability.",
-              },
-            },
-          ],
-        }
+      ? faqPageSchema(lang === "zh" ? ABOUT_FAQS_ZH : ABOUT_FAQS)
       : null;
 
     // Hub FAQ (P1 SEO): category-hub routes mirror the prerendered hub's

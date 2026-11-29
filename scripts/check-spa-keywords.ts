@@ -38,6 +38,7 @@ import path from "path";
 import { resolveRouteKeywords, buildProductDetailKeywords } from "../src/lib/pageKeywords";
 import { resolveSectionRouteSeo } from "../src/lib/cmsSectionSeo";
 import { sanitizeUnsupportedClaims } from "../src/lib/unsupportedClaims";
+import { localizeSiteBrand } from "../src/lib/siteBrandRuntime";
 import type { CMSSettings } from "../src/types";
 
 const ROOT = process.env.CHECK_SPA_KEYWORDS_ROOT || "dist";
@@ -289,7 +290,16 @@ async function main() {
     if (REVIEW_TYPE_HUB.test(route)) continue;
 
     const sectionKey = SECTION_ROUTE_BY_PATH.get(route);
-    const expected = sectionKey ? sectionKeywords(settings, sectionKey, localeOf(route)) : expectedKeywords(route);
+    // localizeSiteBrand, because both renderers normalize the brand token on
+    // the way out and this guard is comparing their OUTPUT. The keyword module
+    // (and the transparency page data behind it) legitimately still spell the
+    // launch brand; the prerender rewrites the finished document and the SPA
+    // rewrites it again through siteBrandRuntime before it reaches the DOM. A
+    // comparison against the raw module value therefore reported three
+    // /transparency/* pages as mismatched when the two published artifacts
+    // agreed with each other — the guard's expectation was one step early.
+    const expectedRaw = sectionKey ? sectionKeywords(settings, sectionKey, localeOf(route)) : expectedKeywords(route);
+    const expected = expectedRaw.map(localizeSiteBrand);
     if (!equals(built, expected)) {
       mismatched += 1;
       if (mismatchedExamples.length < 25) {

@@ -209,7 +209,13 @@ for (const topic of GUIDES_TOPIC_PAGE_IDS) {
   expectations.push({
     label: `guides topic ${topic}`,
     route: `/guides/${topic}`,
-    title: page.fullTitle,
+    // publishSectionTitle, not the raw fullTitle: both renderers pass the
+    // module's value through buildDocumentTitle (which localizes the brand
+    // token) before writing it. Comparing the RAW value made this guard report
+    // 46 "mismatches" that were the guard's own expectation being one step
+    // early — a stale-brand literal in the module is normalized on the way out,
+    // so the raw string is not what either side publishes.
+    title: publishSectionTitle(page.fullTitle),
     description: buildMetaDescription(page.description, sanitizeUnsupportedClaims),
   });
 }
@@ -229,7 +235,7 @@ for (const category of GUIDE_CATEGORY_IDS) {
   expectations.push({
     label: `guides category ${category}`,
     route: `/guides/${guideCategoryRouteSlug(category)}/`,
-    title: categoryCopy.fullTitle,
+    title: publishSectionTitle(categoryCopy.fullTitle),
     description: buildMetaDescription(categoryCopy.description, sanitizeUnsupportedClaims),
   });
   for (const topic of GUIDE_TOPIC_IDS) {
@@ -237,7 +243,7 @@ for (const category of GUIDE_CATEGORY_IDS) {
     expectations.push({
       label: `guides composite ${category}/${topic}`,
       route: `/guides/${guideCategoryRouteSlug(category)}/${topic}/`,
-      title: copy.fullTitle,
+      title: publishSectionTitle(copy.fullTitle),
       description: buildMetaDescription(copy.description, sanitizeUnsupportedClaims),
     });
   }

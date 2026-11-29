@@ -97,6 +97,12 @@ jobs:
       - name: prerender vs hydrated rich-content parity (## / lists / labels)
         run: npm run check:richparity
 
+      # The guard's own fixtures first: a guard that has never been red is a
+      # guard nobody has tested, and this one asserts a property (schema text
+      # appears on the page) that silently passed a wrong key for months.
+      - name: FAQ schema / visible-text guard self-test
+        run: npm run check:faq:selftest
+
       - name: typecheck
         run: npx tsc --noEmit
 
@@ -128,6 +134,14 @@ jobs:
 
       - name: Content floor (no empty-body pages)
         run: npm run check:content
+
+      # G4 row 17: a question in FAQPage JSON-LD must be a question on the page.
+      # No guard enforced it, which is how a question describing our own markup
+      # sat in a three-question set on /reviews until a human read the page.
+      # Runs against dist/ on purpose — re-asking pageFaq.ts what it contains
+      # would only prove the module agrees with itself.
+      - name: FAQ schema / visible-text parity
+        run: npm run check:faq
 
       - name: Review-count ceiling
         run: npm run check:reviewcounts

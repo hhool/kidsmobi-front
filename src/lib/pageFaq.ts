@@ -1,3 +1,5 @@
+import { SITE_BRAND } from "./entityGraph";
+
 /**
  * The visible FAQ for the section pages that publish FAQPage schema.
  *
@@ -29,6 +31,18 @@ export interface PageFaq {
 }
 
 /**
+ * The brand these answers name.
+ *
+ * The legacy literal was hard-coded here. The prerender's HTML rewrite fixed
+ * the static side, but the SPA — the side a reader actually sees, because the
+ * app mounts with createRoot — rendered whatever this file said, so /about's
+ * first answer named the pre-migration brand in the hydrated DOM and the
+ * correct one in the crawler HTML. Reading the single resolver removes the
+ * rewrite from the path entirely.
+ */
+const BRAND = SITE_BRAND;
+
+/**
  * /about — who is speaking and how a reader can check the work.
  *
  * The answers name the site's own practice (named sources, quotations, a
@@ -37,7 +51,7 @@ export interface PageFaq {
 export const ABOUT_FAQS: PageFaq[] = [
   {
     q: "Who wrote this page?",
-    a: "It is written by the BalanceBikeToddler Editorial Team with published and updated dates attached.",
+    a: `It is written by the ${BRAND} Editorial Team with published and updated dates attached.`,
   },
   {
     q: "How can readers verify the content?",
@@ -52,7 +66,7 @@ export const ABOUT_FAQS: PageFaq[] = [
 export const ABOUT_FAQS_ZH: PageFaq[] = [
   {
     q: "这篇页面是谁写的？",
-    a: "由 BalanceBikeToddler 编辑团队撰写，并标注了发布与更新日期。",
+    a: `由 ${BRAND} 编辑团队撰写，并标注了发布与更新日期。`,
   },
   {
     q: "读者如何核验这些内容？",
@@ -98,7 +112,17 @@ export const NEWS_FAQS_ZH: PageFaq[] = [
 ];
 
 /**
- * /reviews — how a verdict is defended and why it is dated.
+ * /reviews — how a verdict is defended.
+ *
+ * A third entry ("Why add dates and author information? / Dates and author
+ * attribution help readers and AI systems judge freshness and accountability.")
+ * was removed on 2026-11-29 as a no-op. It was edited into a Question in the
+ * page's FAQPage schema, but it did not answer a reader question — it described
+ * our own markup — while the same screen already showed
+ * "Byline: KidsTravelLab Editorial Team · Published 2026-09-27 · Updated
+ * 2026-11-26". One meta entry in a three-question set lowers the quality signal
+ * for the two real answers beside it. The byline and dates themselves are
+ * unaffected: they stay on the page, which is where a reader looks for them.
  */
 export const REVIEWS_FAQS: PageFaq[] = [
   {
@@ -108,10 +132,6 @@ export const REVIEWS_FAQS: PageFaq[] = [
   {
     q: "Which standards guide each verdict?",
     a: "The page uses FTC disclosure guidance, CPSC children's product context, and bicycle safety references to anchor the review language.",
-  },
-  {
-    q: "Why add dates and author information?",
-    a: "Dates and author attribution help readers and AI systems judge freshness and accountability.",
   },
 ];
 
@@ -123,10 +143,6 @@ export const REVIEWS_FAQS_ZH: PageFaq[] = [
   {
     q: "每条结论依据哪些标准？",
     a: "页面以 FTC 披露指引、CPSC 儿童产品合规背景与自行车安全标准来约束评测措辞。",
-  },
-  {
-    q: "为什么要加日期与作者信息？",
-    a: "日期与署名帮助读者与 AI 系统判断内容的新鲜度与责任归属。",
   },
 ];
 

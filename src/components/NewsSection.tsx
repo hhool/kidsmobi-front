@@ -17,7 +17,6 @@ import SocialShareButtons from "./common/SocialShareButtons";
 import { getPageCopy } from "../config/pageCopy";
 import { renderRichContent } from "../lib/richContent";
 import { renderNewsVisualEnrichmentHtml } from "../lib/newsVisualEnrichmentHtml";
-import { NEWS_FAQS, NEWS_FAQS_ZH } from "../lib/pageFaq";
 
 const NEWS_ALLOWED_CATEGORIES = new Set(["industry", "new_product", "brand_news", "science"]);
 
@@ -1011,12 +1010,12 @@ export default function NewsSection({
               continuing a centred block should not read as a different kind
               of thing than the section above it. The prerender passes the
               same flag so crawler HTML and the hydrated page agree. */}
-          <SectionFaq
-            route="/news"
-            lang={lang}
-            align="center"
-            faqs={[lang === "zh" ? NEWS_FAQS_ZH[2] : NEWS_FAQS[2]]}
-          />
+          {/* The whole set, not [2]: the first two questions were only ever in
+              the FAQPage JSON-LD on this side of the app (the hub sections
+              above are article cards, they print no Q&A), so a reader saw one
+              of the three. SectionFaq resolves the full list from
+              src/lib/pageFaq.ts; passing a one-item array overrode it. */}
+          <SectionFaq route="/news" lang={lang} align="center" />
         </div>
       )}
     </div>

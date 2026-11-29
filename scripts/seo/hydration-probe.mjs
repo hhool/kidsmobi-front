@@ -389,6 +389,28 @@ for (const route of ROUTES) {
           hrefs: Array.from(document.querySelectorAll('a[href^="/"]')).map((a) =>
             a.getAttribute('href').split('?')[0].split('#')[0].replace(/\/$/, '')
           ),
+          // FAQ schema vs the text a reader sees. The prerendered HTML is
+          // written by scripts/prerender-pages.ts and the hydrated page by the
+          // React components — two renderers for the same URL, which is the
+          // failure shape this probe exists for. On 2026-11-29 /about shipped
+          // three schema questions that only the zh branch rendered, and
+          // /reviews and /news carried questions whose visible block each
+          // component rendered in only one branch; `npm run check:faq` saw
+          // none of it because dist/ was correct. Recorded from the live DOM.
+          faqSchema: [...document.querySelectorAll('script[type="application/ld+json"]')]
+            .flatMap((s) => {
+              try {
+                const d = JSON.parse(s.textContent || '');
+                return Array.isArray(d) ? d : [d];
+              } catch {
+                return [];
+              }
+            })
+            .filter((d) => d && d['@type'] === 'FAQPage')
+            .flatMap((d) => (Array.isArray(d.mainEntity) ? d.mainEntity : [d.mainEntity]))
+            .filter((q) => q && q['@type'] === 'Question')
+            .map((q) => String(q.name || '')),
+          hydratedBody: body,
         };
       });
     } catch (e) {
@@ -411,6 +433,15 @@ for (const route of ROUTES) {
       why = `legacy "${LEGACY_BRAND}" survived hydration in: ${sinks.join(', ')} (want "${EXPECT_BRAND}")`;
     }
     else if (!probe.keywords) why = 'hydrated keywords blank — prerender set lost after hydration (the A1 bug)';
+    else if (probe.faqSchema?.length) {
+      // A schema Question the hydrated page does not print. The prerender ran
+      // and dist/ looks right — the component that was supposed to render the
+      // visible answer renders it only in a branch this reader did not take.
+      const missing = probe.faqSchema.filter((q) => q && !probe.hydratedBody.includes(q));
+      if (missing.length) {
+        why = `FAQPage names ${missing.length} question(s) the hydrated page does not show: ${missing.map((q) => `"${q.slice(0, 60)}"`).join(', ')}`;
+      }
+    }
     else if (ASSET_ROUTE_RE.test(route) && probe.h1Count === 0) {
       // The 2026-10-23 empty-<main> bug: correct static HTML, correct title,
       // correct canonical, and an SPA that rendered nothing. Only an h1

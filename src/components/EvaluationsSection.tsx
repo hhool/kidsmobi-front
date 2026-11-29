@@ -16,6 +16,7 @@ import { getProductImageAlt, getProductsPageSeoTitle } from "../lib/productSeoTe
 import { resolveProductBrand } from "../lib/productBrand";
 import SmartImage from "./common/SmartImage";
 import Breadcrumbs from "./Breadcrumbs";
+import { SITE_BRAND } from "../lib/entityGraph";
 import SectionFaq from "./SectionFaq";
 import { getPageCopy } from "../config/pageCopy";
 import MultiCompareView from "./MultiCompareView";
@@ -24,7 +25,6 @@ import { evaluationSlug } from "../lib/evaluationSlug";
 import { resolveProductDetailCategorySlug } from "../lib/productCategoryPaths";
 import { cleanVisibleSourceText } from "../lib/visibleText";
 import { credibleReviewCount } from "../lib/reviewSignal";
-import { REVIEWS_FAQS, REVIEWS_FAQS_ZH } from "../lib/pageFaq";
 
 function SafetyRadarChart({ product, evaluation, lang = "zh", isDark = false }: { product?: Product; evaluation?: Evaluation; lang: "zh" | "en", isDark?: boolean }) {
   const clampScore = (value: unknown, fallback: number) => {
@@ -2129,6 +2129,29 @@ export default function EvaluationsSection({
               <p className="km-body-copy text-slate-200 text-sm md:text-base max-w-3xl font-semibold drop-shadow-sm leading-relaxed">
                 {reviewsCopy.heroDescription}
               </p>
+              {/* Byline + dates. The prerendered /reviews has carried these
+                  since the E-E-A-T round, but they lived only in that HTML:
+                  React replaces #root on mount, so a reader never saw them,
+                  and the dates existed for crawlers alone. That is also why
+                  the removed FAQ entry ("Why add dates and author
+                  information?" — it pointed at a byline this page did not
+                  actually show) had no visible subject. The prerender and
+                  this block read the same `reviewsDates`, so the two cannot
+                  disagree about the dates either. */}
+              <p className="mt-3 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+                {lang === "zh" ? "署名" : "Byline"}:{" "}
+                <span className="text-slate-200 normal-case tracking-normal font-bold">
+                  {lang === "zh" ? `${SITE_BRAND} 编辑团队` : `${SITE_BRAND} Editorial Team`}
+                </span>
+                {" · "}
+                <time dateTime={reviewsDates.published} className="normal-case tracking-normal">
+                  {lang === "zh" ? "发布于" : "Published"} {reviewsDates.published}
+                </time>
+                {" · "}
+                <time dateTime={reviewsDates.modified} className="normal-case tracking-normal">
+                  {lang === "zh" ? "更新于" : "Updated"} {reviewsDates.modified}
+                </time>
+              </p>
             </div>
             {/* Anchors, not buttons. The prerendered hub linked /reviews/single
                 and /reviews/compare, but that copy lives inside #root and React
@@ -2656,15 +2679,21 @@ export default function EvaluationsSection({
         </div>
       </section>
 
-      {/* The visible Q&A the page's FAQPage schema points at. The hub already
-          answers the first two questions in its own sections; this is the
-          third one, which used to exist only inside the JSON-LD. */}
-      <SectionFaq
-        route="/reviews"
-        lang={lang}
-        align="center"
-        faqs={[lang === "zh" ? REVIEWS_FAQS_ZH[2] : REVIEWS_FAQS[2]]}
-      />
+      {/* The visible Q&A the page's FAQPage schema points at.
+          A third entry — the meta one, "Why add dates and author information?"
+          — was removed on 2026-11-29: it restated markup the page already shows
+          (byline + published/updated dates) instead of answering a reader
+          question, and as a FAQPage Question it diluted the two real answers
+          beside it.
+
+          The block renders the WHOLE set, not `REVIEWS_FAQS[2]`. Deleting only
+          the third entry left the first two in the schema with no visible
+          counterpart on this side of the app — the hub sections above are not
+          Q&A blocks, they are category cards, so nothing on the hydrated page
+          printed either question. scripts/seo/hydration-probe.mjs now reads the
+          schema and the body from the live DOM and fails when they disagree;
+          `npm run check:faq` cannot see this because dist/ was correct. */}
+      <SectionFaq route="/reviews" lang={lang} align="center" />
 
     </div>
   );
