@@ -73,34 +73,72 @@ jobs:
           echo "$resp"
           echo "$resp" | grep -q '"success":true' || { echo "purge 失败"; exit 1; }
 
-      - name: ✅ Verify HTML is re-cached
+      - name: ✅ Confirm the edge no longer serves a stale copy
         if: steps.guard.outputs.skip != 'true'
         run: |
+          # Same host correction as the sitemap step. The old domain 301s, so
+          # these two requests never reached the origin that serves readers.
+          #
+          # The old assertion ("first MISS, then HIT") also encoded an
+          # assumption that is no longer true: pages on the new apex report
+          # cf-cache-status: DYNAMIC, since the HTML is served by the Worker
+          # and the Pages asset tree rather than a zone Cache Rule. Demanding
+          # HIT there fails against a correct deployment. What actually
+          # matters after a purge is that the edge is not still handing out a
+          # copy older than the purge - so the failure condition is a stale
+          # age, not a missing cache marker.
           sleep 5
-          echo "第一次（应为 MISS，重新回源取新版本）:"
-          curl -sSI https://balancebiketoddler.com/ | grep -iE 'cf-cache-status|age' || true
-          sleep 5
-          echo "第二次（应为 HIT）:"
-          curl -sSI https://balancebiketoddler.com/ | grep -iE 'cf-cache-status|age' || true
+          SITE=https://kidstravellab.com
+          for path in / /reviews; do
+            hdr=$(curl -sSI "$SITE$path" | tr -d '\r')
+            status=$(printf '%s' "$hdr" | grep -i '^cf-cache-status:' | head -1)
+            age=$(printf '%s' "$hdr" | grep -i '^age:' | head -1)
+            echo "$SITE$path -> ${status:-cf-cache-status: (none)} ${age:-age: 0}"
+            ageval=$(printf '%s' "$age" | sed 's/[^0-9]//g'); ageval=${ageval:-0}
+            if [ "$ageval" -gt 300 ]; then
+              echo "::error::$SITE$path 的 age 为 ${ageval}s，purge 之后边缘仍在发旧副本"
+              exit 1
+            fi
+          done
+          echo "✅ 边缘未在发过期副本（age 均在 purge 窗口内）"
 
       - name: ✅ Verify sitemap freshness (clean path)
         if: steps.guard.outputs.skip != 'true'
         run: |
+          # The site moved to kidstravellab.com. These probes used to hit
+          # balancebiketoddler.com, which now 301s — so the sitemap check
+          # read a redirect body, never found application/xml, and failed
+          # every run for a reason that had nothing to do with the cache.
+          # The apex that serves traffic is the only one worth asserting.
           sleep 8
-          echo "检查 /sitemap.xml（Google 实际抓的干净路径，无 query）:"
-          code=$(curl -sS -o /dev/null -w '%{http_code}' https://balancebiketoddler.com/sitemap.xml)
-          ct=$(curl -sSI https://balancebiketoddler.com/sitemap.xml | grep -i '^content-type' | tr -d '\r')
-          body=$(curl -sS https://balancebiketoddler.com/sitemap.xml)
-          urls=$(printf '%s' "$body" | grep -o '<loc>[^<]*</loc>' | wc -l)
+          SITE=https://kidstravellab.com
+          echo "检查 $SITE/sitemap.xml（Google 实际抓的干净路径，无 query）:"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "$SITE/sitemap.xml")
+          ct=$(curl -sSI "$SITE/sitemap.xml" | grep -i '^content-type' | tr -d '\r')
+          body=$(curl -sS "$SITE/sitemap.xml")
+          urls=$(printf '%s' "$body" | grep -o '<loc>[^<]*</loc>' | wc -l | tr -d ' ')
           prio=$(printf '%s' "$body" | grep -c '<priority>')
           bdg=$(printf '%s' "$body" | grep -c 'balance-bike-budget')
           echo "  HTTP: $code | $ct"
           echo "  URL 数: $urls | 含 <priority>: $prio | 含 balance-bike-budget: $bdg"
-          if [ "$code" = "200" ] && printf '%s' "$ct" | grep -qi 'application/xml'; then
-            echo "✅ sitemap 路由正常（200 + application/xml），Google 可正常抓取"
-          else
-            echo "::warning::sitemap 路由异常：应为 200 + application/xml，实际 '$code' / '$ct'（检查 Cloudflare Worker 是否拦截 /sitemap.xml 干净路径）"
+          # This used to warn and continue, so a genuinely broken sitemap
+          # route still reported success. A non-200, a non-XML content type,
+          # or a sitemap with no <loc> at all is a real failure.
+          fail=0
+          if [ "$code" != "200" ]; then
+            echo "::error::sitemap 应为 200，实际 '$code'（检查 Worker 是否拦截 /sitemap.xml 干净路径）"
+            fail=1
           fi
+          if ! printf '%s' "$ct" | grep -qi 'application/xml'; then
+            echo "::error::sitemap content-type 应为 application/xml，实际 '$ct'"
+            fail=1
+          fi
+          if [ "$urls" -lt 1 ]; then
+            echo "::error::sitemap 不含任何 <loc>，内容没有生成"
+            fail=1
+          fi
+          [ "$fail" -eq 0 ] && echo "✅ sitemap 路由正常（200 + application/xml + $urls URL），Google 可正常抓取"
+          exit "$fail"
 
 # 需要的 secrets（Settings → Secrets and variables → Actions）：
 #   CLOUDFLARE_ZONE_ID   = b6c304eb872e0df0b47e9c0d6730a5e7
