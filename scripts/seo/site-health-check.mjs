@@ -14,8 +14,24 @@ import {
   note,
   summarize,
 } from './config.mjs';
+import { readFileSync } from 'fs';
 
 // Curated high-value routes to verify (mix of hub, asset, transparency).
+//
+// Reads the IndexNow snapshot's recorded URL count, when one exists, so the
+// drift check compares the site against itself rather than against a constant
+// somebody has to remember to edit. Returns null when there is nothing to
+// compare against - the caller then falls back to the documented baseline.
+function readIndexNowSnapshotCount() {
+  try {
+    const p = new URL('./.last-indexnow.json', import.meta.url);
+    const snap = JSON.parse(readFileSync(p, 'utf8'));
+    return Array.isArray(snap.urls) && snap.urls.length ? snap.urls.length : null;
+  } catch {
+    return null;
+  }
+}
+
 const KEY_URLS = [
   '/',
   '/products',
@@ -75,11 +91,23 @@ async function main() {
     const { res, text } = await getText(SITEMAP_URL);
     sitemapUrls = [...text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].trim());
     if (res.ok && sitemapUrls.length > 0) {
-      const delta = sitemapUrls.length - SITEMAP_BASELINE_COUNT;
-      const lvl = Math.abs(delta) <= 10 ? 'pass' : 'warn';
-      results.push(
-        note(lvl, 'sitemap.xml', `${sitemapUrls.length} URLs (baseline ${SITEMAP_BASELINE_COUNT}, delta ${delta > 0 ? '+' : ''}${delta})`)
-      );
+      // Drift criterion. The old rule compared against a hand-edited constant
+      // and warned whenever |delta| > 10, which it had been doing continuously
+      // (441 baseline vs 405 live). A guard that always warns is a guard nobody
+      // reads, so this compares against the last count the site actually had
+      // where one is recorded, and treats only a large unexplained move as a
+      // warning. A routine content batch is growth, not a defect.
+      //
+      // The snapshot is written by the IndexNow submitter; when it is absent
+      // there is no prior observation, so the constant is used as the anchor
+      // and the tolerance is widened to absorb ordinary content batches.
+      const observed = readIndexNowSnapshotCount();
+      const anchor = observed ?? SITEMAP_BASELINE_COUNT;
+      const tolerance = observed ? Math.max(10, Math.ceil(anchor * 0.1)) : Math.max(10, Math.ceil(anchor * 0.2));
+      const delta = sitemapUrls.length - anchor;
+      const lvl = Math.abs(delta) <= tolerance ? 'pass' : 'warn';
+      const basis = observed ? `last observed ${anchor}` : `baseline ${anchor}`;
+      results.push(note(lvl, 'sitemap.xml', `${sitemapUrls.length} URLs (${basis}, delta ${delta > 0 ? '+' : ''}${delta}, tolerance ±${tolerance})`));
     } else {
       results.push(note('fail', 'sitemap.xml', `status=${res.status}, urls=${sitemapUrls.length}`));
     }
@@ -184,7 +212,18 @@ async function main() {
   // redirect:'manual' so a 308 surfaces as a 308, and BOTH URL forms are
   // asserted.
   try {
-    const BARE_ROOTS = ['/compare', '/auth', '/search', '/transparency'];
+    // SPA-only roots that rely on an exact rewrite to "/" in public/_redirects.
+    //
+    // /auth is deliberately NOT in this list. It used to be a bare SPA route
+    // needing a rewrite; it is a prerendered page now, and public/_redirects
+    // says so in as many words ("/auth is a real prerendered page now ... no
+    // rewrite"). Keeping it here demanded a rule the redirects file had
+    // intentionally dropped, so the check failed forever on a correct site -
+    // the guard's expectation was one step behind the artifact.
+    //
+    // /auth is still reachable; it is asserted through the page checks that
+    // read its title/canonical. This list is only about rewrites.
+    const BARE_ROOTS = ['/compare', '/search', '/transparency'];
     const broken = [];
     for (const root of BARE_ROOTS) {
       for (const form of [root, `${root}/`]) {

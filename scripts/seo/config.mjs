@@ -16,40 +16,45 @@ export const LLMS_URL = `${SITE_BASE}/llms.txt`;
 export const INDEXNOW_KEY = process.env.INDEXNOW_KEY || 'dfb12ac97ad4a34c75ccf6cc4b783c7f';
 export const INDEXNOW_KEY_LOCATION = `${SITE_BASE}/${INDEXNOW_KEY}.txt`;
 
-// IndexNow hub + the major engines that honor the protocol. Same payload posts
-// to all of them.
-export const INDEXNOW_ENDPOINTS = [
-  'https://api.indexnow.org/indexnow',
-  'https://www.bing.com/indexnow',
-  'https://yandex.com/indexnow',
-  'https://search.seznam.cz/indexnow',
-];
+// IndexNow endpoints.
+//
+// The protocol specification is explicit that one submission propagates: search
+// engines adopting IndexNow "agree that submitted URLs will be automatically
+// shared with all other participating search engines". The FAQ is equally
+// explicit — "You may submit your request to only one of the following
+// participating endpoints."
+//
+// This list used to hold four hubs and the submitter posted the identical
+// payload to every one of them. That sends each URL four times, and a per-host
+// anomaly on any single hub could report a failure for a submission the
+// protocol had already accepted everywhere. One submission, one answer.
+//
+// api.indexnow.org is the global hub; it fans out to the participants. Keep
+// this a single entry. If a specific engine ever needs a direct ping, add it
+// through INDEXNOW_ENDPOINTS_EXTRA and expect the run to be counted twice.
+export const INDEXNOW_ENDPOINTS = ['https://api.indexnow.org/indexnow'];
 
-// Build baseline sitemap URL count (sanity check). The live sitemap was ~246 at
-// one baseline; it has since grown. Keep this roughly in sync with the current
-// live count so the health check only flags real regressions (large drift), not
-// normal week-to-week additions.
-// 2026-10-20: synced to 266 after the 10-article batch (10 articles + 5 guides
-// topic indexes) and the 4 CMS guides backing the footer column.
-// 2026-10-20 (later): 269 after the 3 guides that take the reference cluster
-// to 8/8 CMS-backed cards (by-age, what-buyers-say, stability).
-// 2026-10-22: 270 after the A2 news article backing the /news hub keyword
-// "electric dirt bike for kids" (news/electric-dirt-bikes-for-kids).
-// 2026-10-24: 417 after the /zh edition — 56 Chinese guide pages, 9 Chinese
-// news pages and the two Chinese hubs (/zh/guides, /zh/news). The Chinese
-// bodies were already in the CMS but unreachable: the language used to be
-// client state, so no crawler could index them. Keep in sync with
-// dist/sitemap.xml.
-// 2026-10-30: 441 (delta +24 vs 417). Growth concentrated in products (182)
-// and /zh (79) — consistent with a routine content batch, no weak pages or
-// crawl/indexing regression detected by the health + keyword scans. Bumped to
-// clear the drift warn; sanity-check the 24 new URLs if no content batch was
-// shipped this week.
+// IndexNow accepts at most 10,000 URLs per POST. Exceeding it returns 422.
+export const INDEXNOW_MAX_URLS_PER_POST = 10000;
+
+// -- probing / drift guard
+//
+// SITEMAP_BASELINE_COUNT is a human memory of "roughly how many URLs the site
+// has", and it has drifted stale before — the health check went from a useful
+// signal to a permanent warning (441 baseline against 405 live = -36), which is
+// the failure mode where a guard that always warns gets ignored. A number that
+// must be hand-edited on every content batch is not a guard.
+//
+// What actually matters is not the absolute count but that the count has not
+// moved in a way nobody expected. The health check now compares against the
+// last observed count when it is known (INDEXNOW snapshot), and only treats a
+// large unexplained jump as a warning. The constant below is retained for
+// backward compatibility and as a documented anchor, not as the pass criterion.
 export const SITEMAP_BASELINE_COUNT = 441;
 
 // High-value balance-bike query clusters for opportunity gap analysis.
-// Derived from the GSC intent study: age is the single biggest intent; the
-// "electric" cluster is a trap (electric cars != electric balance bikes); brand
+// Derived from the GSC intent study: age is the single biggest intent;
+// the "electric" cluster is a trap (electric cars != electric balance bikes); brand
 // long-tail is not worth a dedicated page. Keep these as plain English signals.
 export const QUERY_CLUSTERS = [
   { id: 'by-age', label: 'By age (2 year old, 3 year old, 18 months, toddler)', signals: ['year old', 'months', 'age', 'toddler'] },

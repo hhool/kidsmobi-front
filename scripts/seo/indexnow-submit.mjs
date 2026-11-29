@@ -1,7 +1,10 @@
-// IndexNow weekly submission for balancebiketoddler.com.
+// IndexNow submission for kidstravellab.com.
 //
 // Fetches the live sitemap, computes a delta vs the last submitted snapshot, and
-// POSTs new/changed URLs to the IndexNow hub + Bing + Yandex + Seznam.
+// POSTs the changed URLs (added AND removed) to the IndexNow global hub. One
+// submission propagates: participating engines agree to share submitted URLs,
+// and the FAQ states you may submit to only one endpoint. Posting the same
+// payload to every hub sends each URL N times for no added reach.
 //
 // Usage:
 //   node scripts/seo/indexnow-submit.mjs                 # delta submit (default)
@@ -9,6 +12,7 @@
 //   node scripts/seo/indexnow-submit.mjs --force         # resubmit even if no delta
 //   node scripts/seo/indexnow-submit.mjs --dry-run       # parse only, no POST
 //   node scripts/seo/indexnow-submit.mjs --sitemap=public/sitemap.xml --dry-run
+//   node scripts/seo/indexnow-submit.mjs --urls=<a,b,c>  # explicit set, snapshot untouched
 //
 // Env: SEO_SITE_BASE_URL, INDEXNOW_KEY
 
@@ -18,6 +22,7 @@ import {
   INDEXNOW_KEY,
   INDEXNOW_KEY_LOCATION,
   INDEXNOW_ENDPOINTS,
+  INDEXNOW_MAX_URLS_PER_POST,
 } from './config.mjs';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
 import { resolve, dirname } from 'path';
@@ -124,17 +129,42 @@ async function main() {
     // It used to leave toSubmit as the empty delta, so the run printed
     // "Nothing to submit" while claiming to force — a retry path that could
     // never retry (the hub rejects everything until key verification settles).
-    toSubmit = force ? urls : added;
+    //
+    // Removed URLs are submitted, not merely counted. The specification is
+    // explicit that deleted URLs belong in the submission: "Should I submit
+    // redirected or deleted URLs using IndexNow? Yes." Submitting a URL that
+    // now returns 404/410 (or a 301) is how a search engine drops the stale
+    // entry - it is the only signal available for a page that no longer exists,
+    // because a sitemap can only ever describe pages that DO exist.
+    //
+    // This used to print "-N removed" and submit none of them, so every
+    // retired or redirected URL stayed in the index indefinitely. Counting a
+    // change and reporting it is not the same as communicating it.
+    toSubmit = force ? urls : [...added, ...removed];
     console.log(`delta: +${added.length} added, -${removed.length} removed (previous ${prev.size})${force ? ' [force: resubmitting all]' : ''}`);
     if (added.length === 0 && removed.length === 0 && !force) {
       console.log('No changes since last submission. Use --force to resubmit all, --full, or --urls=<list>.');
       return;
+    }
+    if (removed.length) {
+      console.log(`submitting ${removed.length} removed URL(s) so engines drop the stale entries`);
     }
   }
 
   if (toSubmit.length === 0) {
     console.log('Nothing to submit.');
     return;
+  }
+
+  // The protocol accepts at most 10,000 URLs per POST; a larger list returns
+  // 422. Chunk rather than truncate - silently dropping the tail would look
+  // like a successful submission of a subset.
+  if (toSubmit.length > INDEXNOW_MAX_URLS_PER_POST) {
+    console.log(`splitting ${toSubmit.length} URLs into chunks of ${INDEXNOW_MAX_URLS_PER_POST} (protocol limit)`);
+  }
+  const chunks = [];
+  for (let i = 0; i < toSubmit.length; i += INDEXNOW_MAX_URLS_PER_POST) {
+    chunks.push(toSubmit.slice(i, i + INDEXNOW_MAX_URLS_PER_POST));
   }
 
   if (dryRun) {
@@ -144,19 +174,20 @@ async function main() {
     return;
   }
 
-  const payload = {
-    host: new URL(SITE_BASE).host,
-    key: INDEXNOW_KEY,
-    keyLocation: INDEXNOW_KEY_LOCATION,
-    urlList: toSubmit,
-  };
-
   const results = [];
-  for (const ep of INDEXNOW_ENDPOINTS) {
-    results.push(await postOne(ep, payload));
+  for (const chunk of chunks) {
+    const payload = {
+      host: new URL(SITE_BASE).host,
+      key: INDEXNOW_KEY,
+      keyLocation: INDEXNOW_KEY_LOCATION,
+      urlList: chunk,
+    };
+    for (const ep of INDEXNOW_ENDPOINTS) {
+      results.push({ ...(await postOne(ep, payload)), count: chunk.length });
+    }
   }
   results.forEach((r) =>
-    console.log(`${r.ok ? 'OK ' : 'ERR'} ${r.status ?? ''} ${r.endpoint} ${r.body || r.error || ''}`)
+    console.log(`${r.ok ? 'OK ' : 'ERR'} ${r.status ?? ''} ${r.endpoint} (${r.count} urls) ${r.body || r.error || ''}`)
   );
 
   // Explicit mode must not write the snapshot. Recording a hand-picked subset
