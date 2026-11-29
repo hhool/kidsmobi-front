@@ -57,13 +57,23 @@ const prefix = (map.prefix || []).map(([from, to]) => [String(from), String(to)]
 // same reason the front publishes it separately: one expansion rule cannot be
 // correct for a file route and a directory index at the same time.
 const prefixDir = (map.prefixDir || []).map(([from, to]) => [String(from), String(to)]);
+// Rows the catalogue gate withheld: absolute per-id rules derived from "this
+// record got no detail page". They are ordinary exact rules at the Worker's
+// level — the separate key exists so the parity guard can distinguish them from
+// curated 1:1 families and assert the destination is a hub that really exists.
+const withheld = (map.withheld || []).map(([from, to]) => [String(from), String(to)]);
 if (!exact.length && !prefix.length && !prefixDir.length) {
   console.error(`${mapPath} carries no rules — refusing to wipe the Worker's redirect table`);
   process.exit(1);
 }
 
+// Curated rules win over derived ones on a key collision: the curated table is
+// the reviewed answer, the withheld table is a mechanical fallback.
+const emittedExact = [...exact];
+for (const [from, to] of withheld) if (!emittedExact.some(([f]) => f === from)) emittedExact.push([from, to]);
+
 const OTHER_BUCKET = "/products/other";
-const otherBucketExact = exact.filter(([from]) => from.startsWith(`${OTHER_BUCKET}/`));
+const otherBucketExact = emittedExact.filter(([from]) => from.startsWith(`${OTHER_BUCKET}/`));
 const needsOtherWildcard = otherBucketExact.length > 0;
 
 // Which exact rules still need their own pattern. An exact rule is covered when
@@ -80,7 +90,7 @@ const isCovered = (from) =>
 // URL is exactly the one that gets requested with the slash. Emitting both is
 // still exact — neither pattern widens onto paths the rule does not own, which
 // is why this is not done with a `/*` pattern.
-const uncoveredExactPaths = exact.filter(([from]) => !isCovered(from)).map(([from]) => from);
+const uncoveredExactPaths = emittedExact.filter(([from]) => !isCovered(from)).map(([from]) => from);
 
 // `from/*` and `from` are two different patterns and BOTH are required: `*`
 // matches the remainder AFTER a slash, so `host/guides/bicycle/*` does not
@@ -119,7 +129,7 @@ writeFileSync(
  * by a Worker route pattern (see wrangler.toml).
  */
 export const LEGACY_PRODUCT_REDIRECTS: Record<string, string> = {
-${exact.map(([from, to]) => `  ${JSON.stringify(from)}: ${JSON.stringify(to)},`).join("\n")}
+${emittedExact.map(([from, to]) => `  ${JSON.stringify(from)}: ${JSON.stringify(to)},`).join("\n")}
 };
 
 /**
@@ -153,7 +163,7 @@ ${prefixDir.map(([from, to]) => `  [${JSON.stringify(from)}, ${JSON.stringify(to
   "utf8",
 );
 console.log(
-  `wrote ${outFile} (${exact.length} exact + ${prefix.length} file prefix + ${prefixDir.length} directory prefix rule(s), ${otherBucketExact.length} in the other bucket)`,
+  `wrote ${outFile} (${emittedExact.length} exact incl. ${withheld.length} withheld-record fallback + ${prefix.length} file prefix + ${prefixDir.length} directory prefix rule(s), ${otherBucketExact.length} in the other bucket)`,
 );
 
 // --- keep the Worker routes in wrangler.toml in lockstep ---------------------

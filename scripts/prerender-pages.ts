@@ -10289,6 +10289,74 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
     ([from, to]) => [`/guides/${from}`, `/guides/${to}/`],
   );
 
+  // Ladder fallback for records withheld from the catalogue (2026-11-29).
+  //
+  // hasConsistentProductCategory() drops a row when its categoryId disagrees
+  // with its id prefix, and it sits on the ONE gate that decides which products
+  // get a page. 33 published rows sat behind that gate: no detail page, no hub
+  // entry, and — because nothing else knew about them — no redirect either. On
+  // the old domain they answered 404 too, so the migration did not cause the
+  // 404s, it just made them permanent.
+  //
+  // These rules are DERIVED from "which records got a detail page and which did
+  // not", not hand-maintained. The moment a row becomes publishable its detail
+  // page appears and the redirect for that id disappears by itself, which is
+  // the only way a table like this stays honest.
+  //
+  // Target is the registry hub of the row's own kind (id prefix, corroborated
+  // by the scrape directory its image lives in — that directory records the
+  // category the scraper saw, an independent fact from the categoryId the
+  // broken field carries). The destination is a hub rather than a detail page
+  // precisely because no detail page exists: pointing at a guessed detail page
+  // would be the same 404 with extra steps.
+  const catalogueWithheldRedirects: Array<[string, string]> = [];
+  {
+    const emittedIds = new Set<string>();
+    for (const page of productDetailPages) {
+      emittedIds.add(String(page.route).split("/").pop() || "");
+    }
+    const hubSlugs = new Set(PRODUCT_CATEGORY_PAGES.map((meta) => meta.slug));
+    const slugForCategoryId: Record<string, string> = {
+      stroller: "strollers",
+      strollers: "strollers",
+      balance_bike: "balance-bikes",
+      kids_bikes: "kids-bikes",
+      kids_scooters: "kids-scooters",
+      electric_vehicles: "electric-cars",
+      electric_car: "electric-cars",
+      car_seat: "safety-seats",
+      kids_tricycles: "kids-tricycles",
+      kids_push_ride_ons: "kids-ride-ons",
+      kids_pull_along_wagons: "kids-wagons",
+      playard: "kids-playards",
+    };
+    for (const product of cmsProducts as CmsProductFull[]) {
+      const id = cmsRouteSegment(product.id);
+      if (!id || emittedIds.has(id) || isPrunedProduct(product.id)) continue;
+      const idPrefix = String(product.id || "").split("-")[0].toLowerCase();
+      const targetSlug = slugForCategoryId[idPrefix];
+      if (!targetSlug || !hubSlugs.has(targetSlug)) continue;
+      const sourceCategories = new Set(
+        [idPrefix, String(product.categoryId || product.category || "").toLowerCase()].filter(Boolean),
+      );
+      // The scrape directory, when present, is a third independent source path.
+      const scrapeDir = /scrape_store\/([a-z_]+)\//.exec(String(product.imageUrl || ""))?.[1];
+      if (scrapeDir) sourceCategories.add(scrapeDir);
+      for (const category of sourceCategories) {
+        const dir = slugForCategoryId[category] || category.replace(/_/g, "-");
+        // Only the directory that ACTUALLY serves this row may be left alone.
+        // "Skip the correct-kind directory" is wrong: the row has no page
+        // anywhere, and the reader-facing link that gets rendered for it points
+        // at that correct-kind directory (the detail-link resolver maps the id
+        // prefix first). Skipping it would leave the one URL real pages link to
+        // as the only uncovered 404 in the family.
+        const servedHere = emittedIds.has(id) && dir === targetSlug;
+        if (servedHere) continue;
+        catalogueWithheldRedirects.push([`/products/${dir}/${id}`, `/products/${targetSlug}/`]);
+      }
+    }
+  }
+
   await mkdir(path.join(distDir, "data"), { recursive: true });
   await writeFile(
     path.join(distDir, "data", "legacy-redirects.json"),
@@ -10303,6 +10371,10 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
         // then terminated. Kept in its own key because one expansion rule
         // cannot be right for both shapes.
         prefixDir: guideCategoryPrefixRedirects,
+        // Absolute per-id rules for rows the catalogue gate withheld. Kept in
+        // their own key so the parity guard can tell a derived fallback from a
+        // curated 1:1 family rule.
+        withheld: catalogueWithheldRedirects,
       },
       null,
       2,
@@ -10311,7 +10383,8 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
   );
   console.log(
     `[prerender] legacy-redirects.json: ${legacyExactRedirects.length} exact + ` +
-      `${legacyPrefixRedirects.length} file prefix + ${guideCategoryPrefixRedirects.length} directory prefix rule(s) (owned by the Worker).`,
+      `${legacyPrefixRedirects.length} file prefix + ${guideCategoryPrefixRedirects.length} directory prefix + ` +
+      `${catalogueWithheldRedirects.length} withheld-record fallback rule(s) (owned by the Worker).`,
   );
 }
 

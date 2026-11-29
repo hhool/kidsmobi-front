@@ -78,8 +78,17 @@ const redirectSources = new Set();
 const redirectsFile = join(ROOT, "data", "legacy-redirects.json");
 if (existsSync(redirectsFile)) {
   const parsed = JSON.parse(readFileSync(redirectsFile, "utf8"));
-  const exact = Array.isArray(parsed?.exact) ? parsed.exact : Object.entries(parsed?.exact || {});
-  for (const [from] of exact) {
+  // EVERY table in the file, not just `exact`. Reading one key is how this guard
+  // stayed green while the withheld-record fallbacks existed: the rules were in
+  // the artefact but the guard never looked at them, so the only way to keep it
+  // passing was to allowlist the dead links.
+  const tables = [
+    ...(Array.isArray(parsed?.exact) ? parsed.exact : Object.entries(parsed?.exact || {})),
+    ...(parsed?.withheld || []),
+    ...(parsed?.prefix || []),
+    ...(parsed?.prefixDir || []),
+  ];
+  for (const [from] of tables) {
     if (typeof from !== "string") continue;
     redirectSources.add(from.replace(/\/+$/, "") || "/");
   }
@@ -89,13 +98,13 @@ for (const source of redirectSources) addReachable(source);
 const broken = new Map();
 let checked = 0;
 
-// Known CMS data issues: miscategorized products with wrong categoryId
-// These links are hard-coded in CMS content and need manual cleanup
-// See: https://github.com/hhool/kidsmobi-front/issues/XXX
-const KNOWN_BAD_LINKS = new Set([
-  "/products/kids-bikes/electric_vehicles-b07cjv1975", // electric_vehicles-* with categoryId "kids_bikes"
-  "/products/balance-bikes/balance_bike-b0d2ngj164",   // balance_bike-* with categoryId "kids_tricycles"
-]);
+// Empty on purpose. These two hrefs used to sit here because the products they
+// point at were withheld by the catalogue gate and nothing redirected them, so
+// the guard could only stay green by ignoring the links. The generator now emits
+// a derived fallback for exactly those records, so the links resolve like any
+// other and the allowlist must not come back: an entry here means a live 404 a
+// reader can click.
+const KNOWN_BAD_LINKS = new Set([]);
 
 for (const file of htmlFiles) {
   const raw = readFileSync(file, "utf8");

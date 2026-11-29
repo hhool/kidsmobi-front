@@ -80,7 +80,10 @@ const workerNoCmsPaths = parseList('STATIC_NO_CMS_PATHS');
 
 // --- parse the retired-URL table ---------------------------------------------
 const redirects = JSON.parse(readFileSync(redirectsPath, 'utf8'));
-const exactPairs = Array.isArray(redirects.exact) ? redirects.exact : Object.entries(redirects.exact || {});
+const exactPairs = [
+  ...(Array.isArray(redirects.exact) ? redirects.exact : Object.entries(redirects.exact || {})),
+  ...(redirects.withheld || []),
+];
 const retiredSources = exactPairs.map(([from]) => from);
 // The redirect family is bigger than its exact table: 10 file prefixes + 4
 // directory-index prefixes fan out onto everything beneath them, and those are
