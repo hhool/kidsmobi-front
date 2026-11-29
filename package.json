@@ -111,6 +111,7 @@
     "check:tracking": "node scripts/check-tracking.mjs",
     "check:criticalcss": "node scripts/check-critical-css.mjs",
     "check:firstpaint": "node scripts/check-first-paint.mjs",
+    "check:firstpaint:selftest": "node scripts/check-first-paint.mjs --self-test",
     "check:heropreload": "node scripts/check-hero-preload.mjs",
     "check:heroweight": "node scripts/check-hero-weight.mjs",
     "build:fonts": "node scripts/build-fonts.mjs",

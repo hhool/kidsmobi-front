@@ -108,7 +108,22 @@ if (existsSync(sitemapPath)) {
 // ---------------------------------------------------------------------------
 // 3. Probe every distinct store image URL.
 // ---------------------------------------------------------------------------
-async function probe(url) {
+//
+// This is the one guard that measures the NETWORK rather than the artifact, so
+// it has to distinguish "the URL is dead" from "this request did not land".
+// A dead URL answers with a status code (404/403/...), which is a real finding.
+// A transport failure answers with nothing, and retrying it changes nothing if
+// it is real and recovers if it is not. Without the retry the check flipped red
+// on a different pair of URLs on consecutive runs, and both returned 200 to
+// curl seconds later - a guard that fails at random gets ignored, and an
+// ignored guard is worse than none.
+//
+// The assertion is unchanged: after the retries, anything that is still not
+// 200 - including a URL that never answered - fails.
+const PROBE_ATTEMPTS = 3;
+const PROBE_BACKOFF_MS = 700;
+
+async function probeOnce(url) {
   try {
     const { stdout } = await run("curl", [
       "-s", "--noproxy", "*", "-o", "/dev/null", "-w", "%{http_code}",
@@ -118,6 +133,20 @@ async function probe(url) {
   } catch {
     return "ERR";
   }
+}
+
+async function probe(url) {
+  let last = "ERR";
+  for (let attempt = 1; attempt <= PROBE_ATTEMPTS; attempt += 1) {
+    last = await probeOnce(url);
+    // A status code is an answer, whatever it says - only a transport failure
+    // is worth retrying, because only a transport failure can be transient.
+    if (last !== "ERR") return last;
+    if (attempt < PROBE_ATTEMPTS) {
+      await new Promise((resolve) => setTimeout(resolve, PROBE_BACKOFF_MS * attempt));
+    }
+  }
+  return last;
 }
 
 const urls = [...mediaPaths.keys()];

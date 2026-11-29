@@ -5076,7 +5076,7 @@ Would you like to compare brands like Woom, Specialized, or Decathlon, or should
 
       {/* Primary content area container */}
       <main id="primary_tab_viewport" className="flex-1 max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-10 w-full relative">
-        <Suspense fallback={activeTab === "product_detail" ? <ProductDetailSkeleton lang={lang} /> : <div className="min-h-80 rounded-3xl border border-slate-100 bg-white/80 p-8 text-center text-sm font-bold text-slate-500 shadow-sm">Loading {SITE_BRAND}</div>}>
+        <Suspense fallback={activeTab === "product_detail" ? <ProductDetailSkeleton lang={lang} /> : <div data-route-fallback className="min-h-80 rounded-3xl border border-slate-100 bg-white/80 p-8 text-center text-sm font-bold text-slate-500 shadow-sm">Loading {SITE_BRAND}</div>}>
 
         {isRouteNotFound && (
           <section className="rounded-3xl border border-slate-100 bg-white/90 p-12 text-center shadow-sm">

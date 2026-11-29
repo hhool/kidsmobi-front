@@ -290,13 +290,25 @@ function check({ htmlPaths, read, source, prerenderSource, applyTwice }) {
     // R9: the Suspense fallback is route dependent, so every route's
     // fallback has to be recognised. Missing the product-detail skeleton
     // let a product page reveal while its skeleton was still up.
+    //
+    // R9b: the declared script must not spell the deployment brand. The
+    // generic fallback used to be matched by brand text, and the SPA renders
+    // that label from the resolved brand - so the guard could only pass
+    // because a document-wide rewrite in another module edited the shipped
+    // copy. A brand token in this payload is a rewrite target, and a rewrite
+    // target inside a byte-compared script is a latent mismatch.
     for (const token of [
       '[aria-busy="true"]',
-      "Loading BalanceBikeToddler",
+      "[data-route-fallback]",
       "Loading review content",
       "正在加载评测内容",
     ]) {
       if (!declared.includes(token)) problems.push(`R9 the fallback check is missing ${token}`);
+    }
+    for (const brand of ["BalanceBikeToddler", "KidsTravelLab"]) {
+      if (declared.includes(brand)) {
+        problems.push(`R9b the boot script spells the brand "${brand}" - readiness must be structural`);
+      }
     }
 
     // R10: the reason is published, so an audit can tell a real SPA takeover
@@ -384,6 +396,24 @@ function behaviourProblems(script) {
     if (env.revealed()) problems.push("B2: revealed while the product detail skeleton was up");
     env.mountSpa(spaReadyContent(env));
     if (!env.revealed()) problems.push("B2: never revealed after the real content landed");
+  });
+
+  // B2b: the GENERIC route fallback must hold the cover too. This existed as a
+  // brand-text match upstream of the rewrite, and nothing exercised it: the
+  // `generic` fixture option was never used by any scenario, so a detector
+  // that matched nothing on a rebranded deployment still passed every test.
+  //
+  // The fixture is "dressed" so it looks like a finished page - heading plus
+  // long body, satisfying every contentReady rule. Otherwise the character
+  // floor would block the reveal and this scenario would pass even with the
+  // marker check deleted, which is the shape of a test that asserts nothing.
+  scenario("B2b", () => {
+    const env = createEnv();
+    env.run(script);
+    env.mountSpa(spaSkeletonContent(env, { generic: true, dressed: true }));
+    if (env.revealed()) problems.push("B2b: revealed while the generic route fallback was up");
+    env.mountSpa(spaReadyContent(env));
+    if (!env.revealed()) problems.push("B2b: never revealed after the real content landed");
   });
 
   // B3: the ceiling must not paint a white screen.
@@ -565,8 +595,8 @@ function synthetic(overrides = {}) {
     "  }",
     "  function fallbackPending() {",
     "    if (root.querySelector('[aria-busy=\"true\"]')) return true;",
+    "    if (root.querySelector('[data-route-fallback]')) return true;",
     "    var text = root.textContent || '';",
-    "    if (text.indexOf('Loading BalanceBikeToddler') !== -1) return true;",
     "    if (text.indexOf('Loading review content') !== -1) return true;",
     "    if (text.indexOf('正在加载评测内容') !== -1) return true;",
     "    return false;",
@@ -780,6 +810,7 @@ function selfTest() {
       name: "26 readiness that ignores the Suspense fallback fails",
       edit: [
         [`if (root.querySelector('[aria-busy="true"]')) return true;`, ""],
+        [`if (root.querySelector('[data-route-fallback]')) return true;`, ""],
         ["if (text.indexOf('Loading review content') !== -1) return true;", ""],
         ["if (text.indexOf('正在加载评测内容') !== -1) return true;", ""],
         ["mainText.length > 120", "mainText.length > 0"],
@@ -788,6 +819,16 @@ function selfTest() {
     {
       name: "27 a ceiling that stops the observer fails",
       edit: [["keepStatic('timeout');", "if (observer) observer.disconnect(); keepStatic('timeout');"]],
+    },
+    {
+      // R9b. The generic fallback was matched by brand text for months, and the
+      // only reason it worked is a document-wide rewrite in another module
+      // editing the shipped copy. Re-introducing a brand token - even inside a
+      // comment in the payload - must be red, because the payload is both
+      // byte-compared and a rewrite target.
+      name: "28 a brand token in the boot payload fails",
+      edit: [],
+      inject: "(function () {\n  // Loading BalanceBikeToddler\n",
     },
   ];
   for (const m of mutants) {
@@ -802,6 +843,9 @@ function selfTest() {
       script = script.replace(from, to);
     }
     if (broken) continue;
+    // Some mutations are purely additive (a brand literal in an illustrative
+    // comment), so they are expressed as a prefix rather than a substitution.
+    if (m.inject) script = m.inject + script;
     expectMutant(m.name, script, true);
   }
 
@@ -822,17 +866,17 @@ function selfTest() {
     maskerCases.push({ name, ok, problems: ok ? [] : [detail] });
   };
   masker(
-    "28 a quoted phrase in a comment does not hide the code",
+    "31 a quoted phrase in a comment does not hide the code",
     '// "Real content" means the shell\nfunction contentReady() {\n  return true;\n}\n',
     "function contentReady(",
   );
   masker(
-    "29 a quote inside a string does not hide the code",
+    "32 a quote inside a string does not hide the code",
     "var a = 'has \" quote';\nfunction contentReady() {\n  return true;\n}\n",
     "function contentReady(",
   );
   masker(
-    "30 a brace inside a string does not break the match",
+    "33 a brace inside a string does not break the match",
     "var a = '}';\nfunction contentReady() {\n  return true;\n}\n",
     "function contentReady(",
   );

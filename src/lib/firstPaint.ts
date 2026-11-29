@@ -114,14 +114,25 @@ export const FIRST_PAINT_BOOT_SCRIPT = `(function () {
 
   // "Real content" means the SPA shell is mounted, the route's own content
   // region exists, and the Suspense fallback for that route is gone. The
-  // fallback is route-dependent: the generic one says "Loading
-  // BalanceBikeToddler", the product detail one is ProductDetailSkeleton
-  // (aria-busy="true" plus its own label). Checking only the first one let a
-  // product page be revealed while its skeleton was still on screen.
+  // fallback is route-dependent: the generic one is a small loading panel, the
+  // product detail one is ProductDetailSkeleton (aria-busy="true" plus its own
+  // label). Checking only the first one let a product page be revealed while
+  // its skeleton was still on screen.
+  //
+  // Every signal here is STRUCTURAL, never brand text. The generic fallback
+  // used to be recognised by matching "Loading" plus the deployment brand, and
+  // the SPA renders that label from whatever the brand resolves to. On a
+  // deployment whose brand is not the legacy one, the two halves disagree and
+  // the check matches nothing - the cover then comes down over a fallback and
+  // the reader gets a skeleton in place of the article. It looked correct only
+  // because a document-wide brand rewrite in a different module happened to
+  // rewrite this string inside the shipped script. Readiness detection must
+  // not depend on a string another module owns, and it must not spell the
+  // brand at all: a brand token in this payload is itself a rewrite target.
   function fallbackPending() {
     if (root.querySelector('[aria-busy="true"]')) return true;
+    if (root.querySelector('[data-route-fallback]')) return true;
     var text = root.textContent || '';
-    if (text.indexOf('Loading BalanceBikeToddler') !== -1) return true;
     if (text.indexOf('Loading review content') !== -1) return true;
     if (text.indexOf('正在加载评测内容') !== -1) return true;
     return false;

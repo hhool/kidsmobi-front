@@ -154,17 +154,44 @@ function stripJsonLd(html) {
   return html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '');
 }
 
+/**
+ * The brand rewrite, read from its own declaration.
+ *
+ * `applySiteOriginToHtml` rewrites the finished document, so a built page is a
+ * "verbatim copy" of its public source only up to that rewrite. 404.html is the
+ * one page outside prerender's per-route loop that still goes through it, which
+ * is why it diverged: its <title> and eyebrow shipped the new brand while
+ * public/ still spelled the launch brand.
+ *
+ * The literals are parsed from scripts/prerender-pages.ts rather than copied
+ * here. A second copy of a rewrite rule drifts, and a guard that normalizes
+ * with a stale literal would demand the built page match a spelling the build
+ * never produces. If the parse fails, the guard says so instead of guessing.
+ */
+function brandNormalizer() {
+  const source = readFileSync(path.join(ROOT, 'scripts', 'prerender-pages.ts'), 'utf8');
+  const legacy = (/const DEFAULT_BRAND = "([^"]+)";/.exec(source) || [])[1] || '';
+  const target = (/const SITE_BRAND = process\.env\.SITE_BRAND \|\| "([^"]+)";/.exec(source) || [])[1] || '';
+  if (!legacy || !target) return null;
+  return (html) => (target === legacy ? html : html.split(legacy).join(target));
+}
+
 /** The sha256 of every HTML file in public/, keyed by its path below public/. */
 function publicHtmlHashes() {
   const base = path.join(ROOT, 'public');
   const map = new Map();
+  // Normalized with the same rewrite the build applies at its single write
+  // point, so the comparison is "did the build change the FONTS" rather than
+  // "did the build touch the file". A brand migration touches the file.
+  const normalize = brandNormalizer();
   const walk = (current) => {
     for (const entry of readdirSync(current, { withFileTypes: true })) {
       const full = path.join(current, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (entry.name.endsWith('.html')) {
         const key = path.relative(base, full).split(path.sep).join('/');
-        map.set(key, sha256(stripJsonLd(readFileSync(full, 'utf8'))));
+        const source = stripJsonLd(readFileSync(full, 'utf8'));
+        map.set(key, sha256(normalize ? normalize(source) : source));
       }
     }
   };
@@ -345,6 +372,12 @@ function run() {
     if (!file.startsWith('/fonts/')) return true;
     return existsSync(path.join(FONT_DIR, file.split('/').pop()));
   };
+  // Without the rewrite literals the copy comparison would silently become
+  // "dist must equal the pre-rewrite source", which is the assertion that made
+  // this guard red in the first place. Say so rather than degrade quietly.
+  if (!brandNormalizer()) {
+    fail('scripts/prerender-pages.ts no longer declares DEFAULT_BRAND / SITE_BRAND in the expected form - the public-source comparison cannot be normalized');
+  }
   const publicHashes = publicHtmlHashes();
   const thirdPartyPages = new Set();
   let pagesWithLocal = 0;

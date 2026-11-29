@@ -388,12 +388,31 @@ export function spaReadyContent(env, { heading = "Real page heading", copy = "" 
 
 /**
  * The Suspense fallback for the product detail route (ProductDetailSkeleton):
- * aria-busy="true" plus its own loading label. The generic route fallback
- * says "Loading BalanceBikeToddler" instead.
+ * aria-busy="true" plus its own loading label. The generic route fallback is a
+ * plain panel carrying the placeholder label and the `data-route-fallback`
+ * marker the boot script keys on. Both labels are deliberately arbitrary here:
+ * readiness is asserted structurally, so no fixture may spell a brand.
+ *
+ * `dressed` gives the generic fallback the shape of a FINISHED page - a heading
+ * and a long body - so it satisfies every contentReady rule. That is the only
+ * way to prove the marker itself is what holds the cover: with a thin fallback
+ * the character floor already blocks the reveal and the marker is never
+ * exercised, which is a test that passes whether the rule exists or not.
  */
-export function spaSkeletonContent(env, { generic = false } = {}) {
+export function spaSkeletonContent(env, { generic = false, dressed = false } = {}) {
   const fallback = generic
-    ? env.el("div", { text: "Loading BalanceBikeToddler" })
+    ? env.el(
+        "div",
+        dressed
+          ? {
+              attrs: { "data-route-fallback": "" },
+              children: [
+                env.el("h1", { text: "A heading a fallback should not have" }),
+                env.el("p", { text: "Fallback copy ".repeat(60) }),
+              ],
+            }
+          : { attrs: { "data-route-fallback": "" }, text: "Loading" },
+      )
     : env.el("div", {
         attrs: { "aria-busy": "true" },
         children: [env.el("p", { text: "Loading review content" })],

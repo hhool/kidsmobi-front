@@ -3,11 +3,34 @@ import { resolve } from 'path';
 
 // Default to the authored source assets. For a migrated/rebranded build, point
 // CHECK_SEO_ASSETS_ROOT=dist to validate the rewritten files actually shipped.
-const root = resolve(process.cwd(), process.env.CHECK_SEO_ASSETS_ROOT || 'public');
+//
+// The two origin assertions below depend on WHICH root is being read, because
+// the two roots are at different stages of the same pipeline:
+//
+//   public/  is the AUTHORED source. Its robots.txt and sitemap.xml carry the
+//            legacy origin on purpose - that literal is the anchor the prerender
+//            rewrite keys on (applySiteOriginToHtml). Demanding the migrated
+//            origin here asks the source to pre-apply a rewrite that runs later,
+//            and the only way to satisfy it is to delete the anchor the rewrite
+//            needs.
+//   dist/    is the SHIPPED artifact, after the rewrite. Here the migrated
+//            origin is exactly what must be present, and a legacy origin is a
+//            shipped bug.
+//
+// So the expectations are stage-aware rather than absolute. Everything else in
+// this file is stage-neutral and is asserted identically against both roots.
+const assetsRoot = process.env.CHECK_SEO_ASSETS_ROOT || 'public';
+const root = resolve(process.cwd(), assetsRoot);
+const readingBuilt = assetsRoot !== 'public';
 const robots = readFileSync(resolve(root, 'robots.txt'), 'utf8');
 const sitemap = readFileSync(resolve(root, 'sitemap.xml'), 'utf8');
 const redirects = readFileSync(resolve(root, '_redirects'), 'utf8');
 const expectedSiteBase = (process.env.SEO_SITE_BASE_URL || 'https://kidstravellab.com').replace(/\/+$/, '');
+// The origin the authored source is expected to carry. Kept in lockstep with
+// DEFAULT_ORIGIN in scripts/prerender-pages.ts by an assertion at the bottom of
+// this file: if the rewrite anchor moves, this constant must move with it.
+const SOURCE_ANCHOR_ORIGIN = 'https://balancebiketoddler.com';
+const originIn = (text) => (text.match(/https?:\/\/[a-z0-9.-]+/i) || [])[0] || '';
 
 const required = [
   {
@@ -18,9 +41,16 @@ const required = [
   {
     // Absolute sitemap URLs are valid per the sitemaps protocol and match the
     // production setup (robots.txt is authored with the absolute URL).
+    //
+    // Authored source: the Sitemap: line must point at the anchor origin. The
+    // prerender rewrites it, and it can only rewrite what is there - an empty
+    // or relative directive ships a robots.txt with no sitemap at all.
+    // Shipped artifact: it must point at the live origin.
     name: 'robots-sitemap-absolute',
-    ok: robots.includes(`Sitemap: ${expectedSiteBase}/sitemap.xml`),
-    detail: `robots.txt should reference ${expectedSiteBase}/sitemap.xml`,
+    ok: robots.includes(
+      `Sitemap: ${readingBuilt ? expectedSiteBase : SOURCE_ANCHOR_ORIGIN}/sitemap.xml`,
+    ),
+    detail: `robots.txt should reference ${readingBuilt ? expectedSiteBase : SOURCE_ANCHOR_ORIGIN}/sitemap.xml (reading ${assetsRoot}, ${readingBuilt ? 'post-rewrite' : 'pre-rewrite'})`,
   },
   {
     name: 'sitemap-xml-core',
@@ -28,9 +58,17 @@ const required = [
     detail: 'sitemap.xml must include urlset and at least one loc',
   },
   {
+    // Same stage split. The authored sitemap is a stub the prerender replaces
+    // wholesale, so its URLs are on the anchor origin; the shipped sitemap must
+    // be on the live origin. Asserting the live origin against the stub was the
+    // check whose "fix" would have been to hand-edit a file that is overwritten.
     name: 'sitemap-site-domain',
-    ok: sitemap.includes(expectedSiteBase),
-    detail: `sitemap.xml must contain expected site base: ${expectedSiteBase}`,
+    ok: readingBuilt
+      ? sitemap.includes(expectedSiteBase)
+      : sitemap.includes(SOURCE_ANCHOR_ORIGIN) && !sitemap.includes(`${expectedSiteBase}/`),
+    detail: readingBuilt
+      ? `sitemap.xml must contain expected site base: ${expectedSiteBase}`
+      : `the authored sitemap stub must be on the rewrite anchor ${SOURCE_ANCHOR_ORIGIN} (the prerender replaces it; a file already on ${expectedSiteBase} means the anchor was hand-edited away)`,
   },
   {
     name: 'sitemap-no-worker-domain',
@@ -109,6 +147,22 @@ const required = [
     detail: '_redirects must not contain the global /* /index.html 200 catch-all',
   },
 ];
+
+// The rewrite anchor is declared in TWO places: SOURCE_ANCHOR_ORIGIN above and
+// DEFAULT_ORIGIN inside scripts/prerender-pages.ts. If those drift, this file
+// happily validates a robots.txt that the rewriter will never rewrite (it looks
+// for the other literal), and the migration silently ships the old domain. So
+// the two are asserted equal rather than trusted - read from the rewriter's own
+// source, not from a second copy of the value.
+{
+  const rewriter = readFileSync(resolve(process.cwd(), 'scripts/prerender-pages.ts'), 'utf8');
+  const declared = (/const DEFAULT_ORIGIN = "([^"]+)";/.exec(rewriter) || [])[1] || '';
+  required.push({
+    name: 'rewrite-anchor-in-lockstep',
+    ok: declared === SOURCE_ANCHOR_ORIGIN,
+    detail: `this check anchors on ${SOURCE_ANCHOR_ORIGIN} but scripts/prerender-pages.ts declares DEFAULT_ORIGIN="${declared || '(missing)'}" - the two must be the same literal or the rewrite never fires`,
+  });
+}
 
 const failed = required.filter((item) => !item.ok);
 if (failed.length > 0) {

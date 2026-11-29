@@ -103,6 +103,14 @@ jobs:
       - name: FAQ schema / visible-text guard self-test
         run: npm run check:faq:selftest
 
+      # Same reasoning, second guard. The first-screen guard asserts readiness
+      # by executing the boot script against a small DOM - invisible in the
+      # source - and it just lost a rule (brand-text fallback detection) that
+      # no fixture ever exercised. Its self-test runs here, before the build,
+      # because it reads only the source.
+      - name: First-screen readiness guard self-test
+        run: npm run check:firstpaint:selftest
+
       - name: typecheck
         run: npx tsc --noEmit
 
