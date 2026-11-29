@@ -71,6 +71,21 @@ async function main() {
   const force = args.includes('--force');
   const full = args.includes('--full');
   const sitemapArg = args.find((a) => a.startsWith('--sitemap='))?.split('=')[1];
+  // --urls=a,b,c / --urls-file=<path>: submit an explicit set.
+  //
+  // Why this mode exists. The delta only sees ADDED URLs, so a change that
+  // keeps the URL set identical - a template fix, a corrected schema block,
+  // copy edits - produces "No changes since last submission" even though the
+  // pages now say something different. The sitemap's <lastmod> cannot be used
+  // as the signal either: section pages derive it from CMS content rows
+  // (deriveListingDates), so a code-level fix leaves it untouched. The
+  // alternative was --full, which resubmits all 405 on an 80/day budget.
+  //
+  // This mode does NOT touch the snapshot. Writing a hand-picked subset into
+  // it would shrink the recorded set and make the NEXT delta re-report every
+  // other URL as "added".
+  const urlsArg = args.find((a) => a.startsWith('--urls='))?.slice('--urls='.length);
+  const urlsFileArg = args.find((a) => a.startsWith('--urls-file='))?.split('=')[1];
 
   console.log(
     `IndexNow submit | site=${SITE_BASE} key=${INDEXNOW_KEY.slice(0, 8)}… dryRun=${dryRun} force=${force} full=${full}`
@@ -79,10 +94,30 @@ async function main() {
   const urls = await loadUrls(sitemapArg);
   console.log(`sitemap URLs: ${urls.length}`);
 
+  // Explicit-list mode overrides the delta entirely. It is checked before the
+  // "no changes" early return, because the whole point is that the URL SET has
+  // not changed while the pages have.
+  const explicit = urlsArg
+    ? urlsArg.split(',').map((u) => u.trim()).filter(Boolean)
+    : urlsFileArg
+      ? readFileSync(urlsFileArg, 'utf8').split('\n').map((u) => u.trim()).filter(Boolean)
+      : null;
+
   const snap = loadSnapshot();
   const prev = new Set(snap.urls);
   let toSubmit = urls;
-  if (!full) {
+  if (explicit) {
+    // Refuse anything the sitemap does not publish: a typo'd or retired URL
+    // submitted to a search engine is a 404 request dressed as a ping.
+    const notInSitemap = explicit.filter((u) => !urls.includes(u));
+    if (notInSitemap.length) {
+      console.error(`--urls contains ${notInSitemap.length} URL(s) the sitemap does not publish:`);
+      notInSitemap.slice(0, 10).forEach((u) => console.error('  ' + u));
+      process.exit(2);
+    }
+    toSubmit = [...new Set(explicit)];
+    console.log(`explicit: submitting ${toSubmit.length} URL(s) [snapshot untouched]`);
+  } else if (!full) {
     const added = urls.filter((u) => !prev.has(u));
     const removed = [...prev].filter((u) => !urls.includes(u));
     // --force means "resubmit the whole sitemap even when nothing changed".
@@ -92,7 +127,7 @@ async function main() {
     toSubmit = force ? urls : added;
     console.log(`delta: +${added.length} added, -${removed.length} removed (previous ${prev.size})${force ? ' [force: resubmitting all]' : ''}`);
     if (added.length === 0 && removed.length === 0 && !force) {
-      console.log('No changes since last submission. Use --force to resubmit all, or --full.');
+      console.log('No changes since last submission. Use --force to resubmit all, --full, or --urls=<list>.');
       return;
     }
   }
@@ -124,7 +159,11 @@ async function main() {
     console.log(`${r.ok ? 'OK ' : 'ERR'} ${r.status ?? ''} ${r.endpoint} ${r.body || r.error || ''}`)
   );
 
-  saveSnapshot(urls);
+  // Explicit mode must not write the snapshot. Recording a hand-picked subset
+  // would shrink the recorded set, and the very next delta run would re-report
+  // every untouched URL as "added" - i.e. one targeted ping would degrade the
+  // default path into a --full resubmission.
+  if (!explicit) saveSnapshot(urls);
   const allOk = results.every((r) => r.ok);
   console.log(allOk ? 'DONE: all endpoints accepted.' : 'DONE: some endpoints failed (see above).');
   process.exit(allOk ? 0 : 1);
