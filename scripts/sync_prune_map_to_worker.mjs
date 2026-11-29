@@ -24,6 +24,11 @@
  */
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { routeBlocksFor } from "./workerRouteZones.mjs";
+import {
+  assertNoDuplicatePatterns,
+  writeGeneratedBlocks,
+} from "./wranglerRouteBlocks.mjs";
 
 const root = process.cwd();
 const sources = [
@@ -169,7 +174,6 @@ console.log(`synced ${total} pruned id(s) across ${maps.length} stage(s) -> ${ou
 const MARKER = "# --- generated: pruned-product 301 routes (sync_prune_map_to_worker.mjs) ---";
 const END_MARKER = "# --- end pruned-product 301 routes ---";
 const tomlPath = resolve(root, "..", "backend", "api", "worker", "wrangler.toml");
-let toml = readFileSync(tomlPath, "utf8");
 const routeEntries = maps.flatMap(({ redirects }) =>
   redirects.flatMap(([from]) => [from, `${from}/`]),
 );
@@ -177,49 +181,28 @@ const routeBlock = [
   MARKER,
   "# Retired duplicate listings 301 to their survivor (PRUNED_PRODUCT_REDIRECTS).",
   "# Exact patterns (no-slash + trailing-slash) keep the rest of the Pages traffic untouched.",
-  ...routeEntries.map(
-    (from) => `[[routes]]
-pattern = "balancebiketoddler.com${from}"
-zone_name = "balancebiketoddler.com"`,
+  // One [[routes]] block per zone per pattern: the old domain keeps serving its
+  // 301s, the current domain needs the same rules (scripts/workerRouteZones.mjs).
+  ...routeEntries.flatMap((from) =>
+    routeBlocksFor(from).map(
+      ({ pattern, zoneName }) => `[[routes]]
+pattern = "${pattern}"
+zone_name = "${zoneName}"`,
+    ),
   ),
   END_MARKER,
   "",
 ].join("\n");
-const markerIdx = toml.indexOf(MARKER);
-if (markerIdx === -1) {
-  // First run: insert before the first [[routes]] entry so generated routes
-  // stay grouped at the top of the routes section.
-  const firstRoute = toml.indexOf("[[routes]]");
-  if (firstRoute === -1) throw new Error("wrangler.toml has no [[routes]] section");
-  toml = `${toml.slice(0, firstRoute)}${routeBlock}\n${toml.slice(firstRoute)}`;
-} else {
-  // Re-run: replace the entire marked block. The END marker is mandatory:
-  // the generated block itself contains [[routes]] entries, so scanning for
-  // the next [[routes]] (the pre-2026-10-18 approach) stopped inside the block
-  // and duplicated every route on each re-run — which made `wrangler deploy`
-  // fail with Cloudflare error 10020 ("A route with the same pattern already
-  // exists"). If the end marker is missing, repair the block by hand once.
-  const endMarkerIdx = toml.indexOf(END_MARKER, markerIdx + MARKER.length);
-  if (endMarkerIdx === -1) {
-    throw new Error(
-      `wrangler.toml has the start marker but no "${END_MARKER}" — repair the generated block by hand once, then re-run`,
-    );
-  }
-  const afterEnd = endMarkerIdx + END_MARKER.length;
-  // Collapse whatever blank lines followed the old end marker down to one, so
-  // repeated runs are byte-identical instead of growing the file by a newline.
-  const tail = toml.slice(afterEnd).replace(/^\n+/, "\n");
-  toml = `${toml.slice(0, markerIdx)}${routeBlock}${tail}`;
-}
+// Strip every generated block, rewrite only this one, re-emit all of them in
+// canonical order (see scripts/wranglerRouteBlocks.mjs). The old "replace my
+// range only" logic let this block's range enclose the legacy block's, so
+// re-running this script deleted 160 legacy routes.
+const toml = writeGeneratedBlocks(readFileSync(tomlPath, "utf8"), { pruned: routeBlock });
 writeFileSync(tomlPath, toml, "utf8");
 
 // Guard: duplicate patterns are exactly what broke `wrangler deploy` on
 // 2026-10-18 (error 10020). Fail loudly here instead of at deploy time.
-const patterns = [...toml.matchAll(/^pattern = "([^"]+)"/gm)].map(([, pattern]) => pattern);
-const duplicates = patterns.filter((pattern, i) => patterns.indexOf(pattern) !== i);
-if (duplicates.length) {
-  throw new Error(`Duplicate route patterns in wrangler.toml: ${[...new Set(duplicates)].join(", ")}`);
-}
+const routeCount = assertNoDuplicatePatterns(toml);
 console.log(
-  `updated pruned-product routes in ${tomlPath} (${routeEntries.length} generated, ${patterns.length} route(s) total)`,
+  `updated pruned-product routes in ${tomlPath} (${routeEntries.length} patterns x ${routeBlocksFor("").length} zone(s), ${routeCount} route(s) total)`,
 );

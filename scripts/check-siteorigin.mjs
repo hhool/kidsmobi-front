@@ -22,8 +22,9 @@
  *      (the literal rewrite must not have corrupted asset URLs).
  *
  * Usage
- *   node scripts/check-siteorigin.mjs --expect-origin https://kidstravellab.com
- *   node scripts/check-siteorigin.mjs --expect-origin https://balancebiketoddler.com  # default build
+ *   node scripts/check-siteorigin.mjs                                    # current site build
+ *   node scripts/check-siteorigin.mjs --expect-origin https://kidstravellab.com --expect-brand KidsTravelLab
+ *   node scripts/check-siteorigin.mjs --expect-origin https://balancebiketoddler.com  # legacy build only
  *
  * Exit 0 = all checks pass; exit 1 = at least one hard failure.
  */
@@ -37,7 +38,12 @@ function arg(name, fallback) {
 }
 
 const ROOT = arg("--root", "dist");
-const EXPECT = (arg("--expect-origin", "https://balancebiketoddler.com") || "").replace(/\/$/, "");
+// The default must be the origin the build actually targets, or this guard
+// spends its life failing on the correct build (and a permanently-red guard is
+// an ignored guard). kidstravellab.com is the current site since the 2026-11
+// migration; the legacy origin is still the right value only when explicitly
+// asked for, which is what the `OLD` constant below is for.
+const EXPECT = (arg("--expect-origin", "https://kidstravellab.com") || "").replace(/\/$/, "");
 const OLD = "https://balancebiketoddler.com";
 const MEDIA = "https://store.balancebiketoddler.com";
 const isCustom = EXPECT !== OLD;

@@ -615,14 +615,22 @@ function renderFaqSection(faq: PageFaq, centered = false): string {
 }
 
 
-/** 
- * Site origin for prerendered pages - read from environment variable with fallback.
- * Override via SITE_ORIGIN env var for alternative deployments.
+/**
+ * Site origin for prerendered pages.
+ *
+ * The default here MUST be the site the build deploys to. It used to fall back
+ * to the pre-migration origin, which meant a plain `npm run build` produced a
+ * complete, correct-looking dist/ whose 546 canonicals, 1092 JSON-LD @ids and
+ * sitemap all named the domain the new site no longer serves — and nothing
+ * failed, because every rewrite in this file starts from that origin. The
+ * migrated origin is now the default; a legacy build can still ask for the old
+ * one explicitly (SITE_ORIGIN=... SITE_BRAND=...), which is the only time that
+ * pair is correct.
  */
-const PUBLIC_SITE_BASE = process.env.SITE_ORIGIN || "https://balancebiketoddler.com";
+const PUBLIC_SITE_BASE = process.env.SITE_ORIGIN || "https://kidstravellab.com";
 
 /** Display brand name. Override via SITE_BRAND for a rebrand deployment. */
-const SITE_BRAND = process.env.SITE_BRAND || "BalanceBikeToddler";
+const SITE_BRAND = process.env.SITE_BRAND || "KidsTravelLab";
 const DEFAULT_BRAND = "BalanceBikeToddler";
 
 /**
@@ -10209,18 +10217,31 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
   ];
   // 2026-10-22: pull-along wagons and playards were historically published
   // under /products/strollers/ (the live build predates the kebab-case re-home
-  // that now routes them to /products/kids-tricycles/). A rebuild would move
-  // their URLs and orphan the rankings they already earned, so keep the old
-  // strollers URLs alive with exact 301s to the new location. The id prefixes
-  // are matched directly — these are exactly the products the live sitemap
-  // exposed under /products/strollers/, and their new home is /products/
-  // kids-tricycles/ regardless of the inference result.
+  // that now routes them elsewhere). A rebuild would move their URLs and orphan
+  // the rankings they already earned, so keep the old strollers URLs alive with
+  // exact 301s to their CURRENT detail page.
+  //
+  // The target must be resolved, never assumed. This used to be hardcoded to
+  // /products/kids-tricycles/<id> on the 2026-10 note that the re-home went to
+  // kids-tricycles; when the physical catalogue later split that bucket into
+  // kids-wagons / kids-playards / kids-ride-ons, the hardcoded targets stopped
+  // existing. The other-bucket rule two lines below resolves its target with
+  // productDetailSlugDir(), so the SAME product id got two different answers,
+  // and the /products/strollers/ form — the one the old sitemap published and
+  // the old domain still 301s into — landed on a 404. Measured live 2026-11-29:
+  //   /products/strollers/playard-b07964sfw4 -> kids-tricycles/... -> 404
+  //   /products/other/playard-b07964sfw4     -> kids-playards/...  -> 200
+  // One unresolved string was the whole difference. Resolution now goes through
+  // the one resolver that the detail pages themselves use.
   const STROLLER_REHOMED_ID_PREFIXES = new Set(["kids_pull_along_wagons", "playard"]);
   const strollerRehomedRedirects: Array<[string, string]> = cmsProductsFull
     .filter((product) => STROLLER_REHOMED_ID_PREFIXES.has(String(product.id || "").split("-")[0]))
     .map((product) => {
       const id = cmsRouteSegment(product.id);
-      return [`/products/strollers/${id}`, `/products/kids-tricycles/${id}`] as [string, string];
+      return [
+        `/products/strollers/${id}`,
+        `/products/${productDetailSlugDir(product)}/${id}`,
+      ] as [string, string];
     });
   const legacyExactRedirects: Array<[string, string]> = [
     // Re-homed legacy "other" bucket details need per-product targets.

@@ -221,7 +221,11 @@ for (const file of walk(DIST)) {
 // ever renames the id, this guard fails instead of quietly agreeing with it.
 const CANONICAL_ORG_ID = `${SITE}/#organization`;
 const DESK_ORG_ID = `${SITE}/#editorial-desk`;
-const ORGANIZATION_NAME = process.env.SITE_BRAND || "BalanceBikeToddler";
+// Defaults to the brand the entity graph actually emits (src/lib/entityGraph.ts
+// SITE_BRAND). Keeping the retired launch brand here meant the Organization
+// name assertion could only ever be satisfied by a legacy build, so it silently
+// stopped comparing anything once the site was rebranded.
+const ORGANIZATION_NAME = process.env.SITE_BRAND || "KidsTravelLab";
 
 /** Every Organization node on the page, in document order, nested ones included. */
 function collectOrganizations(node, out = []) {

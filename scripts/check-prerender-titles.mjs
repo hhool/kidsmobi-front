@@ -18,7 +18,12 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 const ROOT = process.env.CHECK_TITLES_ROOT || "dist";
-const SITE_BRAND = process.env.SITE_BRAND || "BalanceBikeToddler";
+// Must default to the brand the build emits. This was pinned to the launch
+// brand, so after the rebrand every one of the 396 branded titles was reported
+// as "missing brand suffix" while visibly carrying `| KidsTravelLab` — a
+// permanently-red guard, i.e. an ignored one. A legacy build can still ask for
+// the old brand explicitly.
+const SITE_BRAND = process.env.SITE_BRAND || "KidsTravelLab";
 const BRAND_SUFFIX = `| ${SITE_BRAND}`;
 // The G4 hard list (repos/wb-seo-teardown/references/technical-baseline-34.md,
 // row 1) asks for one unique title per page, 25-60 characters. This guard
@@ -68,10 +73,13 @@ function legacyDanglingAlways(title) {
 
 function selfTest() {
   const cases = [
-    { name: "authored headline ending in For", title: "Baby Stroller: What to Look For | BalanceBikeToddler", expect: false },
-    { name: "second authored headline ending in For", title: "Stroller Prices: What You Pay For | BalanceBikeToddler", expect: false },
-    { name: "ordinary headline", title: "Kids Bike Size Chart | BalanceBikeToddler", expect: false },
-    { name: "naive 60-char cut from the historical defect", title: "Review Count Integrity: The Numbers We | BalanceBikeToddler", expect: true },
+    // Fixtures deliberately use the CURRENT brand: the question they answer is
+    // "does a title ending in this brand trip the rule", and a fixture carrying
+    // the retired brand would answer it for the wrong string.
+    { name: "authored headline ending in For", title: "Baby Stroller: What to Look For | KidsTravelLab", expect: false },
+    { name: "second authored headline ending in For", title: "Stroller Prices: What You Pay For | KidsTravelLab", expect: false },
+    { name: "ordinary headline", title: "Kids Bike Size Chart | KidsTravelLab", expect: false },
+    { name: "naive 60-char cut from the historical defect", title: "Review Count Integrity: The Numbers We | KidsTravelLab", expect: true },
   ];
   const problems = [];
   for (const c of cases) {

@@ -28,6 +28,7 @@ import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 
 import { deriveSitemapPaths } from './lib/sitemap-paths.mjs';
+import { WORKER_ROUTE_ZONES } from './workerRouteZones.mjs';
 
 const root = process.cwd();
 const backendWorker = resolve(root, '..', 'backend', 'api', 'worker');
@@ -81,6 +82,65 @@ const workerNoCmsPaths = parseList('STATIC_NO_CMS_PATHS');
 const redirects = JSON.parse(readFileSync(redirectsPath, 'utf8'));
 const exactPairs = Array.isArray(redirects.exact) ? redirects.exact : Object.entries(redirects.exact || {});
 const retiredSources = exactPairs.map(([from]) => from);
+// The redirect family is bigger than its exact table: 10 file prefixes + 4
+// directory-index prefixes fan out onto everything beneath them, and those are
+// the families that carried the 109-impression page. Asserting only the exact
+// keys would leave the prefixes — the majority of the retired surface — untested
+// on the current zone, which is precisely the shape of the 2026-11-29 defect.
+const retiredPrefixes = [
+  ...(redirects.prefix || []).map(([from]) => String(from)),
+  ...(redirects.prefixDir || []).map(([from]) => String(from)),
+];
+/**
+ * Every retired route the Worker must intercept on every zone.
+ *
+ * The prefixes are expanded into a representative child, because that is the
+ * only shape that exercises the wildcard: a bare prefix pattern covers the
+ * prefix itself, so asserting just the root would pass while every child URL
+ * (the actual surfacing pages — `/products/balance_bike/<id>`) fell through to
+ * Pages and answered 404. Testing only the root is how this guard stayed green
+ * during the outage it exists to prevent.
+ */
+const retiredRoutes = [
+  ...new Set([
+    ...retiredSources,
+    ...retiredPrefixes,
+    ...retiredPrefixes.map((from) => `${from.replace(/\/+$/, '')}/__child__`),
+  ]),
+];
+
+// Does dist/ actually emit a page at this path? Deliberately spelled out rather
+// than reusing a routing helper: the question is "is there a file on disk", and
+// answering it through the same resolver that produced the redirect would let
+// one wrong assumption validate itself.
+const distEmitted = (path) => {
+  const clean = String(path).replace(/^\/+/, '').replace(/\/+$/, '');
+  if (!clean) return existsSync(resolve(root, 'dist', 'index.html'));
+  return (
+    existsSync(resolve(root, 'dist', clean, 'index.html')) ||
+    existsSync(resolve(root, 'dist', `${clean}.html`)) ||
+    existsSync(resolve(root, 'dist', clean))
+  );
+};
+/** [source, target] pairs whose target dist/ does not emit. */
+const missingTargets = [...exactPairs, ...(redirects.prefix || []), ...(redirects.prefixDir || [])].filter(
+  ([, to]) => !distEmitted(to),
+);
+/**
+ * Product ids reachable from more than one retired path, mapped to the set of
+ * destinations those paths claim. A set larger than 1 means the table
+ * disagrees with itself about where that product lives.
+ */
+const conflictingIds = (() => {
+  const byId = new Map();
+  for (const [from, to] of exactPairs) {
+    const id = String(from).split('/').pop();
+    if (!id || !/^[a-z0-9_]+-[a-z0-9]{10}$/i.test(id)) continue;
+    if (!byId.has(id)) byId.set(id, new Set());
+    byId.get(id).add(String(to));
+  }
+  return [...byId].filter(([, targets]) => targets.size > 1);
+})();
 
 // --- parse the Worker's retired-GUIDE module ---------------------------------
 // S4: CMS guides retired into a non-guide page are excluded from the Worker's
@@ -111,9 +171,44 @@ if (existsSync(retiredGuidesPath) && existsSync(frontRetiredGuidesPath)) {
 }
 
 // --- parse the Worker route patterns -----------------------------------------
+// Routes are zone-scoped: the same bare path may be installed on several zones.
+// Keeping only a flat `Set` of full patterns was enough to hide the 2026-11-29
+// outage, where every retired-URL redirect existed on the OLD zone only and the
+// current site answered 404 for the whole family — the bridge the old domain's
+// 301s land on. So the lookup is (zone, path) and generated rules are required
+// on EVERY zone in WORKER_ROUTE_ZONES, not on whichever one came first.
 const wrangler = readFileSync(wranglerPath, 'utf8');
-const patterns = new Set([...wrangler.matchAll(/^pattern = "([^"]+)"/gm)].map((m) => m[1]));
-const hasPattern = (path) => patterns.has(`balancebiketoddler.com${path}`);
+const routeEntries = [...wrangler.matchAll(/^pattern = "([^"]+)"\nzone_name = "([^"]+)"/gm)].map(
+  ([, pattern, zone]) => [pattern, zone],
+);
+const patterns = new Set(routeEntries.map(([pattern]) => pattern));
+/** Zones that carry a route whose pattern is exactly `zoneBase + path`. */
+const zonesFor = (path) => {
+  const hits = routeEntries.filter(([, zone]) => path.startsWith(`${zone}/`));
+  return new Set(hits.filter(([pattern, zone]) => pattern === `${zone}${path}`).map(([, zone]) => zone));
+};
+const hasPattern = (path) => WORKER_ROUTE_ZONES.every((zone) => patterns.has(`${zone}${path}`));
+/** True when the path is routed on at least one zone (used where a rule may be old-zone-only). */
+const hasPatternAnywhere = (path) => WORKER_ROUTE_ZONES.some((zone) => patterns.has(`${zone}${path}`));
+
+// Reachability is not the same as having a pattern of one's own: the abolished
+// /products/other/ bucket deliberately gives its per-product rules no pattern
+// and relies on the single `other/*` wildcard. So "is this retired URL handled
+// on this zone" must replay the generator's own coverage rule, which is exactly
+// what the redirect handler does at runtime.
+const coveredOn = (zone, path) => {
+  const p = `${zone}${path}`;
+  if (patterns.has(p)) return true;
+  if (patterns.has(`${p}/`)) return true;
+  if (/(?:^|\/)products\/other\//.test(path) && patterns.has(`${zone}/products/other/*`)) return true;
+  return [...patterns].some((pattern) => {
+    if (!pattern.startsWith(`${zone}/`)) return false;
+    const bare = pattern.slice(zone.length);
+    if (!bare.endsWith('/*')) return false;
+    const from = bare.slice(0, -2);
+    return path === from || path.startsWith(`${from}/`);
+  });
+};
 
 // --- parse the directory-index prefix families -------------------------------
 // The 2026-11-25 guides rename shipped two defects that no existing check could
@@ -406,6 +501,87 @@ const checks = [
       (from) => !hasPattern(from) || hasPattern(`${from.replace(/\/+$/, '')}/`),
     ),
     detail: `every Worker route for a retired URL must exist in both slash shapes; missing: ${retiredSources.filter((f) => hasPattern(f) && !hasPattern(`${f.replace(/\/+$/, '')}/`)).map((f) => `${f}/`).join(' ') || 'none'}`,
+  },
+  {
+    // The 2026-11-29 defect. Every retired-URL rule was emitted with
+    // `zone_name = "balancebiketoddler.com"` hardcoded, so on the current site
+    // the whole family answered 404 — including `/products/balance_bike`, which
+    // had 109 impressions and 2 clicks in the old property. The pre-checks for
+    // Google's change-of-address demand that old URLs redirect to the new site,
+    // so a zone-local rule is not a redirect at all: it is a dead end.
+    //
+    // Asserted three ways, because "the rule exists somewhere" is the exact
+    // shape of assertion that already failed here once:
+    //   a. every retired source is routed on ALL declared zones;
+    //   b. no zone is silently missing from the generated blocks;
+    //   c. the current site's zone is present explicitly (not implied by a loop
+    //      that could be emptied).
+    name: 'redirect-retired-family-on-every-zone',
+    ok:
+      retiredRoutes.every((from) => WORKER_ROUTE_ZONES.every((zone) => coveredOn(zone, from))) &&
+      WORKER_ROUTE_ZONES.length >= 2 &&
+      WORKER_ROUTE_ZONES.includes('kidstravellab.com'),
+    detail:
+      `every retired-URL rule must be reachable on every zone in WORKER_ROUTE_ZONES ` +
+      `[${WORKER_ROUTE_ZONES.join(' ')}], or the family 404s on that zone: ` +
+      `${retiredRoutes
+        .filter((from) => WORKER_ROUTE_ZONES.some((zone) => !coveredOn(zone, from)))
+        .map((from) => `${from}@${WORKER_ROUTE_ZONES.filter((zone) => !coveredOn(zone, from)).join(',')}`)
+        .slice(0, 8)
+        .join(' ') || 'none'} (re-run scripts/sync_redirects_to_worker.mjs + scripts/sync_prune_map_to_worker.mjs)`,
+  },
+  {
+    // And the reciprocal: no generated rule may be zone-local, because the only
+    // thing a zone-local rule can do here is strand a URL on one host.
+    name: 'redirect-generated-rules-not-zone-local',
+    ok: [...new Set(retiredRoutes.flatMap((from) => [from, `${from.replace(/\/+$/, '')}/`]))].every(
+      (path) => {
+        const onZones = zonesFor(path);
+        return onZones.size === 0 || onZones.size === WORKER_ROUTE_ZONES.length;
+      },
+    ),
+    detail: `a retired-URL route routed on some zones but not all: ${
+      [...new Set(retiredRoutes.flatMap((from) => [from, `${from.replace(/\/+$/, '')}/`]))]
+        .map((path) => [path, zonesFor(path)])
+        .filter(([, z]) => z.size > 0 && z.size !== WORKER_ROUTE_ZONES.length)
+        .map(([path, z]) => `${path}(on ${[...z].join(',')})`)
+        .slice(0, 6)
+        .join(' ') || 'none'
+    }`,
+  },
+  {
+    // 2026-11-29: a redirect is only a redirect if its DESTINATION exists. The
+    // /products/strollers/ re-home rules were written against a hardcoded
+    // /products/kids-tricycles/<id> target, while the sibling /products/other/
+    // rules resolved the same product with productDetailSlugDir(). When the
+    // catalogue split that bucket into kids-wagons / kids-playards /
+    // kids-ride-ons, only the resolved side followed: seven ids 301'd into a
+    // 404 on both hosts, and no guard noticed because every existing check
+    // inspected the SOURCE table and none asked whether the source had a page.
+    //
+    // Targets are checked against dist/, i.e. against the built site, so this
+    // fails on "the target page was never emitted" rather than on the table
+    // merely changing. Prefix targets are directory indexes; their children
+    // cannot be enumerated here, but a prefix whose own root is missing is
+    // already wrong.
+    name: 'redirect-targets-exist-in-dist',
+    ok: missingTargets.length === 0,
+    detail:
+      `every redirect target must be a page dist/ actually emits — a 301 into a 404 strands the ranking worse than the 404 it replaced: ` +
+      `${missingTargets.slice(0, 8).map(([from, to]) => `${from} -> ${to}`).join(' ')}` +
+      `${missingTargets.length > 8 ? ` (+${missingTargets.length - 8} more)` : ''}`,
+  },
+  {
+    // And no product id may resolve to two different destinations. The seven
+    // broken rules were not random: each id was reachable from two old paths and
+    // the two halves of the table disagreed, so which old URL a crawler followed
+    // decided whether the product survived. Two answers for one id IS the
+    // defect, and it is checkable without knowing in advance which one is right.
+    name: 'redirect-one-target-per-product-id',
+    ok: conflictingIds.length === 0,
+    detail:
+      `a product id reachable from several retired paths must resolve to ONE destination: ` +
+      `${conflictingIds.slice(0, 5).map(([id, targets]) => `${id} -> [${[...targets].join(' | ')}]`).join(' ')}`,
   },
 ];
 
