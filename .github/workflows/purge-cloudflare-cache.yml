@@ -117,8 +117,16 @@ jobs:
           ct=$(curl -sSI "$SITE/sitemap.xml" | grep -i '^content-type' | tr -d '\r')
           body=$(curl -sS "$SITE/sitemap.xml")
           urls=$(printf '%s' "$body" | grep -o '<loc>[^<]*</loc>' | wc -l | tr -d ' ')
-          prio=$(printf '%s' "$body" | grep -c '<priority>')
-          bdg=$(printf '%s' "$body" | grep -c 'balance-bike-budget')
+          # These two are diagnostics, not assertions - and grep exits 1 when it
+          # matches nothing ("count = 0"). GitHub runs this step under bash -e,
+          # so a sitemap that happens to contain no <priority> tag, or no
+          # balance-bike-budget URL, killed the script right here and the step
+          # reported "exit code 1" with no diagnostic output at all. That is
+          # what the 16192f8 run did: one line printed, then nothing. A counter
+          # must never be able to fail the step; the assertions below are the
+          # only things allowed to.
+          prio=$(printf '%s' "$body" | grep -c '<priority>' || true)
+          bdg=$(printf '%s' "$body" | grep -c 'balance-bike-budget' || true)
           echo "  HTTP: $code | $ct"
           echo "  URL 数: $urls | 含 <priority>: $prio | 含 balance-bike-budget: $bdg"
           # This used to warn and continue, so a genuinely broken sitemap
