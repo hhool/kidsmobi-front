@@ -26,7 +26,15 @@ import urllib.request
 import urllib.error
 
 GSC_ENDPOINT = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect"
-SITE_URL = "sc-domain:balancebiketoddler.com"
+# Search Console property the URLs belong to. The site migrated from
+# balancebiketoddler.com to kidstravellab.com on 2026-11-27 and both properties
+# exist and are owned. Inspecting a kidstravellab.com URL under the OLD property
+# returns HTTP 403 "You do not own this site, or the inspected URL is not part
+# of ..." for every single URL - which reads like a permission problem but is
+# really a property mismatch. It is a CLI flag now so a run cannot silently
+# inspect URLs in the wrong property and report 132 identical errors.
+DEFAULT_SITE_URL = os.environ.get("GSC_SITE_URL", "sc-domain:kidstravellab.com")
+SITE_URL = DEFAULT_SITE_URL
 QUOTA_PROJECT = "sextant-measure"
 PROXY = os.environ.get("GSC_PROXY", "http://127.0.0.1:7890")
 TOKEN_REFRESH_EVERY = 350
@@ -87,12 +95,21 @@ def verdict(result: dict) -> tuple[str, str]:
 
 
 def main() -> None:
+    global SITE_URL
     ap = argparse.ArgumentParser()
     ap.add_argument("--queue", required=True)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--out", default="")
     ap.add_argument("--no-proxy", action="store_true")
+    ap.add_argument(
+        "--site-url",
+        default=DEFAULT_SITE_URL,
+        help="Search Console property the URLs belong to (default %(default)s). "
+             "Inspect a URL against the wrong property and every request 403s.",
+    )
     args = ap.parse_args()
+    SITE_URL = args.site_url
+    print(f"property: {SITE_URL}")
 
     with open(args.queue, encoding="utf-8") as f:
         urls = [ln.strip() for ln in f if ln.strip().startswith("http")]
