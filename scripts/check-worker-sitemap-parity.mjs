@@ -674,6 +674,36 @@ const checks = [
     })(),
   },
   {
+    // A route is the only thing that makes the canonical-host 301 run at all:
+    // without `www.<zone>/*` the request is answered by Pages, and the hostname
+    // comparison in the Worker's fetch entry never executes. The rule existed on
+    // the old zone only, so the live domain kept serving duplicate HTML at 200
+    // and Google settled on www as canonical for /guides (measured 2026-12-02:
+    // 32 www URLs, 91 impressions/28d). A route with no 301 behind it, or a 301
+    // with no route in front of it, are the two halves of the same defect.
+    name: 'www-host-redirect-on-every-zone',
+    ...(() => {
+      const missing = WORKER_ROUTE_ZONES.filter((zone) => !patterns.has(`www.${zone}/*`));
+      if (missing.length) {
+        return {
+          ok: false,
+          detail:
+            `no www.<zone>/* route on ${missing.join(', ')} — that host is answered by Pages (200, duplicate HTML) ` +
+            `instead of the Worker's 301 to the apex`,
+        };
+      }
+      const src = readFileSync(resolve(backendWorker, 'src', 'index.ts'), 'utf8');
+      if (!/hostname === wwwHost/.test(src)) {
+        return {
+          ok: false,
+          detail:
+            'the Worker fetch entry no longer compares requestUrl.hostname to wwwHost — the www route now reaches a handler that ignores it',
+        };
+      }
+      return { ok: true, detail: `www -> apex 301 route present on ${WORKER_ROUTE_ZONES.length} zone(s)` };
+    })(),
+  },
+  {
     // And the Worker must not grow a fourth copy. The date tables were removed
     // from the Worker on 2026-12-02; this fails if any of them is defined again
     // by name, so "restore the old constant" cannot quietly undo the single
