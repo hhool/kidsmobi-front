@@ -19,7 +19,12 @@
  * characters, the prerender at 158 — and the Chinese pages answered with a
  * teaser too short to show at all.
  */
-import { buildMetaDescription, DESCRIPTION_MAX_CHARS } from "./documentTitle";
+import {
+  buildMetaDescription,
+  DESCRIPTION_MAX_CHARS,
+  endsWithDanglingWord,
+  stripDanglingTail,
+} from "./documentTitle";
 import { sanitizeUnsupportedClaims } from "./unsupportedClaims";
 import { sanitizeGuideTextForZh } from "./guideTextSanitize";
 
@@ -110,6 +115,11 @@ function joinParts(left: string, right: string, lang: "en" | "zh"): string {
 /**
  * Cuts a sentence that does not fit into the budget, at the last soft boundary
  * inside it, so the description does not stop mid-clause.
+ *
+ * When there is no soft boundary to land on this used to return a raw slice,
+ * which is how "…an overwhelming variety of models on the" got published: the
+ * cut was inside the 158-character budget, so the shared cap never re-examined
+ * it. It now goes through the same dangling-tail rule the cap uses.
  */
 function cutAtSoftBoundary(sentence: string, room: number): string {
   if (room <= 0) return "";
@@ -119,7 +129,7 @@ function cutAtSoftBoundary(sentence: string, room: number): string {
   let match: RegExpExecArray | null;
   while ((match = soft.exec(slice)) !== null) best = match.index;
   const cut = best >= Math.floor(room * 0.5) ? slice.slice(0, best) : slice;
-  return cut.replace(/[\s,;:.–—-]+$/, "").trim();
+  return stripDanglingTail(cut.trim());
 }
 
 /**
@@ -156,9 +166,24 @@ export function buildArticleMetaDescription(input: ArticleDescriptionInput): str
 
   const teaser = normalizeSpace(summary);
   if (teaser.length > DESCRIPTION_MAX_CHARS) return finalize(teaser);
-  if (teaser.length >= META_DESCRIPTION_MIN) return finalize(teaser);
 
-  let composed = teaser;
+  /**
+   * An authored teaser that arrives cut in the CMS.
+   *
+   * /guides/beginner/how-to-choose-the-perfect-baby-stroller carries
+   * "…an overwhelming variety of models on the" as its own CMS description —
+   * 154 characters, inside the length band, so the old rule returned it
+   * verbatim and the snippet a searcher saw was a sentence that ran out of
+   * room. A trailing function word is proof the text is unfinished, which
+   * makes it not a description at all: strip the tail and publish the stem.
+   * Only if the stem falls under the floor do we compose from the body.
+   */
+  const authored = teaser.length >= META_DESCRIPTION_MIN && endsWithDanglingWord(teaser)
+    ? stripDanglingTail(teaser)
+    : teaser;
+  if (authored.length >= META_DESCRIPTION_MIN) return finalize(authored);
+
+  let composed = authored;
   for (const sentence of splitSentences(flattenArticleProse(content), lang)) {
     const candidate = joinParts(composed, sentence, lang);
     if (candidate.length > DESCRIPTION_MAX_CHARS) {

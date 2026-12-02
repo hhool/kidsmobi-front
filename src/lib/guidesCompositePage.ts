@@ -38,6 +38,51 @@ import {
   type GuideCategoryId,
   type GuideTopicId,
 } from "./guidesCategoryTopic";
+import { SITE_TITLE_SUFFIX, capSeoText } from "./documentTitle";
+
+/**
+ * The cap for composite/channel descriptions.
+ *
+ * 155, not the site-wide 158: these descriptions were authored against 155 and
+ * the shorter budget leaves room for the topic angle to finish. What was wrong
+ * was not the number but the cut — `.slice(0, 155)` severs a word mid-way, so
+ * nine pages shipped "…the age range it applie", "…added to a shortlis" and
+ * "…a best-case de". capSeoText is the site's only word-boundary capper and it
+ * now also refuses to end on a dangling word; a raw slice has neither property
+ * and should not exist anywhere on the site.
+ */
+export const COMPOSITE_DESCRIPTION_MAX = 155;
+
+/**
+ * The description for a composite page BEFORE it is capped.
+ *
+ * Exported so the guard can ask the question the capped value cannot answer:
+ * does this sentence fit at all? A capped value is always <= the cap whether or
+ * not it was cut, so asserting "<= 155" on the published string is vacuous — a
+ * lengthened sentence comes back at exactly 155 and the check stays green while
+ * the copy is being sliced. The uncut string is the only evidence that the cap
+ * never engaged, and it is what scripts/check-article-descriptions.ts asserts.
+ */
+export function compositeDescriptionSource(
+  category: GuideCategoryId,
+  topic: GuideTopicId,
+  lang: "en" | "zh",
+): string {
+  const categoryLabel = GUIDE_CATEGORY_LABELS[category][lang];
+  const topicPlain = GUIDE_TOPIC_PLAIN_LABELS[topic][lang];
+  const angle = TOPIC_ANGLE[topic][lang];
+  return lang === "zh"
+    ? `${categoryLabel}选购指南·${topicPlain}：${angle}`
+    : `${categoryLabel} guides on ${topicPlain} — ${angle}`;
+}
+
+/** The description for a channel page BEFORE it is capped. Same reasoning. */
+export function categoryDescriptionSource(category: GuideCategoryId, lang: "en" | "zh"): string {
+  const label = GUIDE_CATEGORY_LABELS[category][lang];
+  return lang === "zh"
+    ? `按${label}分类的全部指南：尺寸与年龄适配、安全标准、预算分级、养护与风险核查，每篇都标注适用范围。`
+    : `Every ${label.toLowerCase()} guide in one place: sizing, age fit, safety standards, budget tiers, care and risk checks.`;
+}
 
 export interface GuidesCompositeCopy {
   /** Visible <h1>. */
@@ -55,11 +100,11 @@ export interface GuidesCompositeCopy {
 /** Topic-specific angle, so 35 pages are not the same sentence reshuffled. */
 const TOPIC_ANGLE: Record<GuideTopicId, { en: string; zh: string }> = {
   beginner: {
-    en: "starting from a first purchase: what fit, standards and features to check before anything is added to a shortlist.",
-    zh: "从第一次购买开始：在把任何型号放进候补名单之前，先确认尺寸、标准与功能。",
+    en: "what fit, standards and features to check before a model reaches a shortlist.",
+    zh: "在把任何型号放进候补名单之前，先确认尺寸、标准与功能。",
   },
   scenario: {
-    en: "matched to a real routine — the school run, a park afternoon, a flight — rather than to a best-case demo.",
+    en: "matched to a real routine — the school run, a park afternoon, a flight — not to a best-case demo.",
     zh: "按真实使用路线来选——接送、公园半天、一次飞行——而不是按演示环境来选。",
   },
   budget: {
@@ -109,8 +154,8 @@ export function buildGuidesCompositeCopy(
   if (lang === "zh") {
     return {
       h1: `${categoryLabel}${topicNoun}指南`,
-      fullTitle: `${categoryLabel}${topicNoun}指南 | BalanceBikeToddler`,
-      description: `${categoryLabel}选购指南·${topicPlain}：${angle}`.slice(0, 155),
+      fullTitle: `${categoryLabel}${topicNoun}指南${SITE_TITLE_SUFFIX}`,
+      description: capSeoText(compositeDescriptionSource(category, topic, "zh"), COMPOSITE_DESCRIPTION_MAX),
       listHeading: `${categoryLabel} · ${topicNoun} 收录的文章`,
       intro: `这一页只列「${categoryLabel}」与「${topicPlain}」同时成立的文章：${angle}`,
     };
@@ -118,8 +163,8 @@ export function buildGuidesCompositeCopy(
 
   return {
     h1: `${categoryLabel} ${topicNoun} Guides`,
-    fullTitle: `${categoryLabel} ${topicNoun} Guides | BalanceBikeToddler`,
-    description: `${categoryLabel} guides on ${topicPlain} — ${angle}`.slice(0, 155),
+    fullTitle: `${categoryLabel} ${topicNoun} Guides${SITE_TITLE_SUFFIX}`,
+    description: capSeoText(compositeDescriptionSource(category, topic, "en"), COMPOSITE_DESCRIPTION_MAX),
     listHeading: `${categoryLabel} guides on ${topicPlain}`,
     intro: `This page narrows the ${categoryLabel.toLowerCase()} guides to one question — ${topicPlain}: ${angle}`,
   };
@@ -141,16 +186,16 @@ export function buildGuidesCategoryCopy(
   if (lang === "zh") {
     return {
       h1: `${label}选购指南`,
-      fullTitle: `${label}选购指南 | BalanceBikeToddler`,
-      description: `按${label}分类的全部指南：尺寸与年龄适配、安全标准、预算分级、养护与风险核查，每篇都标注适用范围。`.slice(0, 155),
+      fullTitle: `${label}选购指南${SITE_TITLE_SUFFIX}`,
+      description: capSeoText(categoryDescriptionSource(category, "zh"), COMPOSITE_DESCRIPTION_MAX),
       intro: `这里收录全部${label}相关的指南，按话题分组，从第一次选购到日常养护都能顺着读下去。`,
     };
   }
 
   return {
     h1: `${label} Buying Guides`,
-    fullTitle: `${label} Buying Guides | BalanceBikeToddler`,
-    description: `Every ${label.toLowerCase()} guide in one place: sizing and age fit, safety standards, budget tiers, care and risk checks, each labelled with the age range it applies to.`.slice(0, 155),
+    fullTitle: `${label} Buying Guides${SITE_TITLE_SUFFIX}`,
+    description: capSeoText(categoryDescriptionSource(category, "en"), COMPOSITE_DESCRIPTION_MAX),
     intro: `Every ${label.toLowerCase()} guide on the site, grouped by topic — from a first purchase through to care and inspection.`,
   };
 }

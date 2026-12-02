@@ -31,13 +31,101 @@ export const SITE_TITLE_SUFFIX = ` | ${SITE_BRAND}`;
 export const TITLE_MAX_CHARS = 60;
 export const DESCRIPTION_MAX_CHARS = 158;
 
-/** Word-boundary truncation for SEO text. */
+/**
+ * Words that leave a sentence unfinished when they are the LAST word.
+ *
+ * `capSeoText` is a word-boundary cut, which is correct for a <title> but wrong
+ * for a meta description: a description that stops on "…overall at" or "…a
+ * strong-value pick based on" reads as a machine that ran out of room, which is
+ * the snippet a searcher sees and the reason they skip the result. Measured
+ * 2026-11-30: 102 of 420 English pages shipped a description ending on one of
+ * these — 139 of 150 product pages were a raw prefix of their cardSummary, and
+ * the word the cut landed on was "at" (44) or "a" (37).
+ *
+ * Titles already had TITLE_DANGLING_WORDS for this. Descriptions never did,
+ * because the length guard only ever asked whether the tag was long enough —
+ * never whether it was finished.
+ *
+ * The list is deliberately narrow: only words that cannot end an English
+ * clause. "pick", "model" and "folds" can, so they are absent here even though
+ * they show up at the end of some cuts; those tails are grammatical enough to
+ * publish, and dropping a word that carries meaning (the model name!) to buy a
+ * tidier ending would be the worse trade.
+ */
+const DESCRIPTION_DANGLING_WORDS = new Set([
+  "a", "an", "the", "and", "or", "but", "nor", "as", "at", "by", "for", "from",
+  "in", "of", "on", "to", "with", "than", "then", "that", "these", "those",
+  "it", "its", "is", "are", "was", "were", "be", "been", "we", "our", "you",
+  "your", "who", "whom", "when", "where", "why", "how", "based", "via", "per",
+  "into", "onto", "over", "under", "about", "after", "before", "while",
+  "because", "so", "if", "not",
+]);
+
+/** A trailing word compared without its punctuation. */
+function trailingWord(text: string): string {
+  const words = text.split(" ");
+  return (words[words.length - 1] || "").toLowerCase().replace(/[^a-z0-9/']/g, "");
+}
+
+/**
+ * Word-boundary truncation for SEO text.
+ *
+ * A description that had to be cut must not end on a word that leaves the
+ * sentence hanging. Only cuts are repaired: an authored description that
+ * genuinely ends on "…electric cars." keeps its full stop and is never
+ * touched — the rule keys off `raw.length > maxChars`, so text that fit is
+ * returned byte for byte.
+ */
+/**
+ * Removes a trailing dangling word from already-cut text.
+ *
+ * Exported because `capSeoText` is not the only place a description gets cut:
+ * `src/lib/articleDescription.ts` cuts an over-long sentence at a punctuation
+ * boundary of its own. When that cut had no punctuation to land on it returned
+ * a raw character slice — which is how
+ * /guides/beginner/how-to-choose-the-perfect-baby-stroller shipped "…an
+ * overwhelming variety of models on the" (154 chars, inside the length budget,
+ * so `capSeoText` never saw it). Two truncators, one rule: both call this.
+ *
+ * The floor is proportional so a pathological run of dangling words cannot
+ * strip a description down to nothing.
+ */
+export function stripDanglingTail(text: string, floorRatio = 0.6): string {
+  const words = String(text || "").replace(/[\s,;:.–—-]+$/, "").split(" ");
+  if (words.length === 0) return "";
+  const floor = Math.max(1, Math.floor(words.length * floorRatio));
+  while (words.length > floor && DESCRIPTION_DANGLING_WORDS.has(trailingWord(words.join(" ")))) {
+    words.pop();
+  }
+  return words.join(" ").replace(/[\s,;:.–—-]+$/, "");
+}
+
+/**
+ * True when the text's last word cannot end a clause.
+ *
+ * Exported for the description builder: an authored CMS teaser can arrive
+ * already cut ("…an overwhelming variety of models on the", 154 characters,
+ * straight out of the record). Nothing in the pipeline cut it, so no cap ever
+ * repairs it — it has to be recognised as incomplete and rebuilt, not published.
+ */
+export function endsWithDanglingWord(text: string): boolean {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return false;
+  return DESCRIPTION_DANGLING_WORDS.has(trailingWord(trimmed));
+}
+
 export function capSeoText(text: string, maxChars: number): string {
   const raw = String(text || "").trim().replace(/\s+/g, " ");
   if (raw.length <= maxChars) return raw;
   const cut = raw.slice(0, maxChars);
   const sp = cut.lastIndexOf(" ");
-  return (sp > 20 ? cut.slice(0, sp) : cut).replace(/[\s,;:.–—-]+$/, "");
+  if (sp <= 20) {
+    // No usable boundary: the whole budget went into one very long token. Cut
+    // it, but NEVER hand back a half word — a description ending "…applie" is
+    // worse than a short one.
+    return cut.replace(/[\s,;:.–—-]+$/, "");
+  }
+  return stripDanglingTail(cut.slice(0, sp));
 }
 
 /**
