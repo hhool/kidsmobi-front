@@ -5399,7 +5399,7 @@ function renderKidsBikeSizingPage(): RoutePage[] {
           <p style="font-size:1.05rem;color:#475569;line-height:1.7;margin:0;max-width:48rem;font-weight:500;">${escapeHtml(t.heroLead)}</p>
           <div style="display:flex;flex-wrap:wrap;gap:24px 48px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:16px;padding:12px 16px;font-size:0.75rem;color:#475569;">
             <span>Data retrieved: ${escapeHtml(d.source.retrievedAt)}</span>
-            <span>Age spread: ${escapeHtml(ageSpread)}</span>
+            <span>Published age claims span: ${escapeHtml(ageSpread)}</span>
             <span>Models compared: ${d.totals.balanceBikesListed} · with wheel size: ${d.totals.withWheelSize} · with steering limit: ${d.totals.withSteeringLimit}</span>
           </div>
           <p style="font-size:0.85rem;color:#64748b;line-height:1.7;margin:0;max-width:48rem;">${escapeHtml(t.heroNote)}</p>

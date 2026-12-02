@@ -283,7 +283,7 @@ export const kidsBikeSizingStrings: Record<"en" | "zh", UiStrings> = {
     heroNote:
       "Use the table to shortlist models, then check the two dimensions listings publish least reliably — standover height and lowest seat position — against the manufacturer. They decide whether your child can get on and off the bike at all, and we will not estimate them for you.",
     retrievedLabel: "Specifications retrieved",
-    ageSpreadLabel: "Age spread",
+    ageSpreadLabel: "Published age claims span",
     whyTitle: "What a spec table can settle, and what it cannot",
     whyBody:
       "Most 'best kids bike' lists rank by feel. We cannot test these, and Plan B is explicit that we will not claim tests we did not run. What published specifications can settle is narrower and still worth having: which listings actually offer a 20-inch wheel, which frame material you are paying for, and which listings publish a weight at all. What they cannot settle is fit — that needs the two measurements called out below, which is exactly why they are kept out of the table instead of being estimated into it.",
@@ -339,7 +339,7 @@ export const kidsBikeSizingStrings: Record<"en" | "zh", UiStrings> = {
     heroNote:
       "用本表先缩小候选范围，再向厂商确认那两项公开得最不一致的尺寸——上管高度（standover）与最低座高。它们决定孩子能不能自己上下车，我们不会替你估算。",
     retrievedLabel: "规格抓取时间",
-    ageSpreadLabel: "年龄跨度",
+    ageSpreadLabel: "商品页声称年龄跨度",
     whyTitle: "规格表能确定什么，不能确定什么",
     whyBody:
       "多数「最佳儿童自行车」榜单凭手感排名。我们无法实测这些车，而 Plan B 明确规定不声称未做过的测试。公开规格能确定的范围更窄，但仍有价值：哪些 listing 真的提供 20 英寸轮、你付的钱买到的是什么车架材质、以及哪些车公布了重量。它不能确定的是合身——那需要下面单独点出的两项测量，所以它们被放在表外说明，而不是被估算了填进表里。",
