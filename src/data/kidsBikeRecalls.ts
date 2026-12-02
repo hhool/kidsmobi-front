@@ -271,7 +271,7 @@ export const kidsRecallsStrings: Record<"en" | "zh", KidsRecallsStrings> = {
     openNotice: "Read the official CPSC notice",
     brandTitle: "Which firms appear in the feed",
     brandLead:
-      "The {kids} notices name {firms} firms. Most appear once; a few carry several notices because they sell under more than one brand name. Read the model in the notice, not the heading.",
+      "The {kids} notices name {firms} firm names. Most appear once; a few carry several notices because they sell under more than one brand name. Names are grouped exactly as CPSC records them, so one company can appear twice under slightly different legal names — the brand lookup below folds those together. Read the model in the notice, not the heading.",
     brandColBrand: "Firm or brand in the notice",
     brandColNotices: "Notices",
     brandColLatest: "Most recent",
@@ -352,7 +352,7 @@ export const kidsRecallsStrings: Record<"en" | "zh", KidsRecallsStrings> = {
     openNotice: "阅读 CPSC 官方通知",
     brandTitle: "数据源里出现过哪些厂商",
     brandLead:
-      "{kids} 条通知共涉及 {firms} 家厂商。多数只出现一次；少数厂商因以多个品牌名销售而有数条记录。请读通知里的型号，而不是标题。",
+      "{kids} 条通知共涉及 {firms} 个厂商名称。多数只出现一次；少数因以多个品牌名销售而有数条记录。名称按 CPSC 原始写法分组，同一家公司若法人名略有不同会出现两行——下方的品牌查询已把它们合并。请读通知里的型号，而不是标题。",
     brandColBrand: "通知中的厂商或品牌",
     brandColNotices: "通知数",
     brandColLatest: "最近一起",
