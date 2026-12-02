@@ -351,11 +351,12 @@ jobs:
       - name: Redirect budget (dist/_redirects)
         run: npm run check:redirects
 
-      # `[[routes]]` is zone-scoped: a 301 declared on one zone only is a 404 on
-      # the other, and nothing in dist/ can see it. This reads the deployed
-      # wrangler.toml against the LEGACY_URL_REDIRECTS table.
-      - name: Legacy 301 routes exist on both zones
-        run: npm run check:legacyroutexzones
+      # NOTE: check:legacyroutexzones is deliberately NOT a step here. It reads
+      # the backend repo (src/index.ts + wrangler.toml), which this runner does
+      # not check out, so the step can only fail on the missing checkout — it
+      # did, on 51cc966. The same audit is exported and run by
+      # `npm run check:workerparity`, which is part of the documented manual
+      # release sequence for the same reason.
 
       # Eight URL pairs carry the same topic twice. Whole-page similarity never
       # catches them drifting back together — the shared cluster nav dilutes it —

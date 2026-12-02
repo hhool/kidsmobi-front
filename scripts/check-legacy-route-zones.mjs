@@ -20,6 +20,18 @@
  * is correct, only the shipping route list is short. So the check has to read
  * the two files the Worker actually deploys.
  *
+ * Where it runs
+ * -------------
+ * NOT in CI. The two files it reads live in the backend repo, which the CI
+ * runner does not check out, so a CI step here can only fail on the missing
+ * checkout — it did exactly that on 51cc966, three minutes after being wired
+ * into job ③. It is reachable from the manual release sequence instead: the
+ * audit is exported and check:workerparity calls it, and that guard is already
+ * a documented pre-deploy step (same repository-visibility constraint).
+ *
+ * If it is ever wired into CI again, the missing-input branch exits 2 with a
+ * message that says so, rather than a stack trace.
+ *
  * Usage:
  *   node scripts/check-legacy-route-zones.mjs
  *   node scripts/check-legacy-route-zones.mjs --self-test   (proves it can fail)
@@ -83,6 +95,24 @@ function audit({ indexSource, tomlSource }) {
   return { findings, keys, blocks };
 }
 
+/** The two files this needs, relative to the front repo root. */
+export const LEGACY_ZONE_INPUTS = {
+  indexTsPath: resolve(process.cwd(), "..", "backend", "api", "worker", "src", "index.ts"),
+  tomlPath: resolve(process.cwd(), "..", "backend", "api", "worker", "wrangler.toml"),
+};
+
+/**
+ * The audit, without any I/O of its own, so check:workerparity can run the same
+ * implementation instead of a second copy of the rule.
+ */
+export function auditLegacyZones({ indexSource, tomlSource }) {
+  return audit({ indexSource, tomlSource });
+}
+
+const isMain = import.meta.url === `file://${process.argv[1]}`;
+if (!isMain) {
+  // Imported (by check-worker-sitemap-parity): export only, no exit().
+} else {
 const read = (p) => (existsSync(p) ? readFileSync(p, "utf8") : null);
 
 let indexSource = read(indexTsPath);
@@ -124,13 +154,20 @@ if (selfTest) {
   process.exit(0);
 }
 
-if (!indexSource) {
-  console.error(`check:legacyroutexzones FAILED — missing ${indexTsPath}`);
-  process.exit(1);
-}
-if (!tomlSource) {
-  console.error(`check:legacyroutexzones FAILED — missing ${tomlPath}`);
-  process.exit(1);
+if (!indexSource || !tomlSource) {
+  // Exit 2, not 1: this is "cannot look", not "looked and found a defect". The
+  // distinction is what tells the next person that a CI step here proves
+  // nothing instead of telling them the routes are broken.
+  console.error(JSON.stringify({
+    ok: false,
+    exit: 2,
+    failed: [{
+      name: "inputs-present",
+      detail: `missing ${[!indexSource && indexTsPath, !tomlSource && tomlPath].filter(Boolean).join(", ")} — ` +
+        "this guard reads the backend repo, which CI does not check out. Run it from a workstation with front/ and backend/ side by side.",
+    }],
+  }, null, 2));
+  process.exit(2);
 }
 
 const { findings, keys, blocks } = audit({ indexSource, tomlSource });
@@ -145,3 +182,4 @@ if (findings.length) {
 console.log(
   `check:legacyroutexzones OK — ${keys.length} LEGACY_URL_REDIRECTS keys each routed on both zones; ${blocks.length} route blocks total`,
 );
+}

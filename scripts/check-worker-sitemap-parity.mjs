@@ -29,6 +29,11 @@ import { resolve } from 'path';
 
 import { deriveSitemapPaths } from './lib/sitemap-paths.mjs';
 import { WORKER_ROUTE_ZONES } from './workerRouteZones.mjs';
+// Same audit as check:legacyroutexzones, imported rather than re-implemented.
+// It used to be a CI step of its own; it cannot be, because it reads the
+// backend repo and CI does not check that out (51cc966 turned job ③ red on
+// exactly that). The release sequence runs this guard, so it belongs here.
+import { auditLegacyZones } from './check-legacy-route-zones.mjs';
 
 const root = process.cwd();
 const backendWorker = resolve(root, '..', 'backend', 'api', 'worker');
@@ -646,6 +651,26 @@ const checks = [
                 .join('; '),
           }
         : { ok: true, detail: `${keys.length} static route date(s) identical in dist and the Worker` };
+    })(),
+  },
+  {
+    // The hand-written LEGACY_URL_REDIRECTS family, audited against the route
+    // list. The generated blocks already have the zone check above; this table
+    // is written by hand and was the one that shipped old-zone only.
+    name: 'legacy-redirect-table-on-both-zones',
+    ...(() => {
+      const workerIndex = resolve(backendWorker, 'src', 'index.ts');
+      const toml = resolve(backendWorker, 'wrangler.toml');
+      if (!existsSync(workerIndex) || !existsSync(toml)) {
+        return { ok: false, detail: 'backend worker sources not found — this guard must run with front/ and backend/ side by side' };
+      }
+      const { findings, keys } = auditLegacyZones({
+        indexSource: readFileSync(workerIndex, 'utf8'),
+        tomlSource: readFileSync(toml, 'utf8'),
+      });
+      return findings.length
+        ? { ok: false, detail: `LEGACY_URL_REDIRECTS zone coverage: ${findings.slice(0, 8).join('; ')}` }
+        : { ok: true, detail: `${keys.length} hand-written retired-URL keys each routed on ${WORKER_ROUTE_ZONES.length} zones` };
     })(),
   },
   {
