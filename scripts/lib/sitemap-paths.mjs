@@ -18,6 +18,7 @@ import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 
 export const STATIC_MANIFEST = 'sitemap-static-paths.json';
+export const STATIC_LASTMOD_MANIFEST = 'sitemap-static-lastmod.json';
 
 /** Parse `dist/sitemap.xml` into one string per `<url>` element. */
 export function readSitemap(distDir) {
@@ -51,5 +52,47 @@ export function deriveSitemapPaths(distDir) {
     ? JSON.parse(readFileSync(manifestPath, 'utf8'))
     : entries.filter((e) => !e.includes('<lastmod>')).map((e) => pathOf(locOf(e)));
 
-  return { assetPaths, staticNoCmsPaths, source, urlCount: entries.length };
+  // Route -> the <lastmod> this build gave it, for the routes the prerender
+  // dated from a source other than the CMS (data modules, family constants).
+  // The Worker used to hard-code a second copy of these and drifted.
+  const staticLastmod = sitemapLastmod(distDir, entries);
+
+  return { assetPaths, staticNoCmsPaths, staticLastmod, source, urlCount: entries.length };
+}
+
+/**
+ * `dist/sitemap-static-lastmod.json` — the prerender's own statement of which
+ * routes it dated without a CMS record, and with what date.
+ *
+ * When the manifest is absent (a build that predates it) this returns `{}`, and
+ * the Worker falls back to its own legacy tables, which check:workerparity then
+ * reports as a mismatch. An empty map is never mistaken for "no static dates".
+ */
+export function sitemapLastmod(distDir, entries) {
+  const manifestPath = resolve(distDir, STATIC_LASTMOD_MANIFEST);
+  if (!existsSync(manifestPath)) return {};
+
+  const declared = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const emitted = {};
+  for (const entry of entries || readSitemap(distDir).entries) {
+    const loc = locOf(entry);
+    if (!loc) continue;
+    const mod = (entry.match(/<lastmod>([^<]+)<\/lastmod>/) || [])[1];
+    if (mod) emitted[pathOf(loc)] = mod;
+  }
+
+  // The manifest is a claim about this build, so check it against the XML the
+  // same build emitted. A route listed with a date the sitemap does not carry
+  // means the two writers disagree — fail here rather than ship the claim.
+  const mismatched = Object.entries(declared).filter(([route, mod]) => emitted[route] !== mod);
+  if (mismatched.length > 0) {
+    throw new Error(
+      `${STATIC_LASTMOD_MANIFEST} disagrees with dist/sitemap.xml for ` +
+        mismatched
+          .slice(0, 5)
+          .map(([route, mod]) => `${route} (declared ${mod}, sitemap ${emitted[route] ?? 'no lastmod'})`)
+          .join('; '),
+    );
+  }
+  return declared;
 }

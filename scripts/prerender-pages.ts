@@ -10051,6 +10051,14 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
     ["/reviews", evalsMax],
     ["/products", productsMax],
   ]);
+  // Routes whose date this repo owns outright — a data module, a family
+  // constant, a transparency source. Everything else in this map is a
+  // CMS-derived date (the fresh edit across a collection) recomputed at build
+  // time, and the Worker recomputes it from D1 on every request, so it must NOT
+  // be baked into the generated map: that would freeze live pages at the last
+  // deploy. Only this set is exported (sitemap-static-lastmod.json -> the
+  // Worker's STATIC_PATH_LASTMOD).
+  const staticOwnedRoutes = new Set<string>(["/about"]);
   for (const meta of PRODUCT_CATEGORY_PAGES) {
     staticModByRoute.set(`/products/${meta.slug}/`, productsMax);
   }
@@ -10076,6 +10084,23 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
   }
   staticModByRoute.set("/reviews/single", evalsMax);
   staticModByRoute.set("/reviews/compare", evalsMax);
+  // Pages whose content is generated from a src/data module rather than the
+  // CMS. They hit the hyphenated prefix rules below by accident, and the
+  // prefix date is the date the *family* was introduced, not the date this
+  // page changed — so a rewrite of the recall record or the size chart left
+  // the sitemap advertising 2026-10-23. The table wins over the prefix rules.
+  //
+  // `check:staticpagelastmod` compares each declared date against the last
+  // commit that touched its `sources`, so this cannot quietly go stale: edit
+  // the data, forget the date, CI names the file and the date to use.
+  const dataPageLastmod: Array<{ route: string; lastmod: string; sources: string[] }> = JSON.parse(
+    readFileSync(path.join(process.cwd(), "scripts", "static-page-lastmod.json"), "utf8"),
+  );
+  for (const entry of dataPageLastmod) {
+    staticModByRoute.set(entry.route, `${entry.lastmod}T00:00:00.000Z`);
+    staticOwnedRoutes.add(entry.route);
+  }
+
   // Static asset pages (the 47 cluster pages) have no CMS record, so their
   // lastmod comes from the source data file that produced them. These dates
   // are the real last-content-change dates of those files (2026-10-23 / -24);
@@ -10110,6 +10135,7 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
     const family = ASSET_FAMILY_LASTMOD.find((entry) => page.route.startsWith(entry.prefix));
     if (family) {
       staticModByRoute.set(page.route, family.lastmod);
+      staticOwnedRoutes.add(page.route);
     } else if (FAMILY_HUB_PREFIXES.some((f) => page.route === `/${f}/` || page.route.startsWith(`/${f}`))) {
       // Family landing + topic pages (/balance-bike/, /kids-scooter-by-age/, …):
       // these are the 20 category hubs the audit found missing lastmod. Their
@@ -10117,11 +10143,13 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
       // families (front commit), so that date is the honest lastmod — bump it
       // only when the hub content really changes, never fake it forward.
       staticModByRoute.set(page.route, FAMILY_HUB_LASTMOD);
+      staticOwnedRoutes.add(page.route);
     }
   }
   // The public recall record is generated from src/data/safetyRecallRecord.ts
   // (last changed 2026-10-24).
   staticModByRoute.set(RECALL_SAFETY_PATH, "2026-10-24T00:00:00.000Z");
+  staticOwnedRoutes.add(RECALL_SAFETY_PATH);
   for (const route of [
     "/transparency/testing-methodology/",
     "/transparency/certification-lab-notes/",
@@ -10133,7 +10161,9 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
     "/transparency/editorial-team/",
   ]) {
     staticModByRoute.set(route, TRANSPARENCY_LASTMOD);
+    staticOwnedRoutes.add(route);
   }
+  const sitemapRouteSet = new Set<string>();
   const sitemapUrls = pages
     .filter((page) => !page.noindex)
     // Product detail pages are excluded from the sitemap (operator decision
@@ -10153,6 +10183,7 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
         staticModByRoute.get(enRoute) ??
         null;
       const loc = `${PUBLIC_SITE_BASE}${page.route === "" ? "/" : page.route}`;
+      sitemapRouteSet.add(new URL(loc).pathname);
       const lastmodXml = mod ? `<lastmod>${escapeHtml(mod)}</lastmod>` : "";
       const priorityXml = `<priority>${sitemapPriority(enRoute).toFixed(1)}</priority>`;
       // Image sitemap entry (Google Image Search reads these). The cover is the
@@ -10236,6 +10267,32 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
     "utf8",
   );
   console.log(`[prerender] sitemap-static-paths.json: ${staticNoCmsPaths.length} route(s) without a CMS record.`);
+
+  // The dates this build assigned to every statically-dated route. Written as
+  // its own manifest because the Worker used to keep a second, hand-written
+  // copy of the same dates (ASSET_FAMILY_LASTMOD / FAMILY_HUB_LASTMOD /
+  // TRANSPARENCY_LASTMOD) and drifted from it silently: both copies looked
+  // correct, only the shipped one was short. scripts/sync_sitemap_paths_to_worker.mjs
+  // turns this map into the Worker's STATIC_PATH_LASTMOD, so the live sitemap
+  // cannot date a static page differently from dist.
+  const staticLastmodByRoute: Record<string, string> = {};
+  for (const route of [...staticOwnedRoutes].sort()) {
+    const mod = staticModByRoute.get(route);
+    if (!mod) continue;
+    if (!sitemapRouteSet.has(route)) {
+      // A route this repo dates but the build did not publish (retired, noindex)
+      // would be a claim about a URL nobody serves — say so instead of letting
+      // the manifest carry it silently.
+      throw new Error(`static-page-lastmod: ${route} is dated but not in this build's sitemap`);
+    }
+    staticLastmodByRoute[route] = mod;
+  }
+  await writeFile(
+    path.join(distDir, "sitemap-static-lastmod.json"),
+    JSON.stringify(staticLastmodByRoute, null, 2),
+    "utf8",
+  );
+  console.log(`[prerender] sitemap-static-lastmod.json: ${Object.keys(staticLastmodByRoute).length} static route(s) dated.`);
 
   // Publish the resolved reference-cluster list alongside the build. The
   // content guard reads it instead of hardcoding the old asset-page set, so it

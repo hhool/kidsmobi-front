@@ -95,6 +95,8 @@
     "check:redirects": "node scripts/check-redirects.mjs",
     "check:deadpaths": "node scripts/check-dead-nav-paths.mjs",
     "check:legacyroutexzones": "node scripts/check-legacy-route-zones.mjs",
+    "check:staticpagelastmod": "node scripts/check-static-page-lastmod.mjs",
+    "check:staticpagelastmod:selftest": "node scripts/check-static-page-lastmod.mjs --self-test",
     "check:legacyroutexzones:selftest": "node scripts/check-legacy-route-zones.mjs --self-test",
     "seo:indexnow": "node scripts/seo/indexnow-submit.mjs",
     "seo:health": "node scripts/seo/site-health-check.mjs",

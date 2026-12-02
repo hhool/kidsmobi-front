@@ -66,7 +66,8 @@ if (missing.length > 0) {
 // stale Worker paths on a tree that had just been regenerated correctly. One
 // definition, imported twice, is the only version of this that cannot drift.
 const { assetPaths: distAssetPaths, staticNoCmsPaths: distNoCmsPaths,
-        source: nocmsSource, urlCount } = deriveSitemapPaths(resolve(root, 'dist'));
+        staticLastmod: distStaticLastmod, source: nocmsSource, urlCount } =
+  deriveSitemapPaths(resolve(root, 'dist'));
 
 // --- parse the generated backend lists ---------------------------------------
 const generated = readFileSync(generatedPath, 'utf8');
@@ -77,6 +78,16 @@ const parseList = (name) => {
 };
 const workerAssetPaths = parseList('SITEMAP_ASSET_PATHS');
 const workerNoCmsPaths = parseList('STATIC_NO_CMS_PATHS');
+const parseMap = (name) => {
+  const m = generated.match(
+    new RegExp(`export const ${name}: Readonly<Record<string, string>> = \\{([\\s\\S]*?)\\n\\};`),
+  );
+  if (!m) return null;
+  const out = {};
+  for (const [, k, v] of m[1].matchAll(/"([^"]*)":\s*"([^"]*)"/g)) out[k] = v;
+  return out;
+};
+const workerStaticLastmod = parseMap('STATIC_PATH_LASTMOD');
 
 // --- parse the retired-URL table ---------------------------------------------
 const redirects = JSON.parse(readFileSync(redirectsPath, 'utf8'));
@@ -332,12 +343,23 @@ const checks = [
       // A rule must be both DEFINED and CALLED in the static-path fallback
       // chain. Looking for the name anywhere is not enough — the call site
       // satisfies a substring search on its own.
-      const ruleNames = ['assetFamilyLastmod', 'familyHubLastmod', 'recallLastmod', 'guidesAxisLastmod'];
+      // The asset-family / family-hub rules that used to be listed here were
+      // hand-written tables holding the same dates the front already knew. They
+      // are gone: the Worker now reads the dates the build emitted
+      // (STATIC_PATH_LASTMOD), so the only remaining runtime rules are the two
+      // whose dates come from D1 and cannot be snapshotted at build time.
+      const ruleNames = ['recallLastmod', 'guidesAxisLastmod'];
       const broken = ruleNames.filter(
         (n) => !workerSrc.includes(`const ${n} =`) || !workerSrc.includes(`${n}(staticPath)`),
       );
       if (broken.length) {
         return fail(`Worker dating rule(s) missing or uncalled in the static-path chain: ${broken.join(' ')}`);
+      }
+      // And the generated map must be the FIRST thing the chain consults: a
+      // static path dated by a later rule means the build's own date was
+      // ignored in favour of a remembered one, which is the 2026-12-02 defect.
+      if (!/lastmod:\s*STATIC_PATH_LASTMOD\[staticPath\]/.test(workerSrc)) {
+        return fail('the Worker static-path chain does not date paths from STATIC_PATH_LASTMOD (generated) — a hand-written date rule came back');
       }
       // The guides axis + composite shapes have no CMS record and no
       // asset-family prefix, so they depend entirely on guidesAxisLastmod.
@@ -585,6 +607,71 @@ const checks = [
     detail:
       `a product id reachable from several retired paths must resolve to ONE destination: ` +
       `${conflictingIds.slice(0, 5).map(([id, targets]) => `${id} -> [${[...targets].join(' | ')}]`).join(' ')}`,
+  },
+  {
+    // The two sides used to hold the same static dates twice: the front in
+    // ASSET_FAMILY_LASTMOD / FAMILY_HUB_LASTMOD / TRANSPARENCY_LASTMOD, the
+    // Worker in copies of all three. They agreed when written and stopped
+    // agreeing on 2026-12-02 — /kids-bike-recalls/ and /kids-bike-size-chart/
+    // were rewritten, the front was bumped, the Worker kept advertising
+    // 2026-10-23, and that is the sitemap Google fetches. Comparing VALUES is
+    // the only version of this check that could have failed then; every earlier
+    // check asked whether a URL had *a* lastmod, never which one.
+    name: 'static-lastmod-matches-dist',
+    ...(() => {
+      if (!workerStaticLastmod) {
+        return {
+          ok: false,
+          detail: 'STATIC_PATH_LASTMOD is missing from the generated Worker module — re-run scripts/sync_sitemap_paths_to_worker.mjs',
+        };
+      }
+      const dist = distStaticLastmod || {};
+      if (Object.keys(dist).length === 0) {
+        return {
+          ok: false,
+          detail:
+            'dist/sitemap-static-lastmod.json is missing or empty. An empty map would make this comparison pass while proving nothing.',
+        };
+      }
+      const keys = [...new Set([...Object.keys(dist), ...Object.keys(workerStaticLastmod)])];
+      const diffs = keys.filter((k) => dist[k] !== workerStaticLastmod[k]);
+      return diffs.length
+        ? {
+            ok: false,
+            detail:
+              'static <lastmod> differs between dist/sitemap.xml and the Worker: ' +
+              diffs
+                .slice(0, 6)
+                .map((k) => `${k} (dist ${dist[k] ?? 'none'}, worker ${workerStaticLastmod[k] ?? 'none'})`)
+                .join('; '),
+          }
+        : { ok: true, detail: `${keys.length} static route date(s) identical in dist and the Worker` };
+    })(),
+  },
+  {
+    // And the Worker must not grow a fourth copy. The date tables were removed
+    // from the Worker on 2026-12-02; this fails if any of them is defined again
+    // by name, so "restore the old constant" cannot quietly undo the single
+    // source. Comments may still talk about them — only definitions count.
+    name: 'no-hand-written-static-date-tables',
+    ...(() => {
+      const workerSrc = readFileSync(resolve(backendWorker, 'src', 'index.ts'), 'utf8');
+      const banned = [
+        'ASSET_FAMILY_LASTMOD',
+        'FAMILY_HUB_LASTMOD',
+        'TRANSPARENCY_LASTMOD',
+        'assetFamilyLastmod',
+        'familyHubLastmod',
+      ].filter((n) => new RegExp(`const\\s+${n}\\b`).test(workerSrc));
+      return banned.length
+        ? {
+            ok: false,
+            detail:
+              `the Worker must date static pages from the build's STATIC_PATH_LASTMOD, not a remembered copy; ` +
+              `re-introduced: ${banned.join(', ')}`,
+          }
+        : { ok: true, detail: 'no hand-written static date table in the Worker' };
+    })(),
   },
 ];
 

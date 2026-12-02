@@ -1,0 +1,14 @@
+[
+  {
+    "route": "/kids-bike-recalls/",
+    "lastmod": "2026-12-02",
+    "sources": ["src/data/kidsBikeRecalls.ts", "src/components/KidsBikeRecalls.tsx"],
+    "why": "CPSC record page. Content is generated from the recall data module, not the CMS, so the sitemap had no honest date for it and the /kids-bike- prefix rule dated it 2026-10-23 forever."
+  },
+  {
+    "route": "/kids-bike-size-chart/",
+    "lastmod": "2026-12-02",
+    "sources": ["src/data/kidsBikeSizing.ts", "src/components/KidsBikeSizing.tsx"],
+    "why": "Wheel-size chart page. Same shape: data module, no CMS row, and the prefix rule hid every edit behind the 2026-10-23 asset-family date."
+  }
+]

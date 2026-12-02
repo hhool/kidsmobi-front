@@ -84,7 +84,13 @@ jobs:
     name: "② Static gates (no build)"
     runs-on: ubuntu-latest
     steps:
+      # Full history: check:staticpagelastmod compares declared sitemap dates
+      # against the last commit that touched each page's sources. On a depth-1
+      # checkout git answers "no history" for every untouched file and the
+      # check degrades to a no-op that still prints ok.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -102,6 +108,11 @@ jobs:
       # appears on the page) that silently passed a wrong key for months.
       - name: FAQ schema / visible-text guard self-test
         run: npm run check:faq:selftest
+
+      # A <lastmod> that predates the edit is a sitemap that tells the crawler
+      # not to refetch. Proven able to fail: `npm run check:staticpagelastmod:selftest`.
+      - name: Declared sitemap dates match their sources
+        run: npm run check:staticpagelastmod
 
       # Same reasoning, second guard. The first-screen guard asserts readiness
       # by executing the boot script against a small DOM - invisible in the

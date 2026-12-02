@@ -34,7 +34,7 @@ const root = process.cwd();
 const distDir = resolve(root, 'dist');
 const outFile = resolve(root, '..', 'backend', 'api', 'worker', 'src', 'workerSitemapPaths.generated.ts');
 
-const { assetPaths, staticNoCmsPaths, source, urlCount } = deriveSitemapPaths(distDir);
+const { assetPaths, staticNoCmsPaths, staticLastmod, source, urlCount } = deriveSitemapPaths(distDir);
 const sitemapPath = resolve(distDir, 'sitemap.xml');
 
 if (urlCount === 0) {
@@ -72,17 +72,35 @@ ${assetPaths.map((p) => `  ${JSON.stringify(p)},`).join('\n')}
 
 /**
  * Sitemap URLs with no CMS record: pages the front prerenders that no CMS row
- * describes, so the D1 scan never sees them and there is no honest edit date to
- * expose. Derived from dist/sitemap-static-paths.json (the prerender's own
- * statement of this), falling back to "no <lastmod>" only for older builds.
+ * describes, so the D1 scan never sees them. Derived from
+ * dist/sitemap-static-paths.json (the prerender's own statement of this),
+ * falling back to "no <lastmod>" only for older builds.
  */
 export const STATIC_NO_CMS_PATHS: ReadonlyArray<string> = [
 ${staticNoCmsPaths.map((p) => `  ${JSON.stringify(p)},`).join('\n')}
 ];
+
+/**
+ * Route -> <lastmod> for every route the prerender dated WITHOUT a CMS record
+ * (data modules, family constants, transparency sources). Derived from
+ * dist/sitemap-static-lastmod.json, which the prerender writes next to the
+ * sitemap and validates against the XML it just emitted.
+ *
+ * This used to be three hand-written tables inside the Worker
+ * (ASSET_FAMILY_LASTMOD, FAMILY_HUB_LASTMOD, TRANSPARENCY_LASTMOD). They agreed
+ * with the front on the day they were written and then silently stopped
+ * agreeing: /kids-bike-recalls/ and /kids-bike-size-chart/ were rewritten on
+ * 2026-12-02 while both sitemaps still advertised 2026-10-23, so the crawler
+ * had no reason to refetch either page. A date the Worker remembers is a date
+ * that can be wrong; this one is copied from the build that shipped.
+ */
+export const STATIC_PATH_LASTMOD: Readonly<Record<string, string>> = {
+${Object.keys(staticLastmod).sort().map((route) => `  ${JSON.stringify(route)}: ${JSON.stringify(staticLastmod[route])},`).join('\n')}
+};
 `,
   'utf8',
 );
 
 console.log(
-  `wrote ${outFile} (${assetPaths.length} asset at 0.9, ${staticNoCmsPaths.length} no-CMS via ${source}, from ${urlCount} sitemap URL(s))`,
+  `wrote ${outFile} (${assetPaths.length} asset at 0.9, ${staticNoCmsPaths.length} no-CMS via ${source}, ${Object.keys(staticLastmod).length} static date(s), from ${urlCount} sitemap URL(s))`,
 );
