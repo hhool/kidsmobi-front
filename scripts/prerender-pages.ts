@@ -50,6 +50,11 @@ import {
   kidsBikeSizingDataset,
   kidsBikeSizingSeo,
   kidsBikeSizingStrings,
+  kidsBikeWheelChart,
+  kidsBikeUnplacedCount,
+  formatStartAge,
+  formatMedianWeight,
+  formatPriceRange,
 } from "../src/data/kidsBikeSizing";
 import {
   SAFETY_PATH,
@@ -5229,7 +5234,6 @@ function renderSizingPage(): RoutePage[] {
           <p style="font-size:0.9rem;color:#475569;line-height:1.7;margin:0;max-width:48rem;">${escapeHtml(t.whyBody)}</p>
         </section>
 
-        <section style="display:flex;flex-direction:column;gap:16px;">
           <h2 style="font-size:0.7rem;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:#ea580c;margin:0;">${escapeHtml(t.tableTitle.replace("{count}", String(d.totals.balanceBikesListed)))}</h2>
           <p style="font-size:0.85rem;color:#64748b;line-height:1.7;margin:0;max-width:48rem;">${escapeHtml(t.tableLead)}</p>
           ${table}
@@ -5357,6 +5361,35 @@ function renderKidsBikeSizingPage(): RoutePage[] {
         </table>
       </div>`;
 
+  const chartRows = kidsBikeWheelChart
+    .map(
+      (row) => `
+        <tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:10px 12px 10px 0;font-size:0.85rem;font-weight:800;color:#0f172a;white-space:nowrap;">${row.wheelInches} in</td>
+          <td style="padding:10px 12px 10px 0;font-size:0.82rem;font-weight:700;color:#334155;white-space:nowrap;">${row.models}</td>
+          <td style="padding:10px 12px 10px 0;font-size:0.82rem;color:#334155;white-space:nowrap;">${escapeHtml(formatStartAge(row.startAgeMedianMonths))}</td>
+          <td style="padding:10px 12px 10px 0;font-size:0.82rem;color:#334155;white-space:nowrap;">${escapeHtml(formatMedianWeight(row.weightMedianLbs))}</td>
+          <td style="padding:10px 12px 10px 0;font-size:0.82rem;color:#334155;white-space:nowrap;">${escapeHtml(formatPriceRange(row.priceMinUsd, row.priceMaxUsd))}</td>
+        </tr>`,
+    )
+    .join("");
+
+  const chart = `
+      <div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:16px;background:#fff;">
+        <table style="width:100%;min-width:560px;border-collapse:collapse;text-align:left;">
+          <thead style="background:#f8fafc;">
+            <tr style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.14em;color:#64748b;">
+              <th style="padding:12px 12px 12px 0;font-weight:800;">${escapeHtml(t.chartColWheel)}</th>
+              <th style="padding:12px 12px 12px 0;font-weight:800;">${escapeHtml(t.chartColModels)}</th>
+              <th style="padding:12px 12px 12px 0;font-weight:800;">${escapeHtml(t.chartColAge)}</th>
+              <th style="padding:12px 12px 12px 0;font-weight:800;">${escapeHtml(t.chartColWeight)}</th>
+              <th style="padding:12px 12px 12px 0;font-weight:800;">${escapeHtml(t.chartColPrice)}</th>
+            </tr>
+          </thead>
+          <tbody>${chartRows}</tbody>
+        </table>
+      </div>`;
+
   const body = `
     <article style="max-width:64rem;margin:0 auto;padding:32px 24px 56px;text-align:left;">
       <div style="display:flex;flex-direction:column;gap:40px;">
@@ -5377,6 +5410,14 @@ function renderKidsBikeSizingPage(): RoutePage[] {
           <p style="font-size:0.9rem;color:#475569;line-height:1.7;margin:0;max-width:48rem;">${escapeHtml(t.whyBody)}</p>
         </section>
 
+        <section style="display:flex;flex-direction:column;gap:16px;">
+          <h2 style="font-size:0.7rem;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:#ea580c;margin:0;">${escapeHtml(t.chartTitle)}</h2>
+          <p style="font-size:0.85rem;color:#64748b;line-height:1.7;margin:0;max-width:48rem;">${escapeHtml(t.chartLead)}</p>
+          ${chart}
+          <p style="font-size:0.8rem;color:#64748b;line-height:1.7;margin:0;max-width:48rem;">${escapeHtml(t.chartFoot)}${kidsBikeUnplacedCount > 0 ? ` ${kidsBikeUnplacedCount} model(s) publish no wheel size and cannot be placed in this chart.` : ""}</p>
+        </section>
+
+        <section style="display:flex;flex-direction:column;gap:16px;">
         <section style="display:flex;flex-direction:column;gap:16px;">
           <h2 style="font-size:0.7rem;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:#ea580c;margin:0;">${escapeHtml(t.tableTitle.replace("{count}", String(d.totals.balanceBikesListed)))}</h2>
           <p style="font-size:0.85rem;color:#64748b;line-height:1.7;margin:0;max-width:48rem;">${escapeHtml(t.tableLead)}</p>

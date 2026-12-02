@@ -1,12 +1,17 @@
 import { Ruler, Database, Calendar, Scale, ShieldCheck, Info, ExternalLink } from "lucide-react";
 import {
   formatAge,
+  formatStartAge,
   formatInches,
   formatPrice,
+  formatPriceRange,
   formatSteering,
   formatWeight,
+  formatMedianWeight,
   kidsBikeSizingDataset,
   kidsBikeSizingStrings,
+  kidsBikeWheelChart,
+  kidsBikeUnplacedCount,
   type KidsBikeSizingBike,
   KIDS_SIZING_PATH,
 } from "../data/kidsBikeSizing";
@@ -101,6 +106,50 @@ export function KidsBikeSizing({ lang = "en" }: KidsBikeSizingProps) {
 
         <section className="space-y-4">
           <SectionHeading icon={ShieldCheck} title={t.whyTitle} lead={t.whyBody} />
+        </section>
+
+        <section className="space-y-4">
+          <SectionHeading icon={Ruler} title={t.chartTitle} lead={t.chartLead} />
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+            <table className="w-full min-w-[560px] text-left">
+              <thead className="bg-slate-50">
+                <tr className="text-[10px] uppercase tracking-[0.14em] text-slate-500">
+                  <th className="py-3 pl-4 pr-3 font-black">{t.chartColWheel}</th>
+                  <th className="py-3 pr-3 font-black">{t.chartColModels}</th>
+                  <th className="py-3 pr-3 font-black">{t.chartColAge}</th>
+                  <th className="py-3 pr-3 font-black">{t.chartColWeight}</th>
+                  <th className="py-3 pr-4 font-black">{t.chartColPrice}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {kidsBikeWheelChart.map((row) => (
+                  <tr key={row.wheelInches} className="border-b border-slate-100 last:border-0">
+                    <td className="py-3 pl-4 pr-3 text-sm font-black text-slate-950 whitespace-nowrap">
+                      {row.wheelInches} in
+                    </td>
+                    <td className="py-3 pr-3 text-sm font-bold text-slate-700 whitespace-nowrap">
+                      {row.models}
+                    </td>
+                    <td className="py-3 pr-3 text-sm text-slate-600 whitespace-nowrap">
+                      {formatStartAge(row.startAgeMedianMonths)}
+                    </td>
+                    <td className="py-3 pr-3 text-sm text-slate-600 whitespace-nowrap">
+                      {formatMedianWeight(row.weightMedianLbs)}
+                    </td>
+                    <td className="py-3 pr-4 text-sm text-slate-600 whitespace-nowrap">
+                      {formatPriceRange(row.priceMinUsd, row.priceMaxUsd)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-sm text-slate-500 leading-7 max-w-3xl">
+            {t.chartFoot}
+            {kidsBikeUnplacedCount > 0
+              ? ` ${kidsBikeUnplacedCount} ${lang === "zh" ? "款未公开轮径，无法归入此表。" : "model(s) publish no wheel size and cannot be placed in this chart."}`
+              : ""}
+          </p>
         </section>
 
         <section className="space-y-4">

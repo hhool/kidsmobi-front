@@ -75,6 +75,101 @@ export function formatCount(value: number): string {
   return value.toLocaleString("en-US");
 }
 
+/**
+ * The size chart the page title promises.
+ *
+ * The page shipped a 23-model spec table and prose about wheel size, but no
+ * chart: a parent typing "kids bike size chart" got a list of individual bikes
+ * and had to aggregate it themselves. Meanwhile /guides/…/kids-bike-size-chart
+ * owns every sizing query on the site, so this page was PASS-ing in Search
+ * Console with zero impressions.
+ *
+ * These buckets are aggregated from the same dataset — wheel size is the axis
+ * because listings publish it far more consistently than seat height. Age and
+ * weight ranges are the SPREAD OF WHAT THE MODELS CLAIM, not a recommendation;
+ * the copy says so, because a derived range is evidence, not advice.
+ */
+export interface WheelSizeBucket {
+  wheelInches: number;
+  models: number;
+  /** Median of the listings' claimed starting age, in months. */
+  startAgeMedianMonths: number | null;
+  /** Median of the listings' claimed bike weight, in lb. */
+  weightMedianLbs: number | null;
+  priceMinUsd: number | null;
+  priceMaxUsd: number | null;
+}
+
+export const kidsBikeWheelChart: WheelSizeBucket[] = (() => {
+  const byWheel = new Map<number, KidsBikeSizingBike[]>();
+  for (const bike of kidsBikeSizingDataset.bikes) {
+    if (bike.wheelInches == null) continue;
+    const bucket = byWheel.get(bike.wheelInches);
+    if (bucket) bucket.push(bike);
+    else byWheel.set(bike.wheelInches, [bike]);
+  }
+  const min = (xs: number[]) => (xs.length ? Math.min(...xs) : null);
+  const max = (xs: number[]) => (xs.length ? Math.max(...xs) : null);
+  /**
+   * Median, not range.
+   *
+   * The claimed END of an age range in this category runs to 12 and 14 years on
+   * a 12-inch bike — the listing is marketing, not fit. Reporting the spread
+   * would put "1 yr-14 yr" in the first row of a size chart, which is both true
+   * and useless. The START of the range is the number a parent needs, and its
+   * median is stable across listings; the weight median plays the same role for
+   * an axis where half the records are blank.
+   */
+  const median = (xs: number[]): number | null => {
+    if (!xs.length) return null;
+    const sorted = [...xs].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  };
+  return [...byWheel.entries()]
+    .map(([wheelInches, bikes]) => ({
+      wheelInches,
+      models: bikes.length,
+      startAgeMedianMonths: median(
+        bikes.map((b) => b.ageMinMonths).filter((v): v is number => v != null),
+      ),
+      weightMedianLbs: median(
+        bikes.map((b) => b.weightLbs).filter((v): v is number => v != null),
+      ),
+      priceMinUsd: min(bikes.map((b) => b.priceUsd).filter((v): v is number => v != null)),
+      priceMaxUsd: max(bikes.map((b) => b.priceUsd).filter((v): v is number => v != null)),
+    }))
+    .sort((a, b) => a.wheelInches - b.wheelInches);
+})();
+
+/** "2 yr" / "36 mo" / "—", the same unit rule formatAge uses for single models. */
+function monthLabel(m: number): string {
+  return m % 12 === 0 && m >= 12 ? `${m / 12} yr` : `${m} mo`;
+}
+
+/** "from 2 yr" — the median claimed starting age, not a range. */
+export function formatStartAge(months: number | null): string {
+  if (months == null) return "—";
+  return `from ${monthLabel(Math.round(months))}`;
+}
+
+/** Median weight, one decimal — the values are 9.4 / 10.73 / 25 lb. */
+export function formatMedianWeight(lbs: number | null): string {
+  if (lbs == null) return "—";
+  return `${Math.round(lbs * 10) / 10} lb`;
+}
+
+export function formatPriceRange(minP: number | null, maxP: number | null): string {
+  if (minP == null || maxP == null) return "—";
+  const fmt = (v: number) => `$${Math.round(v)}`;
+  return minP === maxP ? fmt(minP) : `${fmt(minP)}–${fmt(maxP)}`;
+}
+
+/** Models in the dataset that publish no wheel size — the chart cannot place them. */
+export const kidsBikeUnplacedCount = kidsBikeSizingDataset.bikes.filter(
+  (b) => b.wheelInches == null,
+).length;
+
 export function formatAge(b: KidsBikeSizingBike): string {
   const { ageMinMonths, ageMaxMonths } = b;
   if (ageMinMonths == null || ageMaxMonths == null) return b.ageText || "—";
@@ -148,6 +243,14 @@ type UiStrings = {
   ageSpreadLabel: string;
   whyTitle: string;
   whyBody: string;
+  chartTitle: string;
+  chartLead: string;
+  chartColWheel: string;
+  chartColModels: string;
+  chartColAge: string;
+  chartColWeight: string;
+  chartColPrice: string;
+  chartFoot: string;
   tableTitle: string;
   tableLead: string;
   colBrand: string;
@@ -187,6 +290,16 @@ export const kidsBikeSizingStrings: Record<"en" | "zh", UiStrings> = {
     tableTitle: `Every published spec, side by side ({count} kids bikes)`,
     tableLead:
       "Sorted by wheel size, then by starting age — wheel size is the axis this category is actually built on. “—” means the source listing did not publish that figure; we leave it blank rather than guess. Click a model for its full page.",
+    chartTitle: "Size chart: wheel size, age and weight together",
+    chartLead:
+      "Each row aggregates every model in the dataset that publishes that wheel size. Ages and weights are medians of what those listings claim: the upper end of an age range here can read 12 or 14 years on a 12-inch bike, which is marketing rather than fit, so only the start of the range is shown. Evidence of what the category covers — not a recommendation for your child.",
+    chartColWheel: "Wheel",
+    chartColModels: "Models",
+    chartColAge: "Claimed start age (median)",
+    chartColWeight: "Bike weight (median)",
+    chartColPrice: "Price",
+    chartFoot:
+      "Start here, then open the per-model table below: two bikes in the same row can still differ by several inches of minimum seat height, which is the number that decides whether a child can put a foot down.",
     colBrand: "Brand / model",
     colAge: "Age",
     colWheel: "Wheel",
@@ -233,6 +346,16 @@ export const kidsBikeSizingStrings: Record<"en" | "zh", UiStrings> = {
     tableTitle: "已公开的规格逐项并排（{count} 款儿童自行车）",
     tableLead:
       "先按轮径、再按起始年龄排序——轮径才是这个品类真正的轴。「—」表示该商品页未公开此项，我们留空而非猜测。点击型号查看完整页面。",
+    chartTitle: "尺寸对照表：轮径、年龄与重量一起看",
+    chartLead:
+      "每一行汇总数据集中所有公开了该轮径的车型。年龄与重量取各商品页声称值的中位数：这个品类里 12 英寸车的年龄上限能被写成 12 岁甚至 14 岁，那是营销而不是适配，所以只显示起用年龄。它说明的是品类覆盖范围，不构成对你孩子的推荐。",
+    chartColWheel: "轮径",
+    chartColModels: "款数",
+    chartColAge: "声称起用年龄（中位）",
+    chartColWeight: "车重（中位）",
+    chartColPrice: "价格",
+    chartFoot:
+      "先看这张表，再打开下面的逐款规格：同一行里的两款车，最小座高仍可能相差数英寸——那才是决定孩子能否双脚着地的数字。",
     colBrand: "品牌 / 型号",
     colAge: "年龄",
     colWheel: "轮径",
