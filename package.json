@@ -94,6 +94,8 @@
     "check:faq:selftest": "node scripts/check-faq-visibility.mjs --self-test",
     "check:redirects": "node scripts/check-redirects.mjs",
     "check:deadpaths": "node scripts/check-dead-nav-paths.mjs",
+    "check:legacyroutexzones": "node scripts/check-legacy-route-zones.mjs",
+    "check:legacyroutexzones:selftest": "node scripts/check-legacy-route-zones.mjs --self-test",
     "seo:indexnow": "node scripts/seo/indexnow-submit.mjs",
     "seo:health": "node scripts/seo/site-health-check.mjs",
     "seo:keywords": "node scripts/seo/keyword-opportunity-scan.mjs",
