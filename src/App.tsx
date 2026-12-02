@@ -282,6 +282,7 @@ import {
   KIDS_RECALLS_PATH,
   kidsRecallsSeo,
   buildKidsRecallsDatasetSchema,
+  buildKidsRecallsFaqSchema,
 } from "./data/kidsBikeRecalls";
 import {
   KIDS_SCOOTER_ASSET_PATHS,
@@ -3492,6 +3493,7 @@ export default function App() {
           inLanguage: lang,
         },
         buildKidsRecallsDatasetSchema(canonicalUrl),
+        buildKidsRecallsFaqSchema(canonicalUrl, lang),
       ]);
       return;
     }

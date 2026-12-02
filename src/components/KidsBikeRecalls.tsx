@@ -8,6 +8,10 @@ import {
   BookOpen,
   ExternalLink,
   FileCheck,
+  Building2,
+  Search,
+  Bike,
+  HelpCircle,
 } from "lucide-react";
 import {
   KIDS_RECALLS_PATH,
@@ -18,6 +22,10 @@ import {
   kidsRecallPeriods,
   kidsRecallSorted,
   kidsRecallTotal,
+  kidsRecallFirms,
+  kidsRecallBrandLookup,
+  kidsRecallBalanceNotices,
+  buildKidsRecallsFaq,
   type KidsRecallsStrings,
 } from "../data/kidsBikeRecalls";
 import { fillTemplate } from "../data/safetyRecallRecord";
@@ -78,10 +86,13 @@ export default function KidsBikeRecalls({ lang = "en" }: Props) {
     helmet: recallDataset.totals.kidHelmetNotices,
     total: recallDataset.totals.cpscNoticesRetrieved,
     balanceRatio,
+    firms: kidsRecallFirms.length,
+    brandsChecked: kidsRecallBrandLookup.length,
   };
   const fill = (s: string) => fillTemplate(s, vars);
 
   const latestYear = kidsRecallByYear[kidsRecallByYear.length - 1]?.year ?? null;
+  const faq = buildKidsRecallsFaq(lang);
 
   return (
     <article className="max-w-5xl mx-auto py-8 sm:py-14 text-left px-4 sm:px-6">
@@ -148,6 +159,111 @@ export default function KidsBikeRecalls({ lang = "en" }: Props) {
               </tbody>
             </table>
           </div>
+        </section>
+
+        <section className="space-y-4 border-t border-slate-200 pt-8">
+          <Heading icon={Building2} title={t.brandTitle} lead={fill(t.brandLead)} />
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+            <table className="w-full min-w-[520px] text-left">
+              <thead className="bg-slate-50">
+                <tr className="text-[10px] uppercase tracking-[0.14em] text-slate-500">
+                  <th className="py-3 pl-4 pr-3 font-black">{t.brandColBrand}</th>
+                  <th className="py-3 pr-3 font-black">{t.brandColNotices}</th>
+                  <th className="py-3 pr-4 font-black">{t.brandColLatest}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {kidsRecallFirms.map((f) => (
+                  <tr key={f.firm} className="border-b border-slate-100 last:border-0">
+                    <td className="py-2.5 pl-4 pr-3 text-sm font-bold text-slate-900">{f.firm}</td>
+                    <td className="py-2.5 pr-3 text-sm font-black text-slate-900 whitespace-nowrap">
+                      {f.notices}
+                    </td>
+                    <td className="py-2.5 pr-4 text-xs whitespace-nowrap">
+                      <a href={f.latestUrl} className="text-orange-600 font-bold hover:underline">
+                        {formatDate(f.latestDate)}
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="space-y-4 border-t border-slate-200 pt-8">
+          <Heading icon={Search} title={t.lookupTitle} lead={fill(t.lookupLead)} />
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+            <table className="w-full min-w-[520px] text-left">
+              <thead className="bg-slate-50">
+                <tr className="text-[10px] uppercase tracking-[0.14em] text-slate-500">
+                  <th className="py-3 pl-4 pr-3 font-black">{t.brandColBrand}</th>
+                  <th className="py-3 pr-3 font-black">{t.brandColNotices}</th>
+                  <th className="py-3 pr-4 font-black">{t.lookupColStatus}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {kidsRecallBrandLookup.map((row) => (
+                  <tr key={row.brand} className="border-b border-slate-100 last:border-0">
+                    <td className="py-2.5 pl-4 pr-3 text-sm font-bold text-slate-900">{row.brand}</td>
+                    <td
+                      className={`py-2.5 pr-3 text-sm font-black whitespace-nowrap ${
+                        row.notices > 0 ? "text-orange-600" : "text-slate-400"
+                      }`}
+                    >
+                      {row.notices}
+                    </td>
+                    <td className="py-2.5 pr-4 text-xs whitespace-nowrap">
+                      {row.latestUrl && row.latestDate ? (
+                        <a href={row.latestUrl} className="text-orange-600 font-bold hover:underline">
+                          {formatDate(row.latestDate)}
+                        </a>
+                      ) : (
+                        <span className="text-slate-400">{t.lookupNone}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-sm text-slate-600 leading-7 max-w-3xl">{t.lookupNote}</p>
+        </section>
+
+        <section className="space-y-4 border-t border-slate-200 pt-8">
+          <Heading icon={Bike} title={t.balanceTitle} lead={fill(t.balanceLead)} />
+          {kidsRecallBalanceNotices.length === 0 ? (
+            <p className="text-sm text-slate-600">{t.balanceEmpty}</p>
+          ) : (
+            <div className="space-y-3">
+              {kidsRecallBalanceNotices.map((n) => (
+                <article
+                  key={n.recallNumber}
+                  className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"
+                >
+                  <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                    <span className="text-xs font-black text-slate-500">
+                      {formatDate(n.date)} · CPSC #{n.recallNumber}
+                    </span>
+                    {n.units ? <span className="text-xs text-slate-400">{n.units}</span> : null}
+                  </div>
+                  <h3 className="mt-2 text-sm font-black text-slate-950 leading-6">{n.title}</h3>
+                  <p className="mt-2 text-xs text-slate-600 leading-6">{n.hazard}</p>
+                  <p className="mt-2 text-xs text-slate-600 leading-6">
+                    <span className="font-black text-slate-800">{t.remedyLabel}: </span>
+                    {n.remedy}
+                  </p>
+                  <a
+                    href={n.url}
+                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-black text-orange-600 hover:underline"
+                  >
+                    {t.openNotice}
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="space-y-4 border-t border-slate-200 pt-8">
@@ -295,6 +411,18 @@ export default function KidsBikeRecalls({ lang = "en" }: Props) {
               </li>
             ))}
           </ul>
+        </section>
+
+        <section className="space-y-4 border-t border-slate-200 pt-8">
+          <Heading icon={HelpCircle} title={t.faqTitle} lead={t.faqLead} />
+          <dl className="space-y-3">
+            {faq.map((item) => (
+              <div key={item.q} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                <dt className="text-sm font-black text-slate-950 leading-6">{item.q}</dt>
+                <dd className="mt-2 text-sm text-slate-600 leading-7">{item.a}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
 
         <section className="space-y-4 border-t border-slate-200 pt-8">

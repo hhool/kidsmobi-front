@@ -176,7 +176,12 @@ import {
   kidsRecallPeriods,
   kidsRecallSorted,
   kidsRecallTotal,
+  kidsRecallFirms,
+  kidsRecallBrandLookup,
+  kidsRecallBalanceNotices,
   buildKidsRecallsDatasetSchema,
+  buildKidsRecallsFaq,
+  buildKidsRecallsFaqSchema,
 } from "../src/data/kidsBikeRecalls";
 import {
   KIDS_SCOOTER_ASSET_PATHS,
@@ -6396,9 +6401,63 @@ function renderKidsBikeRecallsPage(): RoutePage[] {
     helmet: recallDataset.totals.kidHelmetNotices,
     total: recallDataset.totals.cpscNoticesRetrieved,
     balanceRatio,
+    firms: kidsRecallFirms.length,
+    brandsChecked: kidsRecallBrandLookup.length,
   };
 
   const latestYear = kidsRecallByYear[kidsRecallByYear.length - 1]?.year ?? null;
+  const faq = buildKidsRecallsFaq("en");
+
+  const firmRows = kidsRecallFirms
+    .map(
+      (f) => `
+      <tr style="border-bottom:1px solid #f1f5f9;">
+        <td style="padding:10px 12px 10px 0;font-size:0.82rem;font-weight:700;color:#0f172a;">${escapeHtml(f.firm)}</td>
+        <td style="padding:10px 12px 10px 0;font-size:0.82rem;font-weight:800;color:#0f172a;white-space:nowrap;">${f.notices}</td>
+        <td style="padding:10px 0;font-size:0.75rem;white-space:nowrap;"><a href="${escapeHtml(f.latestUrl)}" style="color:#ea580c;font-weight:700;">${escapeHtml(f.latestDate)}</a></td>
+      </tr>`,
+    )
+    .join("");
+
+  const lookupRows = kidsRecallBrandLookup
+    .map(
+      (row) => `
+      <tr style="border-bottom:1px solid #f1f5f9;">
+        <td style="padding:10px 12px 10px 0;font-size:0.82rem;font-weight:700;color:#0f172a;">${escapeHtml(row.brand)}</td>
+        <td style="padding:10px 12px 10px 0;font-size:0.82rem;font-weight:800;white-space:nowrap;color:${row.notices > 0 ? "#ea580c" : "#94a3b8"};">${row.notices}</td>
+        <td style="padding:10px 0;font-size:0.75rem;white-space:nowrap;">${
+          row.latestUrl && row.latestDate
+            ? `<a href="${escapeHtml(row.latestUrl)}" style="color:#ea580c;font-weight:700;">${escapeHtml(row.latestDate)}</a>`
+            : `<span style="color:#94a3b8;">${escapeHtml(t.lookupNone)}</span>`
+        }</td>
+      </tr>`,
+    )
+    .join("");
+
+  const balanceCards = kidsRecallBalanceNotices.length
+    ? kidsRecallBalanceNotices
+        .map(
+          (n) => `
+      <article style="border:1px solid #e2e8f0;border-radius:16px;background:#fff;padding:16px 20px;">
+        <div style="font-size:0.7rem;font-weight:800;color:#64748b;">${escapeHtml(n.date)} · CPSC #${escapeHtml(n.recallNumber)}${n.units ? ` · ${escapeHtml(n.units)}` : ""}</div>
+        <h3 style="margin:8px 0 0;font-size:0.9rem;font-weight:800;color:#0f172a;line-height:1.5;">${escapeHtml(n.title)}</h3>
+        <p style="margin:8px 0 0;font-size:0.78rem;color:#475569;line-height:1.6;">${escapeHtml(n.hazard)}</p>
+        <p style="margin:8px 0 0;font-size:0.78rem;color:#475569;line-height:1.6;"><strong style="color:#0f172a;">${escapeHtml(t.remedyLabel)}:</strong> ${escapeHtml(n.remedy)}</p>
+        <a href="${escapeHtml(n.url)}" style="display:inline-block;margin-top:12px;font-size:0.75rem;font-weight:800;color:#ea580c;">${escapeHtml(t.openNotice)} &rarr;</a>
+      </article>`,
+        )
+        .join("")
+    : `<p style="font-size:0.85rem;color:#475569;margin:0;">${escapeHtml(t.balanceEmpty)}</p>`;
+
+  const faqHtml = faq
+    .map(
+      (item) => `
+      <div style="border:1px solid #e2e8f0;border-radius:16px;background:#fff;padding:16px 20px;">
+        <h3 style="margin:0;font-size:0.9rem;font-weight:800;color:#0f172a;line-height:1.5;">${escapeHtml(item.q)}</h3>
+        <p style="margin:8px 0 0;font-size:0.85rem;color:#475569;line-height:1.7;">${escapeHtml(item.a)}</p>
+      </div>`,
+    )
+    .join("");
 
   const noticeCards = kidsRecallSorted
     .slice(0, 8)
@@ -6492,6 +6551,47 @@ function renderKidsBikeRecallsPage(): RoutePage[] {
         </section>
 
         <section style="display:flex;flex-direction:column;gap:16px;border-top:1px solid #e2e8f0;padding-top:32px;">
+          <h2 style="font-size:1.25rem;font-weight:900;color:#0f172a;margin:0;">${escapeHtml(t.brandTitle)}</h2>
+          <p style="font-size:0.9rem;color:#475569;line-height:1.7;margin:0;max-width:48rem;">${escapeHtml(fillTemplate(t.brandLead, vars))}</p>
+          <div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:16px;background:#fff;">
+            <table style="width:100%;min-width:520px;border-collapse:collapse;text-align:left;">
+              <thead style="background:#f8fafc;">
+                <tr style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.14em;color:#64748b;">
+                  <th style="padding:12px 12px 12px 0;font-weight:800;">${escapeHtml(t.brandColBrand)}</th>
+                  <th style="padding:12px 12px 12px 0;font-weight:800;">${escapeHtml(t.brandColNotices)}</th>
+                  <th style="padding:12px 0;font-weight:800;">${escapeHtml(t.brandColLatest)}</th>
+                </tr>
+              </thead>
+              <tbody>${firmRows}</tbody>
+            </table>
+          </div>
+        </section>
+
+        <section style="display:flex;flex-direction:column;gap:16px;border-top:1px solid #e2e8f0;padding-top:32px;">
+          <h2 style="font-size:1.25rem;font-weight:900;color:#0f172a;margin:0;">${escapeHtml(t.lookupTitle)}</h2>
+          <p style="font-size:0.9rem;color:#475569;line-height:1.7;margin:0;max-width:48rem;">${escapeHtml(fillTemplate(t.lookupLead, vars))}</p>
+          <div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:16px;background:#fff;">
+            <table style="width:100%;min-width:520px;border-collapse:collapse;text-align:left;">
+              <thead style="background:#f8fafc;">
+                <tr style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.14em;color:#64748b;">
+                  <th style="padding:12px 12px 12px 0;font-weight:800;">${escapeHtml(t.brandColBrand)}</th>
+                  <th style="padding:12px 12px 12px 0;font-weight:800;">${escapeHtml(t.brandColNotices)}</th>
+                  <th style="padding:12px 0;font-weight:800;">${escapeHtml(t.lookupColStatus)}</th>
+                </tr>
+              </thead>
+              <tbody>${lookupRows}</tbody>
+            </table>
+          </div>
+          <p style="font-size:0.85rem;color:#475569;line-height:1.7;margin:0;max-width:48rem;">${escapeHtml(t.lookupNote)}</p>
+        </section>
+
+        <section style="display:flex;flex-direction:column;gap:16px;border-top:1px solid #e2e8f0;padding-top:32px;">
+          <h2 style="font-size:1.25rem;font-weight:900;color:#0f172a;margin:0;">${escapeHtml(t.balanceTitle)}</h2>
+          <p style="font-size:0.9rem;color:#475569;line-height:1.7;margin:0;max-width:48rem;">${escapeHtml(fillTemplate(t.balanceLead, vars))}</p>
+          <div style="display:flex;flex-direction:column;gap:12px;">${balanceCards}</div>
+        </section>
+
+        <section style="display:flex;flex-direction:column;gap:16px;border-top:1px solid #e2e8f0;padding-top:32px;">
           <h2 style="font-size:1.25rem;font-weight:900;color:#0f172a;margin:0;">${escapeHtml(t.latestTitle)}</h2>
           <p style="font-size:0.9rem;color:#475569;line-height:1.7;margin:0;max-width:48rem;">${escapeHtml(t.latestLead)}</p>
           <div style="display:flex;flex-direction:column;gap:12px;">${noticeCards}</div>
@@ -6559,6 +6659,11 @@ function renderKidsBikeRecallsPage(): RoutePage[] {
         </section>
 
         <section style="display:flex;flex-direction:column;gap:16px;border-top:1px solid #e2e8f0;padding-top:32px;">
+          <h2 style="font-size:1.25rem;font-weight:900;color:#0f172a;margin:0;">${escapeHtml(t.faqTitle)}</h2>
+          <p style="font-size:0.85rem;color:#64748b;line-height:1.7;margin:0;max-width:48rem;">${escapeHtml(t.faqLead)}</p>
+          <div style="display:flex;flex-direction:column;gap:12px;">${faqHtml}</div>
+        </section>
+        <section style="display:flex;flex-direction:column;gap:16px;border-top:1px solid #e2e8f0;padding-top:32px;">
           <h2 style="font-size:1.25rem;font-weight:900;color:#0f172a;margin:0;">${escapeHtml(t.caveatTitle)}</h2>
           <p style="font-size:0.85rem;color:#64748b;line-height:1.7;margin:0;max-width:48rem;">${escapeHtml(t.caveatLead)}</p>
           <div style="border:1px solid #fde68a;background:#fffbeb;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px;">
@@ -6599,6 +6704,7 @@ function renderKidsBikeRecallsPage(): RoutePage[] {
           isPartOf: { "@type": "WebSite", name: "BalanceBikeToddler", url: "https://balancebiketoddler.com/" },
         },
         buildKidsRecallsDatasetSchema(`https://balancebiketoddler.com${KIDS_RECALLS_PATH}`),
+        buildKidsRecallsFaqSchema(`https://balancebiketoddler.com${KIDS_RECALLS_PATH}`, "en"),
         {
           "@context": "https://schema.org",
           "@type": "BreadcrumbList",

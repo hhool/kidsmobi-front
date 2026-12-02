@@ -174,9 +174,9 @@ export const DEFAULT_REFERENCE_CLUSTER: ReferenceClusterCard[] = [
     labelEn: "Kids bike recalls",
     labelZh: "儿童自行车召回",
     blurbEn:
-      "44 CPSC recall notices on children's bicycles since 2000 — 22x the balance-bike count — broken down by hazard and year.",
+      "44 CPSC recall notices on children's bicycles since 2000 — 22x the balance-bike count — grouped by the firm named in each notice, so a brand can be looked up by name.",
     blurbZh:
-      "自 2000 年起 44 起童车 CPSC 召回通知——是平衡车（2 起）的 22 倍——按危害与年份分类。",
+      "自 2000 年起 44 起童车 CPSC 召回通知——是平衡车（2 起）的 22 倍——按通知中的厂商分组，可直接按品牌名查询。",
   },
   {
     id: "kids-scooter-wheels",

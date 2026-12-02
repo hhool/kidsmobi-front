@@ -64,6 +64,132 @@ export function kidsRecallLatestNotices(count = 5): RecallNotice[] {
   return kidsRecallSorted.slice(0, count);
 }
 
+/* -------------------------------------------------------------------------
+ * Brand-level lookup.
+ *
+ * The question a parent actually types is not "how many children's bikes were
+ * recalled" — it is "was MY bike recalled", and that arrives as a brand query:
+ * "retrospec balance bike recall", "woom recall", "schwinn kids bike recall".
+ * This page used to answer only the category-level question, which left the
+ * brand query with nothing to match: the firm name appeared only inside cards
+ * on the notice list, never as a table a crawler or a reader could scan.
+ *
+ * Everything below is grouped from the same 44 notices. Nothing is typed in.
+ * A brand that does not appear here has no notice in this feed — that is a
+ * fact about the feed, not a safety clearance, and the copy says so.
+ * ---------------------------------------------------------------------- */
+
+export interface RecallFirmRow {
+  firm: string;
+  notices: number;
+  /** Newest notice date for this firm, ISO. */
+  latestDate: string;
+  /** Newest notice URL, so the row is actionable rather than a dead count. */
+  latestUrl: string;
+  items: RecallNotice[];
+}
+
+/**
+ * Firm names in the feed carry legal suffixes that vary between notices
+ * ("Pacific Cycle Inc." vs a bare "Pacific Cycle"). Grouping on the raw string
+ * splits one company into two rows and understates its count, so the key
+ * strips punctuation and entity suffixes before comparing.
+ */
+function firmKey(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[.,]/g, "")
+    .replace(/\b(incorporated|inc|llc|l\.l\.c|ltd|limited|co|corp|corporation|company|b\.v|bv|usa)\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function groupByFirm(notices: RecallNotice[]): RecallFirmRow[] {
+  const map = new Map<string, RecallNotice[]>();
+  for (const n of notices) {
+    const key = firmKey(n.party || "Unnamed firm");
+    const bucket = map.get(key);
+    if (bucket) bucket.push(n);
+    else map.set(key, [n]);
+  }
+  return [...map.values()]
+    .map((items) => {
+      const sorted = [...items].sort((a, b) => b.date.localeCompare(a.date));
+      return {
+        firm: sorted[0].party,
+        notices: sorted.length,
+        latestDate: sorted[0].date,
+        latestUrl: sorted[0].url,
+        items: sorted,
+      };
+    })
+    .sort((a, b) => b.notices - a.notices || b.latestDate.localeCompare(a.latestDate));
+}
+
+/** Every firm in the children's-bicycle feed, most notices first. */
+export const kidsRecallFirms: RecallFirmRow[] = groupByFirm(kidsRecallNotices);
+
+/** The balance-bike notices on their own — the record behind the balance-bike queries. */
+export const kidsRecallBalanceNotices: RecallNotice[] = [...d.balanceBikeNotices].sort((a, b) =>
+  b.date.localeCompare(a.date),
+);
+
+/**
+ * Brands parents search by name.
+ *
+ * This list is editorial (these are the firms the site's own traffic and the
+ * review coverage keep returning to), but every COUNT next to a brand is read
+ * from the feed. Adding a brand here cannot invent a notice and cannot hide
+ * one: `matchBrand` searches both the firm and the notice title, so a recall
+ * filed against a distributor still surfaces for the brand on the box.
+ */
+const LOOKUP_BRANDS = [
+  "Retrospec",
+  "woom",
+  "Burley",
+  "Schwinn",
+  "Thule",
+  "Joovy",
+  "Graco",
+  "Chicco",
+  "Evenflo",
+  "Radio Flyer",
+] as const;
+
+export interface BrandLookupRow {
+  brand: string;
+  notices: number;
+  latestDate: string | null;
+  latestUrl: string | null;
+}
+
+function matchBrand(brand: string, notices: RecallNotice[]): RecallNotice[] {
+  const needle = brand.toLowerCase();
+  return notices.filter(
+    (n) => (n.party || "").toLowerCase().includes(needle) || (n.title || "").toLowerCase().includes(needle),
+  );
+}
+
+export const kidsRecallBrandLookup: BrandLookupRow[] = LOOKUP_BRANDS.map((brand) => {
+  const hits = matchBrand(brand, [...kidsRecallNotices, ...kidsRecallBalanceNotices]).sort((a, b) =>
+    b.date.localeCompare(a.date),
+  );
+  return {
+    brand,
+    notices: hits.length,
+    latestDate: hits[0]?.date ?? null,
+    latestUrl: hits[0]?.url ?? null,
+  };
+});
+
+/** Brands checked here that have at least one notice — used in the lead copy. */
+export const kidsRecallBrandsWithNotices = kidsRecallBrandLookup.filter((r) => r.notices > 0);
+
+/** The most recent year any brand lookup row was touched. */
+export function kidsRecallLookupYear(row: BrandLookupRow): string | null {
+  return row.latestDate ? row.latestDate.slice(0, 4) : null;
+}
+
 export interface KidsRecallsStrings {
   eyebrow: string;
   heroTitle: string;
@@ -80,6 +206,22 @@ export interface KidsRecallsStrings {
   latestTitle: string;
   latestLead: string;
   openNotice: string;
+  brandTitle: string;
+  brandLead: string;
+  brandColBrand: string;
+  brandColNotices: string;
+  brandColLatest: string;
+  lookupTitle: string;
+  lookupLead: string;
+  lookupColStatus: string;
+  lookupNone: string;
+  lookupNote: string;
+  balanceTitle: string;
+  balanceLead: string;
+  balanceEmpty: string;
+  remedyLabel: string;
+  faqTitle: string;
+  faqLead: string;
   hazardTitle: string;
   hazardLead: string;
   hazardColHazard: string;
@@ -127,6 +269,26 @@ export const kidsRecallsStrings: Record<"en" | "zh", KidsRecallsStrings> = {
     latestLead:
       "Straight from the CPSC feed, newest first. Every line links to the official notice — read the remedy, because a recall that has no consumer remedy is still a signal about the model.",
     openNotice: "Read the official CPSC notice",
+    brandTitle: "Which firms appear in the feed",
+    brandLead:
+      "The {kids} notices name {firms} firms. Most appear once; a few carry several notices because they sell under more than one brand name. Read the model in the notice, not the heading.",
+    brandColBrand: "Firm or brand in the notice",
+    brandColNotices: "Notices",
+    brandColLatest: "Most recent",
+    lookupTitle: "Check a brand by name",
+    lookupLead:
+      "The {brandsChecked} brands readers ask about most, matched against the whole feed. A zero means no notice in this window names that brand — it is not a safety rating.",
+    lookupColStatus: "Latest notice",
+    lookupNone: "No notice in this feed",
+    lookupNote:
+      "A blank row answers \"was my bike recalled?\" only as far as the feed goes: the CPSC publishes what was reported, and a model sold under a name that does not contain the brand will not match. Confirm against the model number on the frame.",
+    balanceTitle: "The balance-bike record in full",
+    balanceLead:
+      "Balance bikes are a much smaller slice of this feed than pedal bikes, so the whole record fits here. {balance} notices:",
+    balanceEmpty: "No balance-bike notices in the current feed window.",
+    remedyLabel: "Remedy",
+    faqTitle: "Recall questions parents ask",
+    faqLead: "Answered from the same feed, not from memory.",
     hazardTitle: "What actually goes wrong",
     hazardLead:
       "Every children's-bike notice in the feed is classified into one hazard family. This is the distribution, counted from the notice text:",
@@ -188,6 +350,25 @@ export const kidsRecallsStrings: Record<"en" | "zh", KidsRecallsStrings> = {
     latestLead:
       "直接来自 CPSC 数据源，按时间倒序。每一行都链接到官方通知——请读一下 remedies，因为没有消费者补救措施的召回同样是对该型号的一个信号。",
     openNotice: "阅读 CPSC 官方通知",
+    brandTitle: "数据源里出现过哪些厂商",
+    brandLead:
+      "{kids} 条通知共涉及 {firms} 家厂商。多数只出现一次；少数厂商因以多个品牌名销售而有数条记录。请读通知里的型号，而不是标题。",
+    brandColBrand: "通知中的厂商或品牌",
+    brandColNotices: "通知数",
+    brandColLatest: "最近一起",
+    lookupTitle: "按品牌名查询",
+    lookupLead:
+      "读者最常问的 {brandsChecked} 个品牌，逐一与整个数据源比对。显示为零表示该窗口内没有通知提到这一品牌——这不是安全评级。",
+    lookupColStatus: "最近通知",
+    lookupNone: "数据源中没有通知",
+    lookupNote:
+      "空白行只能回答「我的车被召回了吗」到数据源的边界：CPSC 公布的是「被报告过」的记录，若某车型的注册名称不含该品牌，就无法匹配上。最终请以车架上的型号数字为准。",
+    balanceTitle: "平衡车的完整记录",
+    balanceLead: "平衡车在这份数据源里只占很小一部分，因此整份记录可以全部列出。共 {balance} 起：",
+    balanceEmpty: "当前覆盖窗口内没有平衡车召回通知。",
+    remedyLabel: "补救措施",
+    faqTitle: "家长最常问的召回问题",
+    faqLead: "答案同样来自这份数据源，不是凭记忆写的。",
     hazardTitle: "实际出问题的地方",
     hazardLead: "数据源里每一起童车通知都归入一个危害类别。以下是按通知正文统计的分布：",
     hazardColHazard: "危害类别",
@@ -231,14 +412,101 @@ export const kidsRecallsStrings: Record<"en" | "zh", KidsRecallsStrings> = {
   },
 };
 
+/* -------------------------------------------------------------------------
+ * FAQ.
+ *
+ * Visible on the page and published as FAQPage JSON-LD from the SAME array, so
+ * a question cannot exist in the schema without being on the page. Every
+ * number is read from the feed; the Retrospec answer is generated from the
+ * lookup table rather than written as "no" by hand, so it flips by itself if a
+ * notice is ever filed.
+ * ---------------------------------------------------------------------- */
+
+export interface KidsRecallFaq {
+  q: string;
+  a: string;
+}
+
+export function buildKidsRecallsFaq(lang: "en" | "zh"): KidsRecallFaq[] {
+  const total = d.totals.cpscNoticesRetrieved;
+  const kids = kidsRecallTotal;
+  const balance = d.totals.balanceBikeNotices;
+  const start = kidsRecallCoverage.startYear;
+  const end = kidsRecallCoverage.endYear;
+
+  const retrospec = kidsRecallBrandLookup.find((r) => r.brand === "Retrospec");
+  const retrospecCount = retrospec?.notices ?? 0;
+  const retrospecDate = retrospec?.latestDate ?? "";
+
+  const balanceNames = kidsRecallBalanceNotices.map(
+    (n) => `${n.party} (${n.date.slice(0, 4)})`,
+  );
+
+  if (lang === "zh") {
+    return [
+      {
+        q: "Retrospec 的平衡车被召回了吗？",
+        a:
+          retrospecCount === 0
+            ? `没有。${start}–${end} 年间检索到的 ${total} 条 CPSC 通知中，没有一条提到 Retrospec——无论是平衡车还是其他儿童自行车。这是「没有通知」，不是「认证安全」：它只说明这个窗口内没有人向 CPSC 报告，对美国以外购买的车辆不作任何结论。`
+            : `有。这份数据源中有 ${retrospecCount} 条通知提到 Retrospec，最近一起为 ${retrospecDate}。请在上方品牌表中打开该通知，核对型号后再判断自己的车是否在范围内。`,
+      },
+      {
+        q: "美国有哪些平衡车被召回过？",
+        a: `整份数据源共 ${balance} 起平衡车通知：${balanceNames.join("、")}。除此之外在其他地方看到的，要么不在本窗口内，要么被归入了别的品类。`,
+      },
+      {
+        q: "儿童自行车比平衡车召回更多吗？",
+        a: `在这份数据源里是：儿童自行车 ${kids} 起，平衡车 ${balance} 起。脚踏车多了传动、刹车和前叉等可能失效的部件，且儿童自行车的销量远高于平衡车——两者都会推高数字。`,
+      },
+      {
+        q: "怎么查我孩子的车是否被召回？",
+        a: "在车架上（不是包装盒上）找到型号数字，然后到 cpsc.gov/Recalls 搜这个型号。只搜品牌也能抓到同一款车换名贴牌的情况。",
+      },
+      {
+        q: "出现一次召回是否说明这个品牌不安全？",
+        a: "不是。通知数量同时反映销量与上报文化，而不只是设计水平——表里排在前面的厂商，可能只是卖得更多。请读通知里的具体危害，再判断你的型号是否与其相同。",
+      },
+    ];
+  }
+
+  return [
+    {
+      q: "Is there a recall on Retrospec balance bikes?",
+      a:
+        retrospecCount === 0
+          ? `No. None of the ${total} CPSC notices retrieved for ${start}–${end} names Retrospec — not a balance bike, and not any other children's bicycle. That is the absence of a notice, not a certification: it means nothing was reported to the CPSC in this window, and it says nothing about a bike bought outside the US.`
+          : `Yes — ${retrospecCount} notice${retrospecCount === 1 ? "" : "s"} in this feed name${retrospecCount === 1 ? "s" : ""} Retrospec, the most recent dated ${retrospecDate}. Open it from the brand table above and check the model before assuming your bike is covered.`,
+    },
+    {
+      q: "Which balance bikes have been recalled in the US?",
+      a: `All ${balance} balance-bike notices in the feed: ${balanceNames.join("; ")}. Anything else you have read elsewhere is either outside this window or filed against a different product category.`,
+    },
+    {
+      q: "Do children's bikes get recalled more often than balance bikes?",
+      a: `In this feed, yes: ${kids} notices on children's bicycles against ${balance} on balance bikes. A pedal bike has a drivetrain, brakes and a fork that can fail, and children's bicycles sell in far greater numbers — both push the count up.`,
+    },
+    {
+      q: "How do I check whether my child's bike is recalled?",
+      a: "Find the model number on the frame, not on the box, then search it on cpsc.gov/Recalls. Searching the brand alone also catches the same bike re-badged under another name.",
+    },
+    {
+      q: "Does one recall mean the brand is unsafe?",
+      a: "No. Notice counts track units sold and reporting culture as much as design — the firm at the top of the table may simply sell more bikes. Read the hazard in the notice, then decide whether your model shares it.",
+    },
+  ];
+}
+
 export const kidsRecallsSeo = {
   en: {
-    // Stem = "Kids Bike Recalls: CPSC Record" (32 chars, <=44 budget).
-    title: "Kids Bike Recalls: CPSC Record",
+    // Stem = "Kids Bike Recalls by Brand: CPSC Record" (38 chars, <=44 budget).
+    // "by Brand" is in the title because the queries that reach this page are
+    // brand queries ("retrospec balance bike recall"), not category queries.
+    title: "Kids Bike Recalls by Brand: CPSC Record",
     description:
       `${kidsRecallTotal} CPSC recall notices on children's bicycles since ${kidsRecallCoverage.startYear}, ` +
-      `against ${d.totals.balanceBikeNotices} on balance bikes. Hazard breakdown, year-by-year trend ` +
-      `and what to search before you buy.`,
+      `and only ${d.totals.balanceBikeNotices} on balance bikes. Brand-by-brand lookup, the full balance-bike ` +
+      `record and what to check first.`,
     canonical: KIDS_RECALLS_PATH,
     keywords: [
       "kids bike recalls",
@@ -247,13 +515,17 @@ export const kidsRecallsSeo = {
       "recall on kids bicycle",
       "kids bike safety recall check",
       "pedal bike recall",
+      "balance bike recall",
+      "retrospec balance bike recall",
+      "woom bike recall",
+      "schwinn kids bike recall",
     ],
   },
   zh: {
-    title: "儿童自行车召回记录：CPSC 公布了什么",
+    title: "儿童自行车召回记录：按品牌查 CPSC 数据",
     description:
       `自 ${kidsRecallCoverage.startYear} 年起，CPSC 共发布 ${kidsRecallTotal} 起儿童自行车召回通知，` +
-      `而平衡车仅 ${d.totals.balanceBikeNotices} 起。含危害分类、逐年分布与购买前的检索建议。`,
+      `而平衡车仅 ${d.totals.balanceBikeNotices} 起。可按品牌逐一核对，含完整平衡车记录与购买前检索建议。`,
     canonical: KIDS_RECALLS_PATH,
     keywords: [
       "儿童自行车召回",
@@ -261,6 +533,8 @@ export const kidsRecallsSeo = {
       "cpsc 自行车召回",
       "儿童自行车安全召回查询",
       "脚踏童车召回",
+      "平衡车召回",
+      "retrospec 平衡车召回",
     ],
   },
 };
@@ -310,5 +584,22 @@ export function buildKidsRecallsDatasetSchema(pageUrl: string) {
       name: kidsRecallCoverage.name,
       url: kidsRecallCoverage.publisher,
     },
+  };
+}
+/**
+ * FAQPage node built from the same array the page renders. If a question is
+ * added to `buildKidsRecallsFaq` it appears in both places by construction —
+ * the visibility guard (check:faq) is the backstop, not the mechanism.
+ */
+export function buildKidsRecallsFaqSchema(pageUrl: string, lang: "en" | "zh" = "en") {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "@id": `${pageUrl}#faq`,
+    mainEntity: buildKidsRecallsFaq(lang).map(({ q, a }) => ({
+      "@type": "Question",
+      name: q,
+      acceptedAnswer: { "@type": "Answer", text: a },
+    })),
   };
 }
