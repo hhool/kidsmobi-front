@@ -38,6 +38,19 @@ const FIXTURE = [
   "1. First ordered step",
   "2. Second ordered step",
   "",
+  // A Chinese NUMBERED STEP that ends on Chinese terminal punctuation. This is
+  // the case that was misclassified: SECTION_LABEL excluded ASCII `.,;:` but
+  // not `。`, so `1. …。` matched the section-label rule, was promoted to <h3>,
+  // and lost its number — the Chinese pages rendered their steps as headings
+  // at the same level as the FAQ questions, with zero <ol> on the whole site.
+  // Measured before the fix: 111 such lines across 23 published Chinese guides.
+  "1. 商品页写得不够清楚时，自己称一下折起来的推车。",
+  "2. 量车尾箱最窄处的开口，不是量箱底。",
+  "",
+  // A Chinese section LABEL, which must STILL be promoted — the fix has to
+  // separate the two, not stop promoting Chinese labels altogether.
+  "1. 安全性（首要原则）",
+  "",
   "#### H4 heading",
   "",
   "I. Roman Section Label",
@@ -142,6 +155,30 @@ for (const [side, text] of [["prerender", htmlText], ["hydrated", reactText]] as
   }
   if (text.includes("!<a")) {
     problems.push(`${side} leaks the literal "!<a href" image marker`);
+  }
+}
+
+// The fifth: a Chinese numbered STEP promoted to a heading. Distinct from the
+// parity comparison above — both renderers would agree, and both would be
+// wrong — so this asserts on the OUTCOME the reader gets, not on agreement.
+// The two step lines must be list items (inside an <ol>), the label line must
+// still be an <h3>, and the step text must not appear inside a heading.
+const CJK_STEP_1 = "商品页写得不够清楚时，自己称一下折起来的推车。";
+const CJK_STEP_2 = "量车尾箱最窄处的开口，不是量箱底。";
+const CJK_LABEL = "安全性（首要原则）";
+for (const [side, text] of [["prerender", htmlText], ["hydrated", reactText]] as const) {
+  const listItems = [...text.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+  const headings = [...text.matchAll(/<h[234]\b[^>]*>([\s\S]*?)<\/h[234]>/g)].map((m) => m[1]);
+  for (const step of [CJK_STEP_1, CJK_STEP_2]) {
+    if (!listItems.some((item) => item.includes(step))) {
+      problems.push(`${side} did not render the Chinese numbered step as a list item: "${step}"`);
+    }
+    if (headings.some((h) => h.includes(step))) {
+      problems.push(`${side} promoted a Chinese numbered step to a heading: "${step}"`);
+    }
+  }
+  if (!headings.some((h) => h.includes(CJK_LABEL))) {
+    problems.push(`${side} stopped promoting a genuine Chinese section label: "${CJK_LABEL}"`);
   }
 }
 

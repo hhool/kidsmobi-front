@@ -26,8 +26,22 @@ export interface RichLine {
  * Support & High Stability") otherwise ship as bare paragraphs, leaving the
  * whole article without a single heading. Only lines that look exactly like a
  * label — short, no sentence-ending punctuation — are promoted.
+ *
+ * The excluded trailing punctuation has to be the punctuation the copy actually
+ * uses. It was ASCII-only (`.,;:`), which is a complete rule for English and no
+ * rule at all for Chinese: `1. 商品页…，就自己称一下。` ends on a full stop, but
+ * `。` is not in that class, so an ordinary numbered STEP matched the section
+ * label, was promoted to <h3>, and lost its number. The list it belonged to
+ * disappeared with it — `<ol>` counts on the Chinese pages were 0 — and the
+ * steps became headings at the same level as the FAQ questions.
+ *
+ * Measured on the CMS snapshot: 111 such lines in 23 published Chinese guides,
+ * 99 of which end on `。！？`. So a step is still a step even when it ends on
+ * Chinese terminal punctuation; only the label forms (which stop on `）` or a
+ * word) keep getting promoted. English is unaffected — `.,;:` are still
+ * excluded, and no English step line was ever being promoted.
  */
-const SECTION_LABEL = /^(?:[IVX]{1,4}|\d{1,2})\.\s+(\S.{2,88}[^\s.,;:])$/;
+const SECTION_LABEL = /^(?:[IVX]{1,4}|\d{1,2})\.\s+(\S.{2,88}[^\s.,;:。！？])$/;
 const HEADING = /^(#{2,4})\s+(.*)$/;
 const BULLET = /^[*•-]\s+(.*)$/;
 const ORDERED = /^\d+[.、)]\s+(.*)$/;
