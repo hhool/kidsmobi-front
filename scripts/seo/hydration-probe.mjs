@@ -21,6 +21,8 @@
 //      CHROME_PATH (defaults to the system Chrome on Windows)
 
 import { SITE_BASE } from './config.mjs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 // Curated route set: all Plan-B asset pages + main routes that render the
 // same lazy component tree. Extend when new asset pages ship.
@@ -181,6 +183,24 @@ const ROUTES = [
   // each carrying a Chinese edition and a cover from the tight scooter budget.
   '/guides/scenario/kids-ride-on-gift-prep',
   '/guides/risk/kids-scooter-brake-reach',
+  // 2026-12-04: the stroller travel-system roundup, plus its Chinese edition.
+  //
+  // The same class as the size chart above, but with an extra hazard the size
+  // chart does not have: this body is the site's densest markdown — a 7x8 pipe
+  // table, two standalone figures, a 5-item ordered list and a FAQ block parsed
+  // out of that body — inside a category axis route that the SPA resolves from
+  // the CMS record rather than from the prerendered HTML. Both halves must be
+  // probed. The EN route exercises "does the hydrated renderer keep the table,
+  // figures, list and FAQ"; the ZH route additionally exercises
+  // sanitizeGuideTextForZh, which must leave the body byte-identical or the SPA
+  // silently renders a shorter article than the crawler indexed.
+  //
+  // The ZH path here is /zh/guides/best/<slug>, NOT /zh/guides/stroller/best/:
+  // the category axis is EN-only (see the note above), so the first draft of
+  // this entry would have pointed at a 404 in exactly the way that note warns
+  // about.
+  '/guides/best/best-stroller-travel-systems-2026',
+  '/zh/guides/best/best-stroller-travel-systems-2026',
 ];
 
 // ROBOTS: THE INVARIANT IS EQUALITY WITH THE PRERENDER, NOT A PINNED VALUE.
@@ -608,12 +628,65 @@ if (isLoopback) {
 } else {
   const sawIndex = sawRobots.some((r) => /\bindex\b/.test(r) && !/noindex/.test(r));
   const sawNoindex = sawRobots.some((r) => /noindex/.test(r));
-  if (!sawIndex || !sawNoindex) {
+  // THE NOINDEX SIDE IS A PROPERTY OF CONTENT, NOT OF THIS ROUTE LIST.
+  //
+  // This used to fail the run whenever the probed set contained no noindex
+  // page, on the premise that the probe always carries a thin composite. That
+  // premise expired: COMPOSITE_INDEX_THRESHOLD=3 and all 35 combinations now
+  // hold exactly 3 published articles, so the build marks ZERO composites
+  // noindex and the only noindex pages left in dist/ are /404.html and
+  // /auth.html (utility documents, not content). The probe then failed on every
+  // run with advice to add a page that cannot exist — the "permanently red
+  // guard is an ignored guard" failure.
+  //
+  // Measured 2026-12-04: 35 composite pages, article counts 3..12, none below
+  // the threshold. So the noindex side is now DERIVED from the build being
+  // probed instead of assumed: if dist/ holds a composite marked noindex, the
+  // probed set must contain one, so the equality rule is exercised on both
+  // values. If it holds none, the probe says so out loud instead of failing —
+  // and it still requires the indexable side, which is the half that could go
+  // vacuously true if a future batch noindexed every route.
+  let distHasNoindex = null;
+  try {
+    // Only composite pages are in scope: dist/guides/<category>/<topic>/.
+    // /404.html and /auth.html are noindex,nofollow by construction, and
+    // counting them would demand probing a URL that is not a reading experience.
+    distHasNoindex = readdirSync('dist/guides', { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .flatMap((cat) =>
+        readdirSync(join('dist/guides', cat.name), { withFileTypes: true })
+          .filter((e) => e.isDirectory())
+          .map((topic) => join('dist/guides', cat.name, topic.name, 'index.html')),
+      )
+      .filter((f) => {
+        try {
+          return /<meta\s+name="robots"\s+content="[^"]*noindex/i.test(readFileSync(f, 'utf8'));
+        } catch {
+          return false;
+        }
+      }).length > 0;
+  } catch {
+    // No local dist (e.g. probing production from a clean checkout). A warning,
+    // not a verdict: "cannot see" must never be reported as "saw a defect" or
+    // as "saw nothing".
+    distHasNoindex = null;
+  }
+  if (!sawIndex) {
     failures.push({
       route: '(coverage)',
-      why: `probed routes did not exercise both robots decisions (indexable=${sawIndex}, noindex=${sawNoindex}) — the equality check would pass vacuously; add a composite page on the missing side`,
+      why: 'no probed route is indexable in the prerender — the robots equality check would hold for any app, including one that noindexes everything',
     });
-    console.log(`[FAIL] (coverage) — saw indexable=${sawIndex}, noindex=${sawNoindex}`);
+    console.log('[FAIL] (coverage) — no indexable route in the probed set');
+  } else if (distHasNoindex === true && !sawNoindex) {
+    failures.push({
+      route: '(coverage)',
+      why: 'dist/ contains a composite page marked noindex but the probed set visited none — the equality check never runs on the noindex branch; add that page to ROUTES',
+    });
+    console.log('[FAIL] (coverage) — dist/ has noindex composites, none probed');
+  } else if (distHasNoindex === null) {
+    console.log('[warn] (coverage) — cannot read dist/ to derive the noindex side; robots equality asserted on the indexable side only');
+  } else if (!sawNoindex) {
+    console.log('[note] (coverage) — the build has no noindex composite (every combination is at or above COMPOSITE_INDEX_THRESHOLD), so robots equality was exercised on indexable pages only; derived from dist/, not assumed');
   }
 }
 
