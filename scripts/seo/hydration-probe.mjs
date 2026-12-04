@@ -21,7 +21,7 @@
 //      CHROME_PATH (defaults to the system Chrome on Windows)
 
 import { SITE_BASE } from './config.mjs';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Curated route set: all Plan-B asset pages + main routes that render the
@@ -266,9 +266,62 @@ const LEGACY_BRAND = 'BalanceBikeToddler';
 // that port and never reaches the preview server at all.
 const isLoopback = /^(https?:\/\/)?(127\.0\.0\.1|localhost)(:\d+)?/i.test(base);
 
-const chromePath =
-  process.env.CHROME_PATH ||
-  (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined);
+// WHICH BROWSER, AND WHY "SKIP" HAD TO STOP BEING SILENT.
+//
+// `npm run check:hydration` returned EXIT=0 on this machine for months while
+// checking nothing: playwright was installed, but its bundled Chromium was
+// missing, so launch() threw, the probe printed SKIP and exited 0. That is the
+// one failure mode a guard must never have — it reports success in proportion
+// to its own brokenness. Measured 2026-12-04: the run "passed" in 12ms.
+//
+// The cause is version skew, not a missing install. Playwright 1.62.1 ships
+// Chromium revision 1234 (Chrome 151) and refuses to install it on macOS 12
+// ("Playwright does not support chromium on mac12"); the cache held revision
+// 1148 (Chromium 131) from an older Playwright. `npx playwright install
+// chromium` therefore cannot fix this host, but the already-present browser
+// drives fine under the new Playwright — verified launching, navigating to a
+// live route and reading the hydrated h1.
+//
+// So candidates are tried in order, and the FIRST THAT LAUNCHES is used:
+// CHROME_PATH (explicit override, unchanged), then the system Chrome, then any
+// Chromium already in the Playwright cache. Nothing is downloaded.
+//
+// And the verdict: SKIP is now reported as a failure when the caller asked for
+// a real run. CI sets HYDRATION_REQUIRE_BROWSER=1, so a missing browser can
+// never be mistaken for a clean pass there. Without that variable the script
+// keeps its old exit 0 so a machine with no browser at all (a contributor's
+// laptop) is not blocked — but it now says the run did not happen, and says
+// which paths it tried, instead of a one-line SKIP that reads like success.
+const REQUIRE_BROWSER = ['1', 'true', 'yes'].includes(String(process.env.HYDRATION_REQUIRE_BROWSER || '').toLowerCase());
+
+function browserCandidates() {
+  if (process.env.CHROME_PATH) return [process.env.CHROME_PATH];
+  const found = [];
+  if (process.platform === 'win32') {
+    found.push('C:/Program Files/Google/Chrome/Application/chrome.exe');
+    found.push('C:/Program Files (x86)/Google/Chrome/Application/chrome.exe');
+  } else if (process.platform === 'darwin') {
+    found.push('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+    found.push('/Applications/Chromium.app/Contents/MacOS/Chromium');
+    // Playwright's own cache, any revision the host already has. Sorted
+    // descending so the newest cached build wins, and only built binaries are
+    // considered (the directory exists only after a successful install).
+    try {
+      const cache = join(process.env.HOME || '', 'Library/Caches/ms-playwright');
+      for (const dir of readdirSync(cache).sort().reverse()) {
+        if (!/^chromium-\d+$/.test(dir)) continue;
+        found.push(join(cache, dir, 'chrome-mac/Chromium.app/Contents/MacOS/Chromium'));
+      }
+    } catch {
+      // No cache directory: not an error, just one fewer candidate.
+    }
+  } else {
+    found.push('/usr/bin/google-chrome');
+    found.push('/usr/bin/chromium');
+    found.push('/usr/bin/chromium-browser');
+  }
+  return found;
+}
 
 // THE robots ASSERTION DEPENDS ON WHERE THE PROBE IS POINTED.
 //
@@ -292,21 +345,53 @@ const chromePath =
 // http://balancebiketoddler.com:4173 is upgraded to https on that port and
 // never reaches the preview server.
 //
+function skipUnlessRequired(why) {
+  // A run that did not happen is not a pass. Say which one it is, name the
+  // places that were tried, and let the caller decide whether that is fatal.
+  console.log(`hydration-probe DID NOT RUN — ${why}`);
+  if (REQUIRE_BROWSER) {
+    console.log('HYDRATION_REQUIRE_BROWSER is set, so a run that could not start is a FAILURE, not a skip.');
+    process.exit(1);
+  }
+  console.log('(exit 0 for compatibility with machines that have no browser; set HYDRATION_REQUIRE_BROWSER=1 to make this fatal)');
+  process.exit(0);
+}
+
 let chromium;
 try {
   ({ chromium } = await import('playwright'));
 } catch {
-  console.log('hydration-probe SKIP — playwright not installed in this environment.');
-  process.exit(0);
+  skipUnlessRequired('playwright is not installed in this environment.');
 }
 
 let browser;
-try {
-  browser = await chromium.launch(chromePath ? { executablePath: chromePath } : {});
-} catch (e) {
-  console.log(`hydration-probe SKIP — no usable browser (${String(e.message || e).slice(0, 100)}).`);
-  process.exit(0);
+let launchedWith = null;
+{
+  const tried = [];
+  // A null candidate means "let Playwright pick its bundled browser".
+  for (const candidate of [...browserCandidates(), null]) {
+    if (candidate !== null) {
+      try {
+        if (!existsSync(candidate)) { tried.push(`${candidate} (absent)`); continue; }
+      } catch { tried.push(`${candidate} (unreadable)`); continue; }
+    }
+    try {
+      browser = await chromium.launch(candidate ? { executablePath: candidate } : {});
+      launchedWith = candidate || 'playwright-bundled';
+      break;
+    } catch (e) {
+      tried.push(`${candidate || 'playwright-bundled'} (${String(e.message || e).split('\n')[0].slice(0, 80)})`);
+    }
+  }
+  if (!browser) {
+    // Required, because a probe that quietly declines to look is how this
+    // script reported success in 12ms without opening a page.
+    skipUnlessRequired(
+      'no usable browser. Tried:\n' + tried.map((t) => `    - ${t}`).join('\n'),
+    );
+  }
 }
+console.log(`[browser] launched with ${launchedWith}`);
 
 const failures = [];
 // Every static robots value the run actually compared against. The coverage
@@ -697,8 +782,19 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(`\nhydration-probe OK — ${ROUTES.length} route(s) hydrate clean (no recovery mode, no pageerror, keywords survive hydration).`);
+// This line used to end "(both decisions exercised)" unconditionally, which
+// contradicted the [note] printed four lines above the moment the build had no
+// noindex composite. The claim now follows what the run actually compared.
+const sawIndexFinal = sawRobots.some((r) => /\bindex\b/.test(r) && !/noindex/.test(r));
+const sawNoindexFinal = sawRobots.some((r) => /noindex/.test(r));
+const decisions =
+  sawIndexFinal && sawNoindexFinal
+    ? 'both decisions exercised'
+    : sawNoindexFinal
+      ? 'noindex pages only'
+      : 'indexable pages only (the build has no noindex composite)';
 console.log(
   isLoopback
     ? `robots: on a dev hostname, ${sawLocalRobots.filter((r) => r.startsWith('noindex')).length}/${sawLocalRobots.length} probed route(s) were forced noindex, the rest kept their prerendered value untouched (early-return path), as designed.`
-    : `robots: hydrated value matched the prerender on every probed route (${sawRobots.length} compared, both decisions exercised).`,
+    : `robots: hydrated value matched the prerender on every probed route (${sawRobots.length} compared, ${decisions}).`,
 );

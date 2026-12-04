@@ -457,7 +457,14 @@ jobs:
             sleep 1
           done
           curl -sf http://127.0.0.1:4173/ > /dev/null # hard fail if the server never came up
-          SEO_SITE_BASE_URL=http://127.0.0.1:4173 node scripts/seo/hydration-probe.mjs
+          # HYDRATION_REQUIRE_BROWSER makes "could not start" a failure instead
+          # of a skip. Without it a checkout whose browser install silently
+          # failed prints SKIP and exits 0 — the probe then reports success in
+          # proportion to its own brokenness. That is exactly what happened on
+          # the maintainer's machine (playwright 1.62 wants Chromium rev 1234,
+          # the cache had 1148, and `npm run check:hydration` "passed" in 12ms
+          # without opening a single page).
+          HYDRATION_REQUIRE_BROWSER=1 SEO_SITE_BASE_URL=http://127.0.0.1:4173 node scripts/seo/hydration-probe.mjs
           # R-910: the tracking must not start before the reader has agreed to
           # analytics. Only a browser can see when the script is actually
           # requested, so the consent gate is probed next to the hydration.
@@ -540,7 +547,10 @@ jobs:
 
       - name: Probe the live site (SEO_SITE_BASE_URL defaults to production)
         run: |
-          node scripts/seo/hydration-probe.mjs
+          # Same rule as job ④: this probe is a scheduled sentinel, so "the
+          # browser did not start" must fail the run rather than report a clean
+          # sweep it never performed.
+          HYDRATION_REQUIRE_BROWSER=1 node scripts/seo/hydration-probe.mjs
           # R-910 on production: the live pages must hand Google a full denial
           # before the reader has agreed to anything (Consent Mode v2).
           node scripts/seo/consent-probe.mjs
