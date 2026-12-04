@@ -25,6 +25,7 @@
  */
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { resolve, join } from "node:path";
+import { rewriteSiteOrigin } from "./siteOriginRewrite.mjs";
 
 const DIST = resolve(process.cwd(), "dist");
 const SITEMAP = join(DIST, "sitemap.xml");
@@ -32,6 +33,57 @@ const FRAME = resolve(process.cwd(), "public", "llms.txt");
 const OUT = join(DIST, "llms.txt");
 // The sitemap is the only origin source; a second literal here was unused and
 // would have been the stale one the moment the domain changed.
+
+/**
+ * The frame in `public/` is written against the SOURCE anchor origin, exactly
+ * like `public/robots.txt` and `public/sitemap.xml`: those are the strings the
+ * rewrite fires on. Every HTML page and the sitemap then get rewritten on the
+ * way into `dist/`; llms.txt did not, because it is not HTML and the origin
+ * guard's walk() only collects *.html. So it shipped the old domain in its H1,
+ * its contact block, its policy links and its trailing canonical — eight
+ * mentions, on the one file answer engines are most likely to read whole.
+ *
+ * The target comes from the sitemap, which by this point has already been
+ * rewritten. That keeps one origin source for the whole build.
+ */
+const SOURCE_ANCHOR_ORIGIN = "https://balancebiketoddler.com";
+const SOURCE_ANCHOR_BRAND = "BalanceBikeToddler";
+/** Same default as prerender-pages.ts: an unset env var must not decide this. */
+const DEFAULT_BRAND = "KidsTravelLab";
+
+function targetOrigin(urls) {
+  for (const { loc } of urls) {
+    try {
+      const origin = new URL(loc).origin;
+      if (origin && !loc.startsWith(SOURCE_ANCHOR_ORIGIN)) return origin;
+    } catch {
+      /* a malformed loc is not an origin source */
+    }
+  }
+  return null;
+}
+
+/**
+ * Apply to the editorial frame what `applySiteOriginToHtml` applies to pages.
+ * Lowercase `balancebiketoddler` stays untouched: it is the domain, and the
+ * origin rewrite above has already handled its URL spelling. Only the TITLE
+ * case brand token moves, the same rule the HTML path uses.
+ *
+ * The default is the same default `prerender-pages.ts` uses (`SITE_BRAND`
+ * unset → KidsTravelLab), not an empty string: an unset variable must not be
+ * the thing that decides whether the frame is localized.
+ */
+function localizeFrame(text, origin) {
+  let out = text;
+  if (origin && origin !== SOURCE_ANCHOR_ORIGIN) {
+    out = rewriteSiteOrigin(out, SOURCE_ANCHOR_ORIGIN, origin);
+  }
+  const brand = process.env.SITE_BRAND || DEFAULT_BRAND;
+  if (brand !== SOURCE_ANCHOR_BRAND) {
+    out = out.split(SOURCE_ANCHOR_BRAND).join(brand);
+  }
+  return out;
+}
 
 /** Read <title> from a prerendered HTML file, stripped of the site suffix. */
 function titleFor(loc) {
@@ -160,8 +212,9 @@ function main() {
   const head = frame.slice(0, pagesIdx);
   const tail = frame.slice(contactIdx);
 
+  const origin = targetOrigin(urls);
   const body = buildBody(urls);
-  const llms = `${head}${body}\n${tail}`;
+  const llms = localizeFrame(`${head}${body}\n${tail}`, origin);
   // --check is read-only: it must not rewrite the file (that would strip the
   // "Last updated" stamp stamp-llms.mjs adds afterwards, breaking check:llms
   // and any re-run of it). Only the write mode (npm run gen:llms / the build)
@@ -183,6 +236,29 @@ function main() {
     if (coverage < 0.9) problems.push(`coverage ${(coverage * 100).toFixed(1)}% < 90%`);
     if (!hasAnswer) problems.push("no answer pages (guides/single reviews)");
     if (!hasZh) problems.push("no /zh pages");
+
+    // Origin and brand are asserted against the SHIPPED file, not against the
+    // string this run just built: the defect this check now closes was a file
+    // that shipped eight old-domain mentions while every assertion above was
+    // green. Coverage cannot see them — the URLs it counts were already
+    // correct; only the editorial frame was stale.
+    if (origin && origin !== SOURCE_ANCHOR_ORIGIN && existsSync(OUT)) {
+      const shipped = readFileSync(OUT, "utf8");
+      const legacyOrigin = shipped.split(SOURCE_ANCHOR_ORIGIN).length - 1;
+      if (legacyOrigin > 0) {
+        problems.push(`dist/llms.txt still names ${SOURCE_ANCHOR_ORIGIN} (${legacyOrigin}x) while the site is on ${origin}`);
+      }
+      const brand = process.env.SITE_BRAND || DEFAULT_BRAND;
+      if (brand !== SOURCE_ANCHOR_BRAND) {
+        const legacyBrand = shipped.split(SOURCE_ANCHOR_BRAND).length - 1;
+        if (legacyBrand > 0) {
+          problems.push(`dist/llms.txt still carries the legacy brand "${SOURCE_ANCHOR_BRAND}" (${legacyBrand}x) instead of "${brand}"`);
+        }
+      }
+      if (!shipped.includes(origin)) {
+        problems.push(`dist/llms.txt never names the site origin ${origin}`);
+      }
+    }
     if (problems.length) {
       console.error(`gen-llms --check FAIL: ${problems.join("; ")}`);
       process.exit(1);

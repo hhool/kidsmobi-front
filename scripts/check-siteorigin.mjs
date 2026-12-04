@@ -66,12 +66,29 @@ function walk(dir, out = []) {
 }
 
 const files = walk(ROOT);
+
+/**
+ * Files served as text but not as HTML. `walk()` above collects only *.html,
+ * and every origin rule below is applied inside that loop — so a shipped
+ * llms.txt carrying the old origin in its H1, its policy links and its
+ * trailing canonical was invisible to all of them. Eight mentions, on the one
+ * file an answer engine is most likely to read in full. Coverage measured by
+ * "which files does this check open" has to include the plain-text ones.
+ */
+const TEXT_ASSETS = ["llms.txt"];
+const textFiles = TEXT_ASSETS.map((name) => join(ROOT, name)).filter((p) => existsSync(p));
+
 const checks = [];
 function record(ok, detail) {
   checks.push({ ok: Boolean(ok), detail });
 }
 
 record(files.length > 0, `found ${files.length} HTML files under ${ROOT}/`);
+// A negative assertion ("no legacy origin anywhere") is trivially satisfied by
+// finding no files, so the plain-text inputs are counted too.
+record(textFiles.length === TEXT_ASSETS.length,
+  textFiles.length ? `found ${textFiles.length} plain-text asset(s): ${textFiles.map((p) => p.slice(ROOT.length + 1)).join(", ")}`
+    : `none of ${TEXT_ASSETS.join(", ")} found under ${ROOT}/ — the legacy-origin assertion below would pass by reading nothing`);
 
 let canonicalCount = 0;
 let ogUrlCount = 0;
@@ -205,6 +222,36 @@ for (const file of files) {
     // rewritten-but-empty artifact cannot pass by containing nothing at all.
     if (html.includes(EXPECT)) encodedExpectedCount += 1;
     else missingExpected.push(rel);
+  }
+}
+
+// Plain-text assets are a third write point, and one that the HTML loop above
+// could not reach. llms.txt is assembled from the public/ frame (written
+// against the source anchor) and used to be copied verbatim, so its H1,
+// contact block, policy links and trailing canonical all shipped the old
+// domain on the new site. Assert the shipped files, with a positive count so a
+// missing file cannot pass by being empty.
+for (const p of textFiles) {
+  const rel = p.slice(ROOT.length + 1);
+  const text = readFileSync(p, "utf8");
+  if (isCustom) {
+    // `.split(undefined)` returns the whole string, so a misspelled constant
+    // here would count 1 hit on every file — or, with `!== 0` inverted, pass
+    // everything. Measure with a real literal.
+    const legacyHits = text.split(OLD).length - 1;
+    const sample = [...text.matchAll(new RegExp(`[^\\n]*${OLD.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^\\n]*`, "g"))]
+      .slice(0, 3).map((m) => m[0].trim().slice(0, 90)).join(" | ");
+    record(legacyHits === 0,
+      legacyHits
+        ? `${rel} still names the legacy origin ${OLD} (${legacyHits}x): ${sample}`
+        : `${rel} does not name the legacy origin`);
+  }
+  record(text.includes(EXPECT), `${rel} names the expected origin ${EXPECT}`);
+  if (EXPECT_BRAND) {
+    const legacyBrandHits = text.split(OLD_BRAND).length - 1;
+    record(legacyBrandHits === 0,
+      legacyBrandHits ? `${rel} still carries the legacy brand "${OLD_BRAND}" (${legacyBrandHits}x)` : `${rel} does not carry the legacy brand`);
+    record(text.includes(EXPECT_BRAND), `${rel} names the expected brand "${EXPECT_BRAND}"`);
   }
 }
 
