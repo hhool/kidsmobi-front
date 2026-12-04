@@ -227,8 +227,108 @@ def figure_two():
     return path
 
 
+def travel_system_lift():
+    """What a travel system actually weighs in the hand, not on the spec sheet.
+
+    Every published "stroller weight" in a travel-system listing is the bare
+    frame. The number that decides whether the thing gets resold is that frame
+    plus the seat plus the child, lifted at trunk height. The three bars are
+    drawn to scale from the published weights on the site's own listings
+    (Graco Verb 18.9 lb, Evenflo Pivot Modular 38.1 lb, seat ~9 lb, 15 lb child).
+    """
+    img = Image.new("RGB", (W, H), PAPER)
+    d = ImageDraw.Draw(img)
+
+    d.text((56, 42), "The number the spec sheet does not give you", fill=INK, font=font(31, bold=True))
+    d.text(
+        (56, 88),
+        "Adding the seat and a 15 lb child turns an 18.9 lb stroller into the load you lift at the trunk.",
+        fill=MUTED,
+        font=font(22),
+    )
+
+    # bar geometry: 1 lb = 6.2 px, capped so the tallest still fits
+    base_x, max_w = 460, 620
+    scale = max_w / 66.0  # 38.1 + 9 + 15 = 62.1 -> fits with headroom
+    rows = [
+        ("Graco Verb, bare frame", 18.9, SOFT, "18.9 lb — the published weight"),
+        ("Graco Verb + SnugRide seat", 18.9 + 9, MUTED, "27.9 lb — what you carry in"),
+        ("Graco Verb + seat + child", 18.9 + 9 + 15, ACCENT, "42.9 lb — lifted one-handed"),
+        ("Evenflo Pivot Modular + seat + child", 38.1 + 9 + 15, INK, "62.1 lb — the reason it gets resold"),
+    ]
+    top, row_h, bar_h = 168, 104, 44
+    for i, (label, lb, colour, note) in enumerate(rows):
+        y = top + i * row_h
+        d.text((56, y), label, fill=INK, font=font(23, bold=True))
+        d.text((56, y + 32), note, fill=MUTED, font=font(19))
+        w = int(lb * scale)
+        d.rectangle([base_x, y + 4, base_x + w, y + 4 + bar_h], fill=colour)
+        tw, th = text_width(d, f"{lb:.1f}", font(22, bold=True))
+        d.text((base_x + w + 14, y + 4 + (bar_h - th) / 2 - 2), f"{lb:.1f}", fill=INK, font=font(22, bold=True))
+
+    d.line([(base_x, top - 14), (base_x, top + 4 * row_h - 30)], fill=LINE, width=2)
+    footer(d, "Source: published stroller weights and car-seat limits on this site's listings.")
+
+    path = os.path.join(OUT, "stroller-travel-system-lift-1200x675.webp")
+    img.save(path, "WEBP", quality=92, method=6)
+    return path
+
+
+def travel_system_join():
+    """Where the car seat half of a bundle stops being usable.
+
+    A travel system is a stroller plus a seat with an expiry date. The bars plot
+    the published car-seat weight limit of each system against the stroller's
+    own weight, so the reader can see the two facts the bundle hides: the seat
+    caps first, and the stroller is the part that outlives it.
+    """
+    img = Image.new("RGB", (W, H), PAPER)
+    d = ImageDraw.Draw(img)
+
+    d.text((56, 42), "The seat expires; the stroller does not", fill=INK, font=font(31, bold=True))
+    d.text(
+        (56, 88),
+        "Published infant-seat weight limit (bar length) against stroller weight (the grey tag).",
+        fill=MUTED,
+        font=font(22),
+    )
+
+    base_x, max_w = 470, 560
+    rows = [
+        ("Graco Verb", 30, 18.9),
+        ("Graco Modes Pramette", 30, 20.9),
+        ("Baby Trend Passport Switch", 35, 21.3),
+        ("Chicco Bravo Trio", 30, 24.9),
+        ("Baby Trend EZ Ride SE", 30, 31.2),
+        ("Evenflo Pivot NXT", None, 21.9),
+        ("Evenflo Pivot Modular", None, 38.1),
+    ]
+    top, row_h, bar_h = 170, 76, 34
+    scale = max_w / 40.0
+    for i, (name, limit, weight) in enumerate(rows):
+        y = top + i * row_h
+        d.text((56, y + 6), name, fill=INK, font=font(22, bold=True))
+        if limit is None:
+            d.text((base_x, y + 6), "seat limit not published", fill=ACCENT, font=font(21, bold=True))
+        else:
+            w = int(limit * scale)
+            d.rectangle([base_x, y, base_x + w, y + bar_h], fill=GREEN)
+            tw, th = text_width(d, f"{limit} lb", font(19, bold=True))
+            d.text((base_x + w - tw - 12, y + (bar_h - th) / 2 - 2), f"{limit} lb", fill=PAPER, font=font(19, bold=True))
+        # stroller weight tag, right-aligned
+        label = f"{weight} lb stroller"
+        tw, th = text_width(d, label, font(19))
+        d.text((1130 - tw, y + 6), label, fill=MUTED, font=font(19))
+
+    footer(d, "A blank bar is a manufacturer that does not publish the number — not a missing value we filled in.")
+
+    path = os.path.join(OUT, "stroller-travel-system-seat-limit-1200x675.webp")
+    img.save(path, "WEBP", quality=92, method=6)
+    return path
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for out in (figure_one(), figure_two()):
+    for out in (figure_one(), figure_two(), travel_system_lift(), travel_system_join()):
         with Image.open(out) as im:
             print(f"{out}  {im.width}x{im.height}  {os.path.getsize(out) // 1024} KB")

@@ -15,7 +15,7 @@
  * scripts/check-hreflang.mjs compares this list against the delivered dist
  * route by route, so drift fails the build rather than shipping silently.
  *
- * 126 route(s).
+ * 127 route(s).
  */
 
 export const ZH_ROUTE_PATHS: readonly string[] = [
@@ -45,6 +45,7 @@ export const ZH_ROUTE_PATHS: readonly string[] = [
   "/zh/guides/best/best-jogger-stroller-2026",
   "/zh/guides/best/best-kids-bike-for-4-year-olds",
   "/zh/guides/best/best-lightweight-balance-bike",
+  "/zh/guides/best/best-stroller-travel-systems-2026",
   "/zh/guides/best/best-travel-stroller-2026",
   "/zh/guides/best/kids-bike-best-16-inch",
   "/zh/guides/best/kids-bike-best-20-inch",

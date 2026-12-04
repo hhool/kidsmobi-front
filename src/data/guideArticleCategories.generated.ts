@@ -102,6 +102,7 @@ export const GUIDE_SLUGS_BY_CATEGORY: Readonly<Record<string, readonly string[]>
   "stroller": [
     "best-double-stroller-2026",
     "best-jogger-stroller-2026",
+    "best-stroller-travel-systems-2026",
     "best-travel-stroller-2026",
     "best-travel-stroller-for-3-year-old",
     "compact-travel-stroller",
