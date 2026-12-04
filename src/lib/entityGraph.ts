@@ -84,16 +84,24 @@ export function resolveSiteOrigin(cmsSettings: unknown): string {
 }
 
 /**
- * The accountable mailbox behind the contact buttons.
+ * The accountable mailboxes behind the contact buttons.
  *
- * Kept on a domain that has working MX. `kidstravellab.com` publishes no MX
- * record, so rewriting the address to the new brand would turn every contact
- * button on the site into a dead end — the reader would see the new domain and
- * the mail would bounce. A migrated site should look migrated, but not at the
- * cost of the only contact channel a reader has.
+ * These live on the source domain because `kidstravellab.com` publishes no MX
+ * record, so an @kidstravellab.com address here would be a dead end — the
+ * reader would see the new domain and the mail would bounce. A migrated site
+ * should look migrated, but not at the cost of the only contact channel a
+ * reader has.
  *
- * Switch to an @kidstravellab.com address once its mail is set up; this
- * constant is the single place to do it.
+ * "The source domain has working MX" was NOT sufficient on its own: the MX
+ * record points at Cloudflare Email Routing, which matches each address
+ * literally and drops everything that falls through to catch-all. `hello@` and
+ * `privacy@` were in that gap — published on the 404 page, the homepage and the
+ * privacy policy, with no delivery path at all. Both now forward to the same
+ * verified destination as `contact@`. Addresses and routing are two separate
+ * facts; neither implies the other.
+ *
+ * Switch to @kidstravellab.com addresses once that domain's routing is enabled
+ * — these three constants are the only place it has to change.
  */
 export const CONTACT_EMAIL = "contact@balancebiketoddler.com";
 export const SUPPORT_EMAIL = "hello@balancebiketoddler.com";
