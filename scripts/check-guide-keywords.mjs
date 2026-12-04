@@ -177,6 +177,50 @@ const TOPIC_DIRS = new Set([
   "best",
 ]);
 
+/**
+ * Walk the ARTICLE pages, the shape crossFamilyProblems could not see.
+ *
+ * An article lives at /guides/<TOPIC>/<slug>, so `route.split("/")[1]` is a
+ * topic ("beginner"), not a family, and crossFamilyProblems skipped every one
+ * of them as "not a family I know about". That is how 72 of 122 article pages
+ * published another family's keyword set for months with this guard green.
+ *
+ * The article's family has to come from the CMS taxonomy, not from the URL.
+ * GUIDE_SLUG_CATEGORY is the generated slug -> productCategory table, already
+ * loaded by the resolver, so the guard reads the same source of truth the
+ * renderer does instead of guessing from the directory name.
+ */
+function articleFamilyProblems(slugs, htmlBySlug, slugCategory) {
+  const out = [];
+  // The generated taxonomy values are NOT the URL family names: the CMS says
+  // "bicycle", "scooter", "electric_car" where the URL says "kids-bikes",
+  // "kids-scooter", "kids-electric-car". Bridging the two vocabularies with a
+  // lookup that misses would silently skip every page — the exact failure the
+  // older comment records — so the mapping is explicit here too.
+  const FAMILY_REGEX = {
+    stroller: FAMILY_KEYWORD.stroller,
+    balance: FAMILY_KEYWORD["balance-bike"],
+    bicycle: FAMILY_KEYWORD["kids-bikes"],
+    scooter: FAMILY_KEYWORD["kids-scooter"],
+    electric_car: FAMILY_KEYWORD["kids-electric-car"],
+  };
+  for (const slug of slugs) {
+    const html = htmlBySlug[slug];
+    if (!html) continue;
+    const category = slugCategory[slug];
+    const own = FAMILY_REGEX[category];
+    if (!own) continue; // tricycles/wagons legitimately share ride-on terms
+    const match = /<meta\s+name="keywords"\s+content="([^"]*)"/i.exec(html);
+    if (!match) continue;
+    const kw = decode(match[1]).trim();
+    if (!kw) continue;
+    if (!own.test(kw)) {
+      out.push(`article ${slug} (${category}) publishes no term of its own family -> ${kw.slice(0, 90)}`);
+    }
+  }
+  return out;
+}
+
 function crossFamilyProblems(htmlByRoute) {
   const out = [];
   for (const [route, html] of Object.entries(htmlByRoute)) {
@@ -284,6 +328,16 @@ function main() {
     .filter((r) => r?.status === "published" && r?.taxonomy?.productCategory === "stroller")
     .map((r) => String(r.slug).trim().toLowerCase())
     .sort();
+  // slug -> taxonomy category, for every published guide. This is the same
+  // mapping the resolver reads (GUIDE_SLUG_CATEGORY, generated from this very
+  // snapshot), derived directly here so the guard does not depend on a TS
+  // module being importable from a plain .mjs script.
+  const slugCategory = Object.fromEntries(
+    rows
+      .filter((r) => r?.status === "published" && r?.slug && r?.taxonomy?.productCategory)
+      .map((r) => [String(r.slug).trim().toLowerCase(), String(r.taxonomy.productCategory).trim().toLowerCase()]),
+  );
+  const articleSlugs = Object.keys(slugCategory).sort();
   // The stroller set is the scope of the 2026-11-23 keyword review, which is
   // why this used to assert a literal 21. That literal was a "scope changed,
   // go look again" tripwire, and it did its job — but a literal blocks every
@@ -326,6 +380,33 @@ function main() {
     strollerSlugs,
     CORE_MIN,
   ));
+
+  // 3b. EVERY article page, not just the stroller ones.
+  //
+  // The loop above is bounded by strollerSlugs, so 93 of the 122 article pages
+  // were never opened by this guard — and the one function that did walk
+  // article-shaped URLs skipped them as "unknown family" because it read the
+  // TOPIC segment as the family. Both gaps are the same shape: the guard
+  // reported green over pages it never inspected.
+  //
+  // Two languages, because the zh pages publish the zh set and the 2026-12
+  // measurement found 87 zh article pages carrying the balance-bike block.
+  const articleHtml = { en: {}, zh: {} };
+  for (const [langPrefix, bucket] of [["guides", articleHtml.en], [join("zh", "guides"), articleHtml.zh]]) {
+    const root = join(DIST, langPrefix);
+    if (!existsSync(root)) continue;
+    for (const topic of readdirSync(root)) {
+      const dir = join(root, topic);
+      if (!existsSync(dir) || !statSync(dir).isDirectory()) continue;
+      for (const file of readdirSync(dir)) {
+        if (!file.endsWith(".html")) continue;
+        const slug = file.slice(0, -5);
+        if (slugCategory[slug]) bucket[slug] = readFileSync(join(dir, file), "utf8");
+      }
+    }
+  }
+  problems.push(...articleFamilyProblems(articleSlugs, articleHtml.en, slugCategory).map((p) => `[en] ${p}`));
+  problems.push(...articleFamilyProblems(articleSlugs, articleHtml.zh, slugCategory).map((p) => `[zh] ${p}`));
 
   // 4. static /guides category nav.
   const guidesHtmlPath = join(DIST, "guides.html");

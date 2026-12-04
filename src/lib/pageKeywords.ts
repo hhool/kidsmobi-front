@@ -68,7 +68,7 @@ import {
   normalizeGuidesTopicId,
   type GuidesTopicPageId,
 } from "./guidesTopicPages";
-import { GUIDE_SLUG_CATEGORY } from "../data/guideArticleCategories.generated";
+import { GUIDE_SLUG_CATEGORY, GUIDE_SLUG_KEYWORDS } from "../data/guideArticleCategories.generated";
 import {
   GUIDE_CATEGORY_LABELS,
   GUIDE_TOPIC_LABELS,
@@ -497,17 +497,133 @@ export function guidesArticleKeywords(
   articleSlug?: string,
 ): string[] {
   const slug = String(articleSlug || "").trim().toLowerCase();
-  if (slug && GUIDE_SLUG_CATEGORY[slug] === "stroller") {
+  const category = slug ? GUIDE_SLUG_CATEGORY[slug] : undefined;
+
+  // Stroller keeps its composed set: the family is split by core type
+  // (travel/jogging/lightweight) and the result carries the CORE_TERMS quota
+  // that check:guidekw asserts on. The CMS keyword lists are per-article and
+  // specific ("stroller tip over", "stroller wheel care") — good for the long
+  // tail, but they do not carry the core family terms, so replacing the set
+  // with them drops "travel stroller" from 10 pages to 1 and turns that guard
+  // red on a correct build. Union instead: the composed set first, the
+  // article's own terms after it.
+  if (slug && category === "stroller") {
     const base = [...STROLLER_BASE_KEYWORDS[lang]];
     base[1] = STROLLER_CORE_KEYWORDS[strollerCoreFamily(slug)][lang];
-    return [
+    const composed = [
       ...base,
       ...strollerClusterIds(slug).flatMap((id) => [...(STROLLER_CLUSTERS[id]?.[lang] || [])]),
     ];
+    return articleKeywordSet([...composed, ...articleOwnKeywords(slug, lang)]);
   }
+
+  // Every other family: the article's OWN keywords when the CMS has them.
+  //
+  // Before this, the only source was the topic axis, and all seven topic
+  // blocks (beginner/scenario/best/budget/risk/special/maintenance) contain a
+  // balance-bike set. A scooter article inherited "balance bike guide, first
+  // balance bike, …" purely because of the directory it sat in: measured on
+  // the built output, 72 of 122 article pages published a foreign family's
+  // terms, and check:guidekw could not see it at all (it only walked
+  // /guides/<family>/ category indexes, and on an article the segment it read
+  // as "family" is the TOPIC, which is not in FAMILY_KEYWORD, so every page
+  // was skipped).
+  const own = articleOwnKeywords(slug, lang);
+  if (own.length) {
+    // The family default is appended rather than dropped: an article's own
+    // list is a long tail, and a page still needs to say what it is about in
+    // the broadest sense. CATEGORY_TDK_MAP is the one table that already holds
+    // a clean set per category; it is keyed by CMS id, not by the generated
+    // taxonomy value, so the two vocabularies are bridged explicitly below.
+    return articleKeywordSet([...own, ...categoryFamilyKeywords(category, lang)]);
+  }
+
   const topic = normalizeGuidesTopicId(topicSegment);
   const page = GUIDES_TOPIC_PAGES[topic as GuidesTopicPageId];
+
+  // Last resort: an article whose CMS record has no keyword list of its own
+  // (2 of 117 at the time of writing). Falling through to the TOPIC set here
+  // would put the balance-bike block back on a scooter or electric-car page,
+  // which is the defect this whole branch exists to remove — so the family
+  // default wins, and the topic set is used only when the family has no entry
+  // either.
+  const familyDefault = categoryFamilyKeywords(category, lang);
+  if (familyDefault.length) return articleKeywordSet(familyDefault);
+
   return page ? [...page.keywords[lang]] : [...GUIDES_TOPIC_PAGES.beginner.keywords[lang]];
+}
+
+/**
+ * Dedupe, then fit the whole tag inside SEO_TDK_LIMITS.keywordText.
+ *
+ * The union above can produce a longer list than either column was sized for:
+ * the stroller composition plus a per-article long tail reached 313 characters
+ * on 8 pages. Every consumer just joins with ", " and writes it out, so the
+ * limit has to be applied HERE — normalizing at one call site would leave the
+ * other renderer publishing the overlong tag, which is the two-renderer drift
+ * this module exists to prevent.
+ *
+ * Order is preserved, so the most specific terms are the ones that survive.
+ */
+function articleKeywordSet(list: readonly string[]): string[] {
+  return fitKeywordsToLimit(uniqueKeywords(list), SEO_TDK_LIMITS.keywordText);
+}
+
+/** The article's own CMS keyword list for one language, if it has one. */
+function articleOwnKeywords(slug: string, lang: KeywordLang): readonly string[] {
+  if (!slug) return [];
+  const entry = GUIDE_SLUG_KEYWORDS[slug];
+  return entry?.[lang] || [];
+}
+
+/**
+ * Bridge the generated taxonomy vocabulary to CATEGORY_TDK_MAP's CMS ids.
+ *
+ * The two lists are not the same list and that is the trap the older
+ * check-guide-keywords comment records: `guideArticleCategories.generated.ts`
+ * is keyed by the CMS *taxonomy* value (balance / bicycle / scooter /
+ * electric_car / stroller) while CATEGORY_TDK_MAP is keyed by CMS *category id*
+ * (balance_bike / kids_bikes / kids_scooters / electric_vehicles / stroller).
+ * Looking one up with the other silently finds nothing, which reads exactly
+ * like "this page has no default" — so the mapping is explicit and total, and
+ * an unmapped value is a build-time omission rather than a silent miss.
+ */
+const TAXONOMY_TO_TDK_KEY: Record<string, string> = {
+  balance: "balance_bike",
+  bicycle: "kids_bikes",
+  scooter: "kids_scooters",
+  electric_car: "electric_vehicles",
+  stroller: "stroller",
+};
+
+function categoryFamilyKeywords(category: string | undefined, lang: KeywordLang): readonly string[] {
+  if (!category) return [];
+  const tdkKey = TAXONOMY_TO_TDK_KEY[category];
+  if (!tdkKey) return [];
+  const list = CATEGORY_TDK_MAP[tdkKey]?.[lang]?.keywords || [];
+  // Some zh lists in CATEGORY_TDK_MAP still carry "BalanceBikeToddler" as a
+  // keyword — a brand token inside a Chinese keyword list, and the launch brand
+  // at that. check:zh-english does not look at meta keywords, so nothing caught
+  // it there; but appending those lists to articles would SPREAD it to pages
+  // that were clean, so the family default drops it here.
+  //
+  // A brand is not a keyword: the title's brand suffix already carries it, and
+  // a keyword tag is read as "what this page is about", not "who published it".
+  const LEGACY_BRAND_TOKEN = "balancebiketoddler";
+  return list.filter((kw) => String(kw).trim().toLowerCase() !== LEGACY_BRAND_TOKEN);
+}
+
+/** Order-preserving dedupe, case-insensitive. */
+function uniqueKeywords(list: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of list) {
+    const key = String(item || "").trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(String(item).trim());
+  }
+  return out;
 }
 
 /**
