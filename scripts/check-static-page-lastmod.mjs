@@ -20,6 +20,22 @@
  * declared-then-verified pair is falsifiable: the failure names the file and
  * the date to write.
  *
+ * What counts as a change (settled 2026-12-03, asked three times before that):
+ * a title or description edit counts. CMS-authored pages already behave this
+ * way — their <lastmod> is the row's mod date, and the row carries the title,
+ * so a TDK fix moves the date whether or not the body moved. These generated
+ * pages were the only place where the same edit left the date untouched, and
+ * that asymmetry is exactly how 2026-11-04's title rewrite stayed invisible on
+ * thirteen /balance-bike-* and /kids-bike-* pages that still advertise
+ * 2026-10-23. Template and layout edits do not count: `sources` names the data
+ * module and the page's own component, never the shared shell, so a change to
+ * the shell cannot drag 47 dates forward.
+ *
+ * A month-old edit is not backfilled. These dates are allowed to under-promise:
+ * a stale date asks Google to refetch later, a forward-dated one teaches it to
+ * ignore the field. So the 2026-11-04 titles stay undated until those pages
+ * next change for a reason of their own.
+ *
  * Three outcomes per entry, and the difference matters:
  *   ok            git agrees, or the working tree is dirtier than the date
  *   stale         a commit touched the sources after the declared date

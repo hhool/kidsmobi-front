@@ -42,10 +42,17 @@ const FIXTURE = [
   "",
   "I. Roman Section Label",
   "",
+  "| Wheel | Typical height | Age |",
+  "| --- | :--- | ---: |",
+  "| 12 in | 2 ft 10 in | 2-3 |",
+  "| 16 in | 3 ft 7 in | 4-6 |",
+  "",
+  "![A standalone image](/images/guides/fixture.webp)",
+  "",
   "Final paragraph.",
 ].join("\n");
 
-const BLOCK_TAGS = new Set(["h2", "h3", "h4", "p", "ul", "ol", "li", "figure"]);
+const BLOCK_TAGS = new Set(["h2", "h3", "h4", "p", "ul", "ol", "li", "figure", "table", "thead", "tbody", "tr", "th", "td"]);
 
 /** Ordered tag sequence of the block structure, ignoring inline markup. */
 function tagSequence(html: string): string[] {
@@ -95,6 +102,46 @@ for (const [side, text] of [["prerender", htmlText], ["hydrated", reactText]] as
   }
   if (text.includes(`](${REL})`)) {
     problems.push(`${side} leaks the literal markdown link syntax "](${REL})"`);
+  }
+}
+
+// The third regression class: a pipe TABLE that is not a table. Every article
+// body on this site shipped zero tables until 2026-12-04 because neither
+// renderer had a case for one — three rows of pipes became three paragraphs,
+// which looks like content in a review and is invisible to a reader looking
+// for the numbers.
+for (const [side, text] of [["prerender", htmlText], ["hydrated", reactText]] as const) {
+  if (!/<table\b/.test(text)) {
+    problems.push(`${side} did not render the pipe table as a <table>`);
+  }
+  if (!/<th\b[^>]*>\s*Wheel/.test(text)) {
+    problems.push(`${side} lost the table header row ("Wheel")`);
+  }
+  if ((text.match(/<td\b/g) || []).length !== 6) {
+    problems.push(`${side} did not emit one <td> per table cell (expected 6, got ${(text.match(/<td\b/g) || []).length})`);
+  }
+  if (text.includes("| --- |") || text.includes("| 12 in |")) {
+    problems.push(`${side} leaks the markdown table as literal pipe text`);
+  }
+  // Right-alignment declared in the delimiter must reach the cell, or a
+  // numeric column renders ragged and the fixture said nothing about it.
+  if (!/text-align:\s*right/.test(text)) {
+    problems.push(`${side} dropped the "---:" column alignment`);
+  }
+}
+
+// The fourth: a standalone `![alt](url)` becoming literal "!<a …>". The React
+// side always handled it; the prerender did not, so the static HTML a crawler
+// fetched carried the alt text as a link and no image at all.
+for (const [side, text] of [["prerender", htmlText], ["hydrated", reactText]] as const) {
+  if (!/<figure\b/.test(text)) {
+    problems.push(`${side} did not render the standalone image as a <figure>`);
+  }
+  if (!/<img[^>]+src="\/images\/guides\/fixture\.webp"/.test(text)) {
+    problems.push(`${side} did not emit the image with its URL`);
+  }
+  if (text.includes("!<a")) {
+    problems.push(`${side} leaks the literal "!<a href" image marker`);
   }
 }
 

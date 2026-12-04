@@ -1,5 +1,5 @@
 import React from "react";
-import { classifyRichLine } from "./richContentBlocks";
+import { classifyRichLine, readRichTable, STANDALONE_IMAGE, type RichTable } from "./richContentBlocks";
 
 /**
  * Shared lightweight rich-content renderer.
@@ -123,11 +123,57 @@ export function renderInlineMarkdown(text: string, keyPrefix: string): React.Rea
 
 function isMediaOnlyParagraph(text: string): { kind: "image" | "video"; alt: string; url: string } | null {
   const trimmed = text.trim();
-  const imageMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+  const imageMatch = STANDALONE_IMAGE.exec(trimmed);
   if (imageMatch) return { kind: "image", alt: imageMatch[1] || "", url: imageMatch[2] };
   const videoMatch = trimmed.match(/^@\[video(?:\s+[^\]]*)?\]\(([^)\s]+)\)$/);
   if (videoMatch) return { kind: "video", alt: "", url: videoMatch[1] };
   return null;
+}
+
+/**
+ * A pipe table, as real table markup.
+ *
+ * Shares `readRichTable` with the prerender's HTML renderer, so the same
+ * markdown produces the same <table> structure on both sides — that is what
+ * check:richparity asserts. The wrapper scrolls horizontally on narrow screens
+ * instead of letting a five-column table squeeze into unreadable cells.
+ */
+function RichTableNode({ table }: { table: RichTable; key?: React.Key }) {
+  return (
+    <div className="overflow-x-auto my-6">
+      <table className="w-full text-sm border-collapse">
+        <thead>
+          <tr>
+            {table.header.map((cell, index) => (
+              <th
+                key={index}
+                scope="col"
+                className="text-left font-black text-slate-900 p-2 border-b border-slate-200 bg-slate-50"
+                style={table.align[index] ? { textAlign: table.align[index] as "left" | "center" | "right" } : undefined}
+              >
+                {renderInlineMarkdown(cell, `th-${index}`)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row, rowIndex) => (
+            <tr key={rowIndex} className="border-b border-slate-100 align-top">
+              {row.map((cell, index) => (
+                <td
+                  key={index}
+                  className="p-2 text-slate-600 font-medium"
+                  style={table.align[index] ? { textAlign: table.align[index] as "left" | "center" | "right" } : undefined}
+                >
+                  {renderInlineMarkdown(cell, `td-${rowIndex}-${index}`)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 export function renderRichContent(
@@ -185,9 +231,21 @@ export function renderRichContent(
       );
     };
 
-    block.split("\n").forEach((rawLine) => {
-      const line = rawLine.trim();
-      if (!line) return;
+    const blockLines = block.split("\n");
+    for (let lineIndex = 0; lineIndex < blockLines.length; lineIndex += 1) {
+      const line = blockLines[lineIndex].trim();
+      if (!line) continue;
+
+      // A table owns its lines, so it is read before the single-line
+      // classifier — the same shared reader the prerender uses.
+      const read = readRichTable(blockLines, lineIndex);
+      if (read) {
+        flushList();
+        const currentKey = key++;
+        nodes.push(<RichTableNode key={currentKey} table={read.table} />);
+        lineIndex += read.consumed - 1;
+        continue;
+      }
 
       // Shared classifier — the prerender emits the same tag for the same line.
       const classified = classifyRichLine(line);
@@ -213,7 +271,7 @@ export function renderRichContent(
             </h4>,
           );
         }
-        return;
+        continue;
       }
 
       if (classified && classified.kind === "ul") {
@@ -222,7 +280,7 @@ export function renderRichContent(
           listKind = "ul";
         }
         listItems.push(classified.text);
-        return;
+        continue;
       }
       if (classified && classified.kind === "ol") {
         if (listKind !== "ol") {
@@ -230,7 +288,7 @@ export function renderRichContent(
           listKind = "ol";
         }
         listItems.push(classified.text);
-        return;
+        continue;
       }
 
       flushList();
@@ -252,7 +310,7 @@ export function renderRichContent(
             </figure>,
           );
         }
-        return;
+        continue;
       }
 
       nodes.push(
@@ -260,7 +318,7 @@ export function renderRichContent(
           {renderInlineMarkdown(line, `p-${currentKey}`)}
         </p>,
       );
-    });
+    }
 
     flushList();
   });

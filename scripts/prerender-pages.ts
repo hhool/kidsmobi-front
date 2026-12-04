@@ -270,6 +270,7 @@ import { applyBrandSuffix } from "../src/lib/documentTitle";
 import type { CMSSettings } from "../src/types";
 import { buildProductDetailKeywords, resolveRouteKeywords, CATEGORY_TDK_MAP } from "../src/lib/pageKeywords";
 import { buildProductFaqsFromDisplayFields, faqPageSchema, FAQ_MIN_QUESTIONS, type ProductFaq } from "../src/lib/productFaq";
+import { articleFaqSchema, extractArticleFaq } from "../src/lib/articleFaq";
 import { resolveProductAgeRange } from "../src/lib/productAgeRange";
 import { resolveProductBrand } from "../src/lib/productBrand";
 import { ABOUT_FAQS, GUIDES_FAQS, NEWS_FAQS, REVIEWS_FAQS, type PageFaq } from "../src/lib/pageFaq";
@@ -2385,6 +2386,13 @@ function renderGuideDetailPage(
   const image = toPublicImageUrl(rawImage);
   const imageSize = imageDimensions(rawImage);
 
+  // The article's own FAQ section, parsed out of the body that is about to be
+  // rendered. Parsing rather than re-authoring is the point: a Q&A pair cannot
+  // exist in the schema and be missing from the page, because both come from
+  // the same string. Below FAQ_MIN_QUESTIONS the node is a liability, not a
+  // signal, so it is simply not published.
+  const faqPairs = extractArticleFaq(content);
+
   const schemas: Array<Record<string, unknown>> = [
     {
       "@context": "https://schema.org",
@@ -2424,6 +2432,7 @@ function renderGuideDetailPage(
         logo: `${PUBLIC_SITE_BASE}/favicon-512x512.png`,
       },
     },
+    ...(faqPairs.length >= FAQ_MIN_QUESTIONS ? [articleFaqSchema(faqPairs)] : []),
   ];
 
   return {
@@ -10104,7 +10113,12 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
   // Static asset pages (the 47 cluster pages) have no CMS record, so their
   // lastmod comes from the source data file that produced them. These dates
   // are the real last-content-change dates of those files (2026-10-23 / -24);
-  // bump them when the family is edited — never fake them forward.
+  // bump them when the family is edited — never fake them forward. A title or
+  // description edit counts: it changes what the SERP shows, and CMS pages
+  // already move their date on the same kind of edit. A change to the shared
+  // shell does not count — that is what `sources` is for in the declared table.
+  // A page that needs its own honest date goes to scripts/static-page-lastmod.json
+  // instead of dragging the whole family forward.
   const ASSET_FAMILY_LASTMOD: Array<{ prefix: string; lastmod: string }> = [
     { prefix: "/balance-bike-", lastmod: "2026-10-23T00:00:00.000Z" },
     { prefix: "/kids-bike-", lastmod: "2026-10-23T00:00:00.000Z" },

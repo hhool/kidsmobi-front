@@ -13,7 +13,7 @@
  * prerender script runs under tsx and must not pull in JSX).
  */
 
-export type RichLineKind = "h2" | "h3" | "h4" | "ul" | "ol" | "p";
+export type RichLineKind = "h2" | "h3" | "h4" | "ul" | "ol" | "table" | "p";
 
 export interface RichLine {
   kind: RichLineKind;
@@ -31,6 +31,92 @@ const SECTION_LABEL = /^(?:[IVX]{1,4}|\d{1,2})\.\s+(\S.{2,88}[^\s.,;:])$/;
 const HEADING = /^(#{2,4})\s+(.*)$/;
 const BULLET = /^[*•-]\s+(.*)$/;
 const ORDERED = /^\d+[.、)]\s+(.*)$/;
+
+/**
+ * A table needs three lines to exist (header, delimiter, at least one row), so
+ * it cannot be classified one line at a time like every other block. This is
+ * the shared reader: both renderers call it at the same index and emit the
+ * same <table> structure, which is what keeps check:richparity honest.
+ *
+ * The delimiter is what makes it a table rather than a paragraph full of pipes
+ * — "| 12 in | 2–4 yr |" on its own is prose, and prose containing a pipe must
+ * stay prose.
+ */
+const TABLE_DELIMITER_CELL = /^:?-{3,}:?$/;
+
+/**
+ * A line that is nothing but one image or one video.
+ *
+ * Shared because both renderers must agree on this: a standalone image becomes
+ * a <figure>, an image inside a sentence stays inline. They disagreed for
+ * months — the React side had the case, the prerender did not, so `![alt](url)`
+ * reached the static page as the literal text "!<a href=...>alt</a>".
+ */
+export const STANDALONE_IMAGE = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
+export const STANDALONE_VIDEO = /^@\[video(?:\s+[^\]]*)?\]\(([^)\s]+)\)$/;
+
+export type RichTableAlign = "left" | "center" | "right";
+
+export interface RichTable {
+  header: string[];
+  rows: string[][];
+  align: Array<RichTableAlign | null>;
+}
+
+/** Split one pipe-table row into trimmed cells, tolerating optional edge pipes. */
+export function splitTableCells(line: string): string[] {
+  let text = String(line ?? "").trim();
+  if (text.startsWith("|")) text = text.slice(1);
+  if (text.endsWith("|")) text = text.slice(0, -1);
+  return text.split("|").map((cell) => cell.trim());
+}
+
+/** Read a pipe table starting at `start`, or null when the lines there are not
+ * a table. `consumed` counts the lines the caller must skip.
+ */
+export function readRichTable(
+  lines: string[],
+  start: number,
+): { table: RichTable; consumed: number } | null {
+  const headerLine = String(lines[start] ?? "").trim();
+  const delimiterLine = String(lines[start + 1] ?? "").trim();
+  if (!headerLine.includes("|") || !delimiterLine.includes("|")) return null;
+
+  const delimiterCells = splitTableCells(delimiterLine);
+  if (!delimiterCells.length || !delimiterCells.every((cell) => TABLE_DELIMITER_CELL.test(cell))) {
+    return null;
+  }
+
+  const header = splitTableCells(headerLine);
+  // A one-column "table" is a mangled paragraph, not a table.
+  if (header.length < 2) return null;
+
+  const align = delimiterCells.map((cell): RichTableAlign | null => {
+    const left = cell.startsWith(":");
+    const right = cell.endsWith(":");
+    if (left && right) return "center";
+    if (right) return "right";
+    if (left) return "left";
+    return null;
+  });
+
+  const rows: string[][] = [];
+  let index = start + 2;
+  while (index < lines.length) {
+    const line = String(lines[index] ?? "").trim();
+    // A blank line ends the table; so does a line with no pipe at all. Ragged
+    // rows are padded rather than rejected — a missing trailing pipe is the
+    // most common hand-authoring slip and dropping the row would hide data.
+    if (!line || !line.includes("|")) break;
+    const cells = splitTableCells(line);
+    const padded = header.map((_, column) => cells[column] ?? "");
+    rows.push(padded);
+    index += 1;
+  }
+  if (!rows.length) return null;
+
+  return { table: { header, rows, align }, consumed: index - start };
+}
 
 /**
  * Order matters and is shared: a line can look like both a heading and a list

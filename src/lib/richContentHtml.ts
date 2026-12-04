@@ -11,7 +11,7 @@
  * build if the two ever emit a different tag sequence again.
  */
 
-import { classifyRichLine } from "./richContentBlocks";
+import { classifyRichLine, readRichTable, STANDALONE_IMAGE, type RichTable } from "./richContentBlocks";
 
 function escapeHtml(value: string): string {
   return String(value ?? "")
@@ -37,6 +37,51 @@ function renderInline(value: string): string {
       }
       return `<a href="${url}">${text}</a>`;
     });
+}
+
+/**
+ * A pipe table, as real table markup.
+ *
+ * The site's articles carried no tables until 2026-12-04 because this renderer
+ * had no case for one: a markdown table reached the page as three paragraphs
+ * of pipe characters. Data a reader needs to compare (wheel size by height,
+ * seat-height ranges) belongs in a table, so the container scrolls on narrow
+ * screens instead of wrapping into unreadable columns.
+ */
+function renderTable(table: RichTable): string {
+  const cellStyle = (index: number) => {
+    const align = table.align[index];
+    return align ? ` style="text-align: ${align};"` : "";
+  };
+  const head = `<thead><tr>${table.header
+    .map((cell, index) => `<th scope="col"${cellStyle(index)}>${renderInline(cell)}</th>`)
+    .join("")}</tr></thead>`;
+  const body = `<tbody>${table.rows
+    .map(
+      (row) =>
+        `<tr>${row
+          .map((cell, index) => `<td${cellStyle(index)}>${renderInline(cell)}</td>`)
+          .join("")}</tr>`,
+    )
+    .join("")}</tbody>`;
+  return `<div class="rich-table-wrap" style="margin: 0 0 18px; overflow-x: auto;"><table style="width: 100%; border-collapse: collapse; font-size: 0.95rem;">${head}${body}</table></div>`;
+}
+
+/**
+ * A block that is nothing but `![alt](url)` or `@[video](url)`.
+ *
+ * Inline images (one inside a sentence) are handled by renderInline; this is
+ * the standalone figure, which is what an article body actually uses. Before
+ * this existed, `![alt](/x.webp)` shipped as the literal text
+ * "!<a href="/x.webp">alt</a>" — the alt text became a link and the image
+ * vanished, on both renderers.
+ */
+function renderFigure(alt: string, url: string): string {
+  const src = escapeHtml(url);
+  const label = renderInline(alt);
+  return `<figure style="margin: 0 0 18px;"><img src="${src}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async" style="width: 100%; height: auto; border-radius: 12px; border: 1px solid #e2e8f0; display: block;" />${
+    alt ? `<figcaption style="margin-top: 8px; font-size: 0.82rem; color: #475569; text-align: center;">${label}</figcaption>` : ""
+  }</figure>`;
 }
 
 /**
@@ -78,10 +123,21 @@ export function renderRichContentHtml(markdown: string): string {
     flushList();
   };
 
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index].trim();
     if (!line) {
       flushAll();
+      continue;
+    }
+
+    // A table owns its lines, so it is read before the single-line classifier
+    // — otherwise line one becomes a paragraph of pipes and lines two and
+    // three become two more.
+    const read = readRichTable(lines, index);
+    if (read) {
+      flushAll();
+      blocks.push(renderTable(read.table));
+      index += read.consumed - 1;
       continue;
     }
 
@@ -113,8 +169,16 @@ export function renderRichContentHtml(markdown: string): string {
       listItems.push(classified.text);
       continue;
     }
+
     flushList();
     flushParagraph();
+
+    const figure = STANDALONE_IMAGE.exec(line);
+    if (figure) {
+      flushAll();
+      blocks.push(renderFigure(figure[1] || "", figure[2]));
+      continue;
+    }
     paragraph.push(line);
   }
   flushAll();

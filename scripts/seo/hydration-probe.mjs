@@ -114,6 +114,14 @@ const ROUTES = [
   // to 8/8 CMS-backed cards.
   '/guides/beginner/balance-bike-by-age',
   '/guides/beginner/balance-bike-what-buyers-say',
+  // 2026-12-04: the rewrote-from-data size chart. It is the first guide whose
+  // body carries pipe tables and standalone figures, and the first whose
+  // FAQPage node is parsed out of that body — three things the prerender can
+  // emit and the hydrated SPA can drop (the SPA re-renders from the CMS record,
+  // not from the static HTML). If the markdown-subset renderer ever diverges
+  // again, this route is where it shows up as a missing <table>, a literal
+  // "![alt](url)" or a FAQPage node with no questions.
+  '/guides/beginner/kids-bike-size-chart',
   // 2026-11-13 (S4): /guides/scenario/balance-bike-stability was REMOVED from
   // this list. The page was retired into /balance-bike-stability/ (two
   // self-canonical URLs answering "stable track balance bike"), and the probe
