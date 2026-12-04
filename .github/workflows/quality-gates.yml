@@ -296,6 +296,53 @@ jobs:
       - name: Guide sanitizer keeps markdown intact
         run: npm run check:guidetext
 
+      # Six guards that had an npm alias and a passing run, and were called by
+      # no workflow at all: they could only ever be green by not running. Each
+      # was sabotage-tested before being wired in (break the thing it guards,
+      # watch it exit 1), because adding a never-executed step to CI converts
+      # "not checked" into "checked" without changing anything.
+      #
+      # The title budget and the cap. Distinct from check:titles, which asserts
+      # the brand suffix and one-title-per-page on the built HTML; this one
+      # owns the arithmetic — the cap cases and the 25..60 window. It never ran
+      # anywhere, and by the time it was wired in the 2026-11 rebrand had
+      # already moved its budget from 39 to 44 characters, which turned 12 of
+      # its 13 cases into assertions that capSeoTitle returns its argument.
+      - name: Title budget and cap
+        run: npm run check:titlecap
+
+      # Two nav paths that used to take a reader to a dead end. Local-only:
+      # reads dist/_redirects and src/App.tsx.
+      - name: Dead nav paths
+        run: npm run check:deadpaths
+
+      # The entity-graph transform, over fixtures rather than the build. A
+      # tautology trap: it imports the constants it asserts on from the module
+      # it is testing, so the invariants (ordering, head placement, one
+      # description) are what make it able to fail.
+      - name: Entity graph transform
+        run: npm run check:entitygraph
+
+      # The four enriched news panels stay grounded in their own CMS bodies:
+      # every figure shown must be a literal already published in the article.
+      - name: News enrichment grounding
+        run: npm run check:newsenrich
+
+      # The C#3 seasonal sections, asserted against the committed snapshot
+      # rather than the live CMS, so this is reproducible offline.
+      - name: Guide C#3 sections
+        run: npm run check:c3
+
+      # The origin and the brand the build actually targets. This is the guard
+      # that would have caught the 546 stale-domain canonicals: its defaults are
+      # the deployment's, and its expectations are passed explicitly.
+      - name: Built output carries the deployment origin
+        run: npm run check:siteorigin
+
+      # No cover image is shared by more than two guides.
+      - name: Guide cover uniqueness
+        run: npm run check:covers
+
       # The analytics and affiliate pipes are configuration-driven, so they
       # are usually switched OFF and their code never runs. These are the
       # invariants that have to hold the day the owner turns them on.
@@ -457,14 +504,13 @@ jobs:
             sleep 1
           done
           curl -sf http://127.0.0.1:4173/ > /dev/null # hard fail if the server never came up
-          # HYDRATION_REQUIRE_BROWSER makes "could not start" a failure instead
-          # of a skip. Without it a checkout whose browser install silently
-          # failed prints SKIP and exits 0 — the probe then reports success in
-          # proportion to its own brokenness. That is exactly what happened on
-          # the maintainer's machine (playwright 1.62 wants Chromium rev 1234,
-          # the cache had 1148, and `npm run check:hydration` "passed" in 12ms
-          # without opening a single page).
-          HYDRATION_REQUIRE_BROWSER=1 SEO_SITE_BASE_URL=http://127.0.0.1:4173 node scripts/seo/hydration-probe.mjs
+          # A no-run is a failure by default since 2026-12-04, so nothing has to
+          # be set for that to hold — the env var that used to be required
+          # (HYDRATION_REQUIRE_BROWSER) failed open exactly for the callers who
+          # forgot it. That is what happened on the maintainer's machine
+          # (playwright 1.62 wanted Chromium rev 1234, the cache had 1148, and
+          # `npm run check:hydration` "passed" in 12ms without opening a page).
+          SEO_SITE_BASE_URL=http://127.0.0.1:4173 node scripts/seo/hydration-probe.mjs
           # R-910: the tracking must not start before the reader has agreed to
           # analytics. Only a browser can see when the script is actually
           # requested, so the consent gate is probed next to the hydration.
@@ -547,10 +593,10 @@ jobs:
 
       - name: Probe the live site (SEO_SITE_BASE_URL defaults to production)
         run: |
-          # Same rule as job ④: this probe is a scheduled sentinel, so "the
-          # browser did not start" must fail the run rather than report a clean
-          # sweep it never performed.
-          HYDRATION_REQUIRE_BROWSER=1 node scripts/seo/hydration-probe.mjs
+          # Same rule as job ④, and the same reason it no longer needs a
+          # variable: "the browser did not start" fails the run by default, so
+          # a scheduled sentinel cannot report a clean sweep it never performed.
+          node scripts/seo/hydration-probe.mjs
           # R-910 on production: the live pages must hand Google a full denial
           # before the reader has agreed to anything (Consent Mode v2).
           node scripts/seo/consent-probe.mjs

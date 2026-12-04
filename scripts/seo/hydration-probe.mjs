@@ -11,14 +11,17 @@
 // shows the recovery boundary, throws a pageerror, or publishes a
 // <meta name="keywords"> that disagrees with the prerendered HTML (blanked by
 // hydration, or resolved from a different source — both invisible to curl).
-// Playwright is imported
-// dynamically so the script degrades to a SKIP (exit 0) in environments
-// without it or without a browser — the weekly health check must not fail
-// just because Chrome is absent.
+// Playwright is imported dynamically so the script can name the reason it did
+// not run instead of dying inside an import. It does NOT degrade to a silent
+// exit 0: since 2026-12-04 a run that could not start is a FAILURE, because a
+// probe whose success is proportional to its own brokenness is worse than no
+// probe at all. HYDRATION_ALLOW_SKIP=1 restores the old skip, loudly, for a
+// machine that genuinely has no browser.
 //
 // Usage: node scripts/seo/hydration-probe.mjs
 // Env: SEO_SITE_BASE_URL (falls back to config.mjs SITE_BASE)
 //      CHROME_PATH (defaults to the system Chrome on Windows)
+//      HYDRATION_ALLOW_SKIP=1 (a no-run exits 0 instead of 1)
 
 import { SITE_BASE } from './config.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -286,13 +289,24 @@ const isLoopback = /^(https?:\/\/)?(127\.0\.0\.1|localhost)(:\d+)?/i.test(base);
 // CHROME_PATH (explicit override, unchanged), then the system Chrome, then any
 // Chromium already in the Playwright cache. Nothing is downloaded.
 //
-// And the verdict: SKIP is now reported as a failure when the caller asked for
-// a real run. CI sets HYDRATION_REQUIRE_BROWSER=1, so a missing browser can
-// never be mistaken for a clean pass there. Without that variable the script
-// keeps its old exit 0 so a machine with no browser at all (a contributor's
-// laptop) is not blocked — but it now says the run did not happen, and says
-// which paths it tried, instead of a one-line SKIP that reads like success.
-const REQUIRE_BROWSER = ['1', 'true', 'yes'].includes(String(process.env.HYDRATION_REQUIRE_BROWSER || '').toLowerCase());
+// And the verdict: a run that could not start is a FAILURE by default.
+//
+// The variable flipped direction on 2026-12-04. It used to be opt-in
+// (`HYDRATION_REQUIRE_BROWSER=1`), which put the burden of remembering on every
+// caller: CI set it, nothing else did, and the maintainer's own machine spent
+// months reporting "check:hydration OK" in 12ms without opening a page. The
+// default is the one that runs when nobody is thinking about it, so the default
+// has to be the honest one.
+//
+//   unset            -> a browser is REQUIRED; no browser exits 1.
+//   HYDRATION_ALLOW_SKIP=1 -> old behaviour (exit 0, printed loudly as a skip).
+//                       For a contributor machine with no browser at all — an
+//                       explicit, searchable choice rather than a silent default.
+//   HYDRATION_REQUIRE_BROWSER=1 -> still honoured (force-require), so existing
+//                       CI lines and muscle memory keep working.
+const REQUIRE_BROWSER =
+  !['1', 'true', 'yes'].includes(String(process.env.HYDRATION_ALLOW_SKIP || '').toLowerCase()) ||
+  ['1', 'true', 'yes'].includes(String(process.env.HYDRATION_REQUIRE_BROWSER || '').toLowerCase());
 
 function browserCandidates() {
   if (process.env.CHROME_PATH) return [process.env.CHROME_PATH];
@@ -350,10 +364,14 @@ function skipUnlessRequired(why) {
   // places that were tried, and let the caller decide whether that is fatal.
   console.log(`hydration-probe DID NOT RUN — ${why}`);
   if (REQUIRE_BROWSER) {
-    console.log('HYDRATION_REQUIRE_BROWSER is set, so a run that could not start is a FAILURE, not a skip.');
+    console.log(
+      'A browser is required by default, so a run that could not start is a FAILURE. ' +
+        'Set HYDRATION_ALLOW_SKIP=1 only on a machine that genuinely has no browser — ' +
+        'and read that as "not checked", never as "passed".',
+    );
     process.exit(1);
   }
-  console.log('(exit 0 for compatibility with machines that have no browser; set HYDRATION_REQUIRE_BROWSER=1 to make this fatal)');
+  console.log('(HYDRATION_ALLOW_SKIP is set, so this exits 0 — the probe did NOT check anything)');
   process.exit(0);
 }
 
