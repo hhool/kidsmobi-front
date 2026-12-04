@@ -180,8 +180,60 @@ jobs:
       - name: Internal links
         run: npm run check:links
 
+      # `check:titles` asserts on the built HTML; `check:titles:selftest` proves
+      # the detector can still fire. Both, because until 2026-12-04 only the
+      # first ran in CI: the self-test had been red for as long as the brand
+      # suffix was "| KidsTravelLab" (the rebrand had shortened its cut fixture
+      # from 59 to 54 chars, below TRUNCATION_MIN_LEN, so it no longer looked
+      # truncated) and nothing was executing it to notice.
       - name: Prerender titles
         run: npm run check:titles
+
+      - name: Prerender titles self-test
+        run: npm run check:titles:selftest
+
+      # Six guards that had a self-test alias and a passing check, and ran in
+      # neither place: `package.json` carried the scripts, CI never called them,
+      # so they could only ever be green-by-not-running. Each pair is a
+      # parent+self-test step — a self-test without its parent anchors nothing.
+      # All six are local-only (no network, no CMS, no sibling checkout): the
+      # one guard that does read the backend repo, check:legacyroutexzones, is
+      # deliberately still absent here for the reason recorded further down.
+      - name: Guide category index
+        run: npm run check:guideindex
+
+      - name: Guide category index self-test
+        run: npm run check:guideindex:selftest
+
+      - name: Guide keyword families
+        run: npm run check:guidekw
+
+      - name: Guide keyword families self-test
+        run: npm run check:guidekw:selftest
+
+      - name: Header localisation
+        run: npm run check:headeri18n
+
+      - name: Header localisation self-test
+        run: npm run check:headeri18n:selftest
+
+      - name: Footer markup
+        run: npm run check:footer
+
+      - name: Footer markup self-test
+        run: npm run check:footer:selftest
+
+      - name: Product schema
+        run: npm run check:product-schema
+
+      - name: Product schema self-test
+        run: npm run check:product-schema:selftest
+
+      - name: Brand corrections
+        run: npm run check:brandcorrections
+
+      - name: Brand corrections self-test
+        run: npm run check:brandcorrections:selftest
 
       # Five of nine news stories shipped with no cover at all: text-only cards
       # on /news and an article page with nothing above the fold.

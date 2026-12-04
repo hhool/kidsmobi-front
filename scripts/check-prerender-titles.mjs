@@ -79,7 +79,17 @@ function selfTest() {
     { name: "authored headline ending in For", title: "Baby Stroller: What to Look For | KidsTravelLab", expect: false },
     { name: "second authored headline ending in For", title: "Stroller Prices: What You Pay For | KidsTravelLab", expect: false },
     { name: "ordinary headline", title: "Kids Bike Size Chart | KidsTravelLab", expect: false },
-    { name: "naive 60-char cut from the historical defect", title: "Review Count Integrity: The Numbers We | KidsTravelLab", expect: true },
+    //
+    // THE CUT FIXTURE HAS TO SIT INSIDE THE WINDOW, and the rebrand moved it
+    // out. This sample was written when the brand suffix was
+    // "| BalanceBikeToddler" (59 chars, inside 56-60). The rename to
+    // "| KidsTravelLab" shortened the same headline to 54, i.e. BELOW
+    // TRUNCATION_MIN_LEN, so `isTruncatedDangling()` correctly returned false —
+    // the fixture had become a title too short to have been cut at 60, and the
+    // self-test then failed on its own sample. A permanently red self-test is
+    // an ignored self-test, so the sample is re-cut against the brand we
+    // actually ship; the defect class it stands for is unchanged.
+    { name: "naive 60-char cut from the historical defect", title: "Counting Every Review: Counting Reviews For | KidsTravelLab", expect: true },
   ];
   const problems = [];
   for (const c of cases) {
