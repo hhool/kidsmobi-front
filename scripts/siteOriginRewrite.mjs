@@ -30,9 +30,20 @@
  * The media subdomain (`https://store.<old-domain>`) is deliberately NOT
  * rewritten: it is storage, not the site, and it still serves every image. It
  * never equals the bare origin, so prefix matching cannot touch it.
+ *
+ * Bare hostnames are rewritten too, but ONLY as mail addresses (`local@host`).
+ * The origin spellings above all start with `https`, so they could never match
+ * `mailto:hello@<host>` — a published address is a different artifact from a
+ * URL, and it survived the migration inside `llms.txt` long after every page
+ * was clean. Restricting the rewrite to the `@` form is what keeps it from
+ * touching the media subdomain or a genuine third-party hostname.
  */
 export function rewriteSiteOrigin(html, from, to) {
   if (!html || from === to) return html;
+
+  const hostOf = (origin) => {
+    try { return new URL(origin).host; } catch { return null; }
+  };
 
   const spellings = (origin) => {
     const full = encodeURIComponent(origin);          // https%3A%2F%2Fhost
@@ -59,5 +70,18 @@ export function rewriteSiteOrigin(html, from, to) {
       if (out.includes(a)) out = out.split(a).join(b);
     }
   }
+
+  // Published mail addresses: `local@host`, never a bare hostname on its own.
+  const fromHost = hostOf(from);
+  const toHost = hostOf(to);
+  if (fromHost && toHost && fromHost !== toHost) {
+    for (const [a, b] of [
+      [`@${fromHost}`, `@${toHost}`],
+      [`@${fromHost.toUpperCase()}`, `@${toHost.toUpperCase()}`],
+    ]) {
+      if (out.includes(a)) out = out.split(a).join(b);
+    }
+  }
+
   return out;
 }

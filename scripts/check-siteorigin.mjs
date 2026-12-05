@@ -48,6 +48,19 @@ const OLD = "https://balancebiketoddler.com";
 const MEDIA = "https://store.balancebiketoddler.com";
 const isCustom = EXPECT !== OLD;
 
+// A published mail address is its own artifact: `hello@<host>` contains the
+// legacy host but not the legacy ORIGIN, so every assertion below that looks
+// for `https://balancebiketoddler.com` walks straight past it. That is not
+// hypothetical — `dist/llms.txt` shipped `hello@balancebiketoddler.com` while
+// this guard reported "no file references the legacy origin in any spelling".
+// Measured before fixing: injecting the address back still left the run green.
+const oldHost = (() => { try { return new URL(OLD).host; } catch { return null; } })();
+const expectHost = (() => { try { return new URL(EXPECT).host; } catch { return null; } })();
+/** `@oldhost` but not `@store.oldhost` — the media subdomain is storage, not the site. */
+const legacyMailRE = oldHost
+  ? new RegExp(`[A-Za-z0-9._%+-]+@${oldHost.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9.-])`, "gi")
+  : null;
+
 // Optional brand assertion: when --expect-brand is given, no <title> may carry
 // the legacy brand token, and any title that DID carry it must now carry the
 // expected brand. We do not require every title to carry a brand — product
@@ -247,6 +260,17 @@ for (const p of textFiles) {
         : `${rel} does not name the legacy origin`);
   }
   record(text.includes(EXPECT), `${rel} names the expected origin ${EXPECT}`);
+  if (legacyMailRE) {
+    const hits = [...text.matchAll(legacyMailRE)].map((m) => m[0]);
+    record(hits.length === 0,
+      hits.length
+        ? `${rel} still publishes a legacy mail address on ${oldHost} (${hits.length}x): ${[...new Set(hits)].slice(0, 3).join(", ")}`
+        : `${rel} publishes no mail address on ${oldHost}`);
+    if (expectHost) {
+      const onTarget = [...text.matchAll(new RegExp(`@${expectHost.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9.-])`, "gi"))].length;
+      if (onTarget > 0) record(true, `${rel} publishes ${onTarget} mail address(es) on ${expectHost}`);
+    }
+  }
   if (EXPECT_BRAND) {
     const legacyBrandHits = text.split(OLD_BRAND).length - 1;
     record(legacyBrandHits === 0,

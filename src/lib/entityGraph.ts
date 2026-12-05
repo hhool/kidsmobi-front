@@ -86,26 +86,34 @@ export function resolveSiteOrigin(cmsSettings: unknown): string {
 /**
  * The accountable mailboxes behind the contact buttons.
  *
- * These live on the source domain because `kidstravellab.com` publishes no MX
- * record, so an @kidstravellab.com address here would be a dead end — the
- * reader would see the new domain and the mail would bounce. A migrated site
- * should look migrated, but not at the cost of the only contact channel a
- * reader has.
+ * Two facts had to be established before these could move to the domain the
+ * site now serves. Neither implies the other, which is why it took two passes.
  *
- * "The source domain has working MX" was NOT sufficient on its own: the MX
- * record points at Cloudflare Email Routing, which matches each address
- * literally and drops everything that falls through to catch-all. `hello@` and
- * `privacy@` were in that gap — published on the 404 page, the homepage and the
- * privacy policy, with no delivery path at all. Both now forward to the same
- * verified destination as `contact@`. Addresses and routing are two separate
- * facts; neither implies the other.
+ * First: "the domain has an MX record" is not "the address receives mail".
+ * Cloudflare Email Routing matches each address literally and drops whatever
+ * falls through to catch-all. `hello@` and `privacy@` were in that gap on the
+ * old domain — published on the 404 page, the homepage and the privacy policy,
+ * with no delivery path at all. Both now forward to the same verified
+ * destination as `contact@`.
  *
- * Switch to @kidstravellab.com addresses once that domain's routing is enabled
- * — these three constants are the only place it has to change.
+ * Second: the new domain had no apex MX and, more to the point, was missing
+ * from the account's Email Routing zone list. Writing the three MX records by
+ * hand made DNS look right while every probe bounced with
+ * `550 5.1.1 Address does not exist`. It only became reachable once Cloudflare
+ * added the zone itself (`Add missing records`), which allocated this zone's
+ * own priorities and wrote DKIM. Delivery was then proven with probes to all
+ * four published local parts — three rounds, not one sample.
+ *
+ * The old domain keeps the same four forwards, so mail sent to a legacy address
+ * (a bookmark, an old invoice, a mail client that cached a page) still arrives.
+ * Both domains 301 to kidstravellab.com, so the page a reader sees and the
+ * address a reader writes to finally agree.
+ *
+ * These three constants remain the only place the published local parts live.
  */
-export const CONTACT_EMAIL = "contact@balancebiketoddler.com";
-export const SUPPORT_EMAIL = "hello@balancebiketoddler.com";
-export const PRIVACY_EMAIL = "privacy@balancebiketoddler.com";
+export const CONTACT_EMAIL = "contact@kidstravellab.com";
+export const SUPPORT_EMAIL = "hello@kidstravellab.com";
+export const PRIVACY_EMAIL = "privacy@kidstravellab.com";
 
 export const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
 export const EDITORIAL_DESK_ID = `${SITE_ORIGIN}/#editorial-desk`;
