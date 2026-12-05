@@ -277,6 +277,7 @@ import { resolveProductBrand } from "../src/lib/productBrand";
 import { ABOUT_FAQS, GUIDES_FAQS, NEWS_FAQS, REVIEWS_FAQS, type PageFaq } from "../src/lib/pageFaq";
 import { getHubContent, hubClusterGroup, hubReferenceCards } from "../src/lib/productHubContent";
 import { hubGuideCards, HUB_GUIDE_HEADINGS } from "../src/lib/hubGuideLinks";
+import { relatedZhGuides } from "../src/lib/zhGuideRelated";
 import { renderRichContentHtml } from "../src/lib/richContentHtml";
 import { renderNewsVisualEnrichmentHtml } from "../src/lib/newsVisualEnrichmentHtml";
 import { normalizeListingBullets, isSubstantiveBullet } from "../src/lib/visibleText";
@@ -1642,6 +1643,7 @@ const ZH_ARTICLE_LABELS = {
   newsHub: "新闻资讯",
   shortAnswer: "简短答案",
   relatedReviews: "相关评测",
+  relatedGuides: "相关中文指南",
   productsMentioned: "本篇提到的商品",
   productBlurb: "实验室评分、完整参数与安全检查清单。",
   published: "发布于",
@@ -2471,6 +2473,25 @@ function renderGuideDetailPage(
       </section>
       ${relatedReviewsHtml}
       ${relatedProducts}
+      ${zh ? (() => {
+        // Chinese siblings, from the same generated index the hydrated SPA
+        // reads. A ring resolver gives every Chinese guide four Chinese
+        // inbound links instead of leaving the tail of each topic orphaned.
+        const siblings = relatedZhGuides(route);
+        if (!siblings.length) return "";
+        return `
+      <section style="padding: 22px 0 0; border-top: 1px solid #e2e8f0;">
+        <h2 style="margin: 0 0 10px; font-size: 1.2rem;">${escapeHtml(ZH_ARTICLE_LABELS.relatedGuides)}</h2>
+        <ul style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px;">
+          ${siblings
+            .map(
+              (item) =>
+                `<li style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:12px 16px;"><a href="${escapeHtml(item.href)}" style="color:#c2410c;font-weight:700;text-decoration:none;">${escapeHtml(item.title)}</a></li>`,
+            )
+            .join("")}
+        </ul>
+      </section>`;
+      })() : ""}
       ${/balance[\s_-]*bike|walking bike|平衡车/i.test(`${title} ${summary} ${content}`) ? clusterNavHtml("", zh ? ZH_ARTICLE_LABELS.clusterNav : undefined, zh ? "zh" : "en") : ""}
       <section style="padding: 22px 0 0; border-top: 1px solid #e2e8f0;">
         <p style="margin: 0; font-size: 0.9rem; color: #475569;">${zh ? `${ZH_ARTICLE_LABELS.continueGuides}<a href="/zh/guides">完整指南库</a>。` : `Continue browsing the <a href="/guides">full guide library</a>.`}</p>

@@ -30,6 +30,8 @@ import { getD1CMSGuides } from "../lib/cmsD1Service";
 import { resolveProductDetailCategorySlug } from "../lib/productCategoryPaths";
 import { matchProductsForText } from "../lib/relatedProducts";
 import { rankRelatedReviews, type RelatedReviewEntry } from "../lib/relatedReviews";
+import { relatedZhGuides } from "../lib/zhGuideRelated";
+import { ZH_GUIDE_RELATED } from "../lib/zhGuideRelated.generated";
 import { cleanVisibleSourceText } from "../lib/visibleText";
 import { resolveProductImages, FALLBACK_PRODUCT_IMAGE, normalizeMediaUrl } from "../lib/productImages";
 import { renderRichContent } from "../lib/richContent";
@@ -2275,6 +2277,38 @@ export default function GuidesSection({
                   </div>
                 </div>
               )}
+
+              {(() => {
+                // Chinese siblings, resolved from the same generated index the
+                // prerender used for the static HTML. Matching by the trailing
+                // slug rather than rebuilding the route from `guide.category`
+                // avoids a second topic vocabulary in this renderer; a wrong
+                // guess would simply drop the block on hydration.
+                if (lang !== "zh") return null;
+                const slug = String((guide as any)?.slug || guide.id || "").trim();
+                if (!slug) return null;
+                const current = ZH_GUIDE_RELATED.find((entry) => entry.href.endsWith(`/${slug}`));
+                const siblings = current ? relatedZhGuides(current.href) : [];
+                if (!siblings.length) return null;
+                return (
+                  <div className="pt-8 border-t border-slate-50 space-y-3">
+                    <p className="text-xs font-black uppercase tracking-widest text-slate-400">
+                      相关中文指南
+                    </p>
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      {siblings.map((item) => (
+                        <a
+                          key={item.href}
+                          href={item.href}
+                          className="px-5 py-4 bg-slate-50 hover:bg-orange-50 border border-slate-100 hover:border-orange-200 rounded-2xl block transition-all text-sm font-bold text-slate-700 hover:text-orange-600 leading-snug"
+                        >
+                          {item.title}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {(() => {
                 // Products mentioned in this guide — token match over real CMS
