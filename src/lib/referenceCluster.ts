@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { RETIRED_STABILITY_GUIDE_PATHS } from "../data/balanceBikeStability";
+import { hasZhVariant } from "./languageRoutes";
 
 /**
  * Cluster targets that are retired and 301 elsewhere. Declared in the page
@@ -606,3 +607,43 @@ export const samePath = (a: string, b: string): boolean => {
   const norm = (value: string) => value.replace(/\/+$/, "") || "/";
   return norm(a) === norm(b);
 };
+
+/**
+ * The href to publish for a cluster card on a page rendered in `lang`.
+ *
+ * The cards are configuration and their `href` is the ENGLISH route. A Chinese
+ * page that emitted those hrefs verbatim sent every reader one click away from
+ * the Chinese edition it was standing on, and handed crawlers a Chinese page
+ * whose in-content links all pointed at English pages. Proven by audit: the
+ * Chinese cluster block on `/zh/guides/beginner/balance-bike-by-age` linked
+ * `/guides/beginner/balance-bike-size-chart` while the same article existed at
+ * `/zh/guides/beginner/balance-bike-size-chart`; every one of the 125 Chinese
+ * guide pages had exactly 2 inbound links (the `/zh/guides` hub twice) and its
+ * own cluster siblings contributed none.
+ *
+ * The prefix is NOT applied blindly. Only guides and news have Chinese
+ * editions; the `/balance-bike-*` reference asset pages are English-only, and
+ * `zhRoutePath()` on those manufactures a 404. The first cut of this fix did
+ * exactly that and `check:links` caught 32 dead hrefs to
+ * `/zh/balance-bike-stability/`. So the caller passes the set of routes that
+ * really have a Chinese edition (`zhRoutes.generated.ts`, emitted by the
+ * prerender and already compared against `dist` by check-hreflang), and a card
+ * whose Chinese edition is absent keeps its English href — a working English
+ * page is strictly better than a Chinese 404.
+ *
+ * Fixing it in one function rather than at each call site is deliberate: the
+ * prerender and the hydrated SPA each render this block from the same list, and
+ * two copies of "prefix /zh when possible" is the drift this repo has already
+ * paid for seven times over (see MEMORY §2).
+ */
+export function clusterCardHref(href: string, lang: "en" | "zh" = "en"): string {
+  const path = String(href || "").trim();
+  if (lang !== "zh") return path;
+  if (!path.startsWith("/")) return path; // absolute or empty: not ours to prefix
+  if (path === "/zh" || path.startsWith("/zh/")) return path; // already Chinese
+  // Only families that really have a Chinese edition get one. `hasZhVariant`
+  // reads src/lib/zhRoutes.generated.ts, the list the prerender emitted and
+  // check-hreflang already proves equal to dist — so this is the same answer
+  // the language toggle gives, not a second guess.
+  return hasZhVariant(path) ? `/zh${path}` : path;
+}

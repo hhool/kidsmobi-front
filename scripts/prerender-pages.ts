@@ -243,6 +243,7 @@ import {
 import {
   DEFAULT_REFERENCE_CLUSTER,
   resolveReferenceCluster,
+  clusterCardHref,
   clusterGroupOfHref,
   clusterGroupOfPath,
   CLUSTER_HEADINGS,
@@ -923,7 +924,7 @@ function clusterNavHtml(currentPath: string, heading?: string, lang: "en" | "zh"
           ${items
             .map(
               (card) =>
-                `<li style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:12px 16px;"><a href="${escapeHtml(card.href)}" style="color:#c2410c;font-weight:700;text-decoration:none;">${escapeHtml(zh ? card.labelZh : card.labelEn)}</a><span style="display:block;margin-top:4px;font-size:0.85rem;color:#64748b;">${escapeHtml(zh ? card.blurbZh : card.blurbEn)}</span></li>`,
+                `<li style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:12px 16px;"><a href="${escapeHtml(clusterCardHref(card.href, lang))}" style="color:#c2410c;font-weight:700;text-decoration:none;">${escapeHtml(zh ? card.labelZh : card.labelEn)}</a><span style="display:block;margin-top:4px;font-size:0.85rem;color:#64748b;">${escapeHtml(zh ? card.blurbZh : card.blurbEn)}</span></li>`,
             )
             .join("")}
         </ul>

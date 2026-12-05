@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import {
   samePath,
   useReferenceCluster,
+  clusterCardHref,
   clusterGroupOfHref,
   clusterGroupOfPath,
   CLUSTER_HEADINGS,
@@ -52,7 +53,7 @@ export default function ReferenceClusterNav({
         {items.map((asset) => (
           <li key={asset.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
             <a
-              href={asset.href}
+              href={clusterCardHref(asset.href, zh ? "zh" : "en")}
               className="inline-flex items-center gap-1.5 text-sm font-black text-orange-600 hover:text-orange-700"
             >
               {zh ? asset.labelZh : asset.labelEn}
