@@ -121,6 +121,7 @@ export function buildSizingDatasetSchema(pageUrl: string): Record<string, unknow
     url: pageUrl,
     isAccessibleForFree: true,
     dateModified: source.retrievedAt,
+    license: "https://creativecommons.org/licenses/by/4.0/",
     keywords: [
       "balance bike size chart",
       "balance bike specs",

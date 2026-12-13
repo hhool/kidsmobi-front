@@ -443,6 +443,7 @@ export function buildDatasetSchema(pageUrl: string): Record<string, unknown> {
     url: pageUrl,
     isAccessibleForFree: true,
     dateModified: source.retrievedAt,
+    license: "https://creativecommons.org/licenses/by/4.0/",
     temporalCoverage: `${source.coverageStartYear}-01-01/..`,
     keywords: [
       "CPSC recalls",

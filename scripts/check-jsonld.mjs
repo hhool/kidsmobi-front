@@ -304,6 +304,38 @@ for (const file of walk(DIST)) {
   }
 }
 
+// --- Dataset license (GSC "Missing field license") ------------------------
+//
+// google_search_console's Datasets report lists `license` as a recommended
+// field; 2026-12-14's export flagged one item. Three of the Dataset emitters
+// (sizing, kids sizing, recall record) shipped without it while a dozen others
+// carried CC BY 4.0. A crawler sees one cold HTML doc per page, so the check
+// runs over the built dist/ — both the prerendered and the SPA-injected nodes —
+// and requires every Dataset to declare a non-empty license URL.
+const LICENSE_URL = /^https?:\/\//i;
+let datasetNodes = 0;
+let datasetLicensed = 0;
+for (const file of walk(DIST)) {
+  const where = rel(file);
+  const html = readFileSync(file, "utf8");
+  for (const node of jsonLdObjects(html)) {
+    const types = Array.isArray(node["@type"]) ? node["@type"] : [node["@type"]];
+    if (!types.includes("Dataset")) continue;
+    datasetNodes += 1;
+    const license = node.license;
+    if (typeof license === "string" && LICENSE_URL.test(license.trim())) {
+      datasetLicensed += 1;
+    } else {
+      fail(where, `Dataset "${String(node.name || "").slice(0, 60)}" has no valid license URL`);
+    }
+  }
+}
+// A positive count keeps this guard from passing vacuously when no Dataset is
+// found at all (e.g. a build that stopped emitting them).
+if (datasetNodes === 0) {
+  fail("dist", "no Dataset node found anywhere — the license guard is blind");
+}
+
 const ok = problems.length === 0;
 console.log(
   JSON.stringify(
@@ -313,6 +345,8 @@ console.log(
       entityPages,
       entityTotal,
       entityId: CANONICAL_ORG_ID,
+      datasetNodes,
+      datasetLicensed,
       families: FAMILIES.map((f) => f.url),
       sameAs: [...sameAsSeen].sort(),
       officialX,

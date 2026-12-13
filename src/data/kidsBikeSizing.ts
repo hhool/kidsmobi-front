@@ -216,6 +216,7 @@ export function buildKidsBikeSizingDatasetSchema(pageUrl: string): Record<string
     url: pageUrl,
     isAccessibleForFree: true,
     dateModified: source.retrievedAt,
+    license: "https://creativecommons.org/licenses/by/4.0/",
     keywords: [
       "kids bike size chart",
       "kids bike specs",
