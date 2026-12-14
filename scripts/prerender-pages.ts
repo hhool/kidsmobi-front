@@ -210,6 +210,10 @@ import {
 import { renderKidsStrollerPages as renderKidsStrollerPageBodies } from "./kidsStrollerPages";
 import { renderCategoryGuidePages as renderCategoryGuidePageBodies } from "./categoryGuidePages";
 import { RETIRED_CATEGORY_GUIDE_REDIRECTS } from "../src/data/categoryGuides";
+import {
+  MERGED_PRODUCT_REVIEW_REDIRECTS,
+  isMergedProductId,
+} from "../src/data/mergedReviewPages";
 import { relatedProductsBlockHtml } from "./assetRelatedProducts";
 import { BUDGET_PATH, budgetSeo, budgetStrings } from "../src/data/balanceBikeBudget";
 import { PRUNED_PRODUCTS } from "../src/data/prunedProducts.generated";
@@ -2746,7 +2750,10 @@ function renderEvaluationDetailPage(
               name: reviewedName,
               ...(brandName ? { brand: { "@type": "Brand", name: brandName } } : {}),
               ...(productImage ? { image: [productImage] } : {}),
-              url: product
+              // A merged product's detail URL 301s to this review. Pointing
+              // itemReviewed at it would publish a self-referential 301 in
+              // structured data, so keep the canonical review URL here.
+              url: product && !isMergedProductId(String(product.id))
                 ? `${PUBLIC_SITE_BASE}/products/${resolveProductDetailCategorySlug(product as Record<string, unknown>)}/${product.id}`
                 : url,
             };
@@ -2801,7 +2808,14 @@ function renderEvaluationDetailPage(
                 brand && !name.toLowerCase().startsWith(brand.toLowerCase())
                   ? `${brand} ${name}`
                   : name;
-              return `<li style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 16px;"><a href="${escapeHtml(`/products/${resolveProductDetailCategorySlug(p as Record<string, unknown>)}/${p.id}`)}" style="color: #c2410c; font-weight: 700; text-decoration: none;">${escapeHtml(label)}</a><span style="display: block; margin-top: 4px; font-size: 0.85rem; color: #64748b;">Full lab review, live pricing &amp; safety score.</span></li>`;
+              // The retired product URL 301s back to THIS review, so linking
+              // to it here would be a self-redirect. Send merged products to
+              // the category hub instead; the review itself is already open.
+              const merged = isMergedProductId(String(p.id));
+              const href = merged
+                ? "/products/kids-bikes/"
+                : `/products/${resolveProductDetailCategorySlug(p as Record<string, unknown>)}/${p.id}`;
+              return `<li style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 16px;"><a href="${escapeHtml(href)}" style="color: #c2410c; font-weight: 700; text-decoration: none;">${escapeHtml(label)}</a><span style="display: block; margin-top: 4px; font-size: 0.85rem; color: #64748b;">${merged ? "Consolidated into this review — browse the category for alternatives." : "Full lab review, live pricing &amp; safety score."}</span></li>`;
             })
             .join("")}
         </ul>
@@ -10398,6 +10412,8 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
   // paths for a wildcard to catch — a prefix rule would only widen a rule that
   // is meant to move exactly one URL.
   const REHOMED_PAGE_301S: Array<[string, string]> = [
+    // 2026-12-14: cannibalisation merge — declared in src/data/mergedReviewPages.ts.
+    ...MERGED_PRODUCT_REVIEW_REDIRECTS.map(([from, to]) => [from, to] as [string, string]),
     // 2026-10-22: the /safety/ level is gone; the recall record now sits with
     // the other risk-topic pages. It is the thickest page on the site and the
     // whole site links to it, so the old URL has to keep answering.

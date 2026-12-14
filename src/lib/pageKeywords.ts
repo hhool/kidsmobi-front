@@ -298,12 +298,19 @@ const SLUG_TO_CATEGORY_ID: Record<string, string> = {
   "kids-playards": "playard",
 };
 
-// Review detail pages append the same five keywords regardless of which
-// evaluation they cover — they're static, so the guard and prerender can both
-// reproduce them without the evaluations dataset.
-const REVIEW_DETAIL_KEYWORDS: Record<KeywordLang, string[]> = {
-  en: ["travel stroller", "lightweight stroller", "toddler bike", "stroller reviews", "jogging stroller"],
-  zh: ["旅行婴儿推车", "轻便婴儿推车", "幼儿自行车", "婴儿推车评测", "慢跑婴儿推车"],
+// Review detail pages share ONE template across every product family (car
+// seat, scooter, bike, stroller, wagon, ride-on …), so family-specific words
+// are always wrong for most of the 31 detail pages. Before 2026-12-14 this set
+// was stroller/dirt-bike words ("travel stroller", "jogging stroller", "kids
+// dirt bike" …), which is why a Cubsala kids-bike review published stroller
+// keywords. These are deliberately FAMILY-NEUTRAL review terms: true of every
+// evaluation, so no detail page can advertise a product it does not cover.
+// Kept static (not derived from the evaluation dataset) so the prerender, the
+// hydrated SPA and check:spakeywords can all reproduce them from the route.
+// Exported so the SPA publishes the same constant instead of a second literal.
+export const REVIEW_DETAIL_KEYWORDS: Record<KeywordLang, string[]> = {
+  en: ["product review", "spec-based comparison", "safety review", "kids gear review", "buyer guide"],
+  zh: ["产品评测", "规格对比", "安全评测", "儿童用品评测", "选购指南"],
 };
 
 // News channels (/news/<channel> and /news/<channel>/<slug>). Canonical ids
@@ -799,10 +806,13 @@ export function resolveRouteKeywords(
     return defaultKeywords("products", lang);
   }
 
-  // Review detail pages: /reviews/<type>/<id>.
+  // Review detail pages: /reviews/<type>/<id>. Return ONLY the family-neutral
+  // set — do not inherit defaultKeywords("reviews"), whose stroller/dirt-bike
+  // terms belong to the /reviews hub and mislabel detail pages about bikes,
+  // scooters, car seats, wagons and ride-ons (found 2026-12-14).
   const reviewDetailMatch = /^\/reviews\/(single|compare|value|ranking|safety)\/[^/]+\/?$/.exec(clean);
   if (reviewDetailMatch) {
-    return Array.from(new Set([...defaultKeywords("reviews", lang), ...REVIEW_DETAIL_KEYWORDS[lang]]));
+    return [...REVIEW_DETAIL_KEYWORDS[lang]];
   }
 
   // Guides CATEGORY axis, two shapes, resolved BEFORE the topic/article branches

@@ -23,6 +23,7 @@ import MultiCompareView from "./MultiCompareView";
 import { clearJsonLd, setCollectionPageJsonLd, setJsonLd } from "../lib/seoJsonLd";
 import { evaluationSlug } from "../lib/evaluationSlug";
 import { resolveProductDetailCategorySlug } from "../lib/productCategoryPaths";
+import { mergedProductFallbackHref } from "../data/mergedReviewPages";
 import { cleanVisibleSourceText } from "../lib/visibleText";
 import { credibleReviewCount } from "../lib/reviewSignal";
 
@@ -2028,14 +2029,20 @@ export default function EvaluationsSection({
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </button>
                 <a
-                  href={`/products/${resolveProductDetailCategorySlug(reviewedProduct as unknown as Record<string, unknown>)}/${reviewedProduct.id}`}
+                  href={mergedProductFallbackHref(reviewedProduct.id)
+                    ?? `/products/${resolveProductDetailCategorySlug(reviewedProduct as unknown as Record<string, unknown>)}/${reviewedProduct.id}`}
                   className="block text-center text-xs font-bold text-orange-400 hover:text-orange-300 underline underline-offset-2"
                   onClick={(event) => {
+                    // The retired product's link now goes to the category hub;
+                    // don't intercept it with the inline product view.
+                    if (mergedProductFallbackHref(reviewedProduct.id)) return;
                     event.preventDefault();
                     onSelectProduct(reviewedProduct);
                   }}
                 >
-                  {lang === "en" ? "Open full product page" : "查看产品完整页"}
+                  {mergedProductFallbackHref(reviewedProduct.id)
+                    ? (lang === "en" ? "Browse kids bikes" : "浏览儿童自行车")
+                    : (lang === "en" ? "Open full product page" : "查看产品完整页")}
                 </a>
               </div>
             )}

@@ -206,7 +206,7 @@ import { dropPrerenderedDuplicates } from "./lib/seoJsonLd";
 import { normalizeEntityGraph, resolveSiteOrigin, SITE_BRAND, SITE_ORIGIN, SUPPORT_EMAIL } from "./lib/entityGraph";
 import { setReferenceClusterConfig, CLUSTER_HEADINGS } from "./lib/referenceCluster";
 import { buildSocialShareUrl, SOCIAL_BRAND_PATHS } from "./lib/socialShare";
-import { CATEGORY_TDK_MAP, buildProductDetailKeywords } from "./lib/pageKeywords";
+import { CATEGORY_TDK_MAP, REVIEW_DETAIL_KEYWORDS, buildProductDetailKeywords } from "./lib/pageKeywords";
 import { getProductSeoKeywords, getReviewSeoKeywords } from "./config/seoKeywordMap";
 import { getTransparencyPageByPath, TRANSPARENCY_PAGE_PATHS, type TransparencyPageKey } from "./data/transparencyPages";
 import {
@@ -4044,10 +4044,12 @@ export default function App() {
     }
 
     if (seoKey === "reviews" && isReviewDetailPath) {
-      const requiredReviewKeywords = lang === "zh"
-        ? ["旅行婴儿推车", "轻便婴儿推车", "幼儿自行车", "婴儿推车评测", "慢跑婴儿推车"]
-        : ["travel stroller", "lightweight stroller", "toddler bike", "stroller reviews", "jogging stroller"];
-      keywordsArr = Array.from(new Set([...keywordsArr, ...requiredReviewKeywords]));
+      // Review detail pages share one template across all product families,
+      // so publish ONLY the family-neutral set — same constant the prerender
+      // writes via resolveRouteKeywords. Replace (not append) the reviews-hub
+      // / review-type terms added above: those are stroller/dirt-bike words
+      // that mislabelled bike/scooter/car-seat details (found 2026-12-14).
+      keywordsArr = [...REVIEW_DETAIL_KEYWORDS[lang]];
 
       // Review detail view: override the section TDK with the evaluation's own
       // title/verdict so hydration does not overwrite the prerendered detail

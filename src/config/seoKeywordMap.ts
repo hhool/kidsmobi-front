@@ -64,8 +64,12 @@ export const PRODUCT_CATEGORY_SEO_KEYWORDS: Record<string, SeoKeywordEntry> = {
     en: ["kids electric scooter", "electric scooter for kids", "foldable electric scooter", "electric scooter with seat", "kids scooter"],
   },
   kids_bikes: {
-    zh: ["儿童自行车", "儿童电动自行车", "儿童越野摩托车", "儿童骑行车"],
-    en: ["kids bike", "toddler bike", "kids electric bike", "electric dirt bike for kids", "kids dirt bike"],
+    // 2026-12-14: dropped the retired "kids electric bike" / "儿童电动自行车"
+    // (retired 2026-10-27, see header) — a kids-bikes listing is a pedal bike,
+    // not a pedal-assist e-bike. Builders slice(0, 3) of this list into product
+    // detail keywords, so leaving it here published the wrong category word.
+    zh: ["儿童自行车", "儿童越野摩托车", "儿童骑行车"],
+    en: ["kids bike", "toddler bike", "electric dirt bike for kids", "kids dirt bike"],
   },
   kids_tricycles: {
     zh: ["儿童三轮车", "成长型三轮车"],
