@@ -1,0 +1,61 @@
+{
+  "generated": "2026-12-15",
+  "purpose": "Explicit zh.updatedAt stamps for the 9 zh guide pages whose declared dateModified/lastmod (2026-12-15) is later than the last real change of their zh body. Matches the explicit-stamp path in the Worker save handler (applyLanguageStamps: unchanged body + explicit stamp is honoured).",
+  "source": "live zh.content sha1 compared against the 35 snapshot commits of scripts/cms-snapshots/guides.json (2026-10-24..2026-12-15)",
+  "targets": [
+    {
+      "slug": "kids-scooter-foldable-travel",
+      "zhStamp": "2026-11-03",
+      "zhSha1": "cd983acbdf4f81d2d548708fa3a5bad4f7d07902",
+      "evidence": "zh body last changed in snapshot 2026-11-03 (commit 300221d85)"
+    },
+    {
+      "slug": "kids-scooter-under-50",
+      "zhStamp": "2026-11-03",
+      "zhSha1": "64787a0859440bd4cd6030fec83f141ff13e0f4c",
+      "evidence": "zh body last changed in snapshot 2026-11-03 (commit 300221d85)"
+    },
+    {
+      "slug": "balance-bike-by-age",
+      "zhStamp": "2026-11-13",
+      "zhSha1": "ef7e47c33f1d021d673e09fb59109e5c3b3d8f75",
+      "evidence": "zh body last changed in snapshot 2026-11-13 (commit 5f6010f05)"
+    },
+    {
+      "slug": "best-balance-bike-2026",
+      "zhStamp": "2026-11-13",
+      "zhSha1": "4dbfce8513e6b237428a32499ad96c66ce4694f6",
+      "evidence": "zh body last changed in snapshot 2026-11-13 (commit 5f6010f05)"
+    },
+    {
+      "slug": "stroller-how-to-clean",
+      "zhStamp": "2026-11-23",
+      "zhSha1": "e8516b0c03ccdb2dd5b6773aefb334ba47a24bf3",
+      "evidence": "zh body last changed in snapshot 2026-11-23 (commit f4243f507)"
+    },
+    {
+      "slug": "graco-modes-pramette-travel-system",
+      "zhStamp": "2026-11-23",
+      "zhSha1": "9d5f18a1fd82abe598fb956383c383725dfacde8",
+      "evidence": "zh body last changed in snapshot 2026-11-23 (commit f4243f507)"
+    },
+    {
+      "slug": "stroller-travel-airplane",
+      "zhStamp": "2026-11-23",
+      "zhSha1": "c195b5136aa9f8399e63aa189c178ce28431878a",
+      "evidence": "zh body last changed in snapshot 2026-11-23 (commit f4243f507)"
+    },
+    {
+      "slug": "best-electric-car-for-kids-2026",
+      "zhStamp": "2026-12-02",
+      "zhSha1": "062320856a59221e6e543a7c60684fb9e1bb9260",
+      "evidence": "zh body last changed in snapshot 2026-12-02 (commit 6a9fcc128)"
+    },
+    {
+      "slug": "kids-bike-best-16-inch",
+      "zhStamp": "2026-10-24",
+      "zhSha1": "14c300d4bccb68cbdb5b3cad39b6eefd54368e53",
+      "evidence": "zh body unchanged in all 35 snapshot commits (2026-10-24..2026-12-15); publishedAt 2026-10-24 used as the conservative lower bound"
+    }
+  ]
+}
