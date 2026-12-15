@@ -160,6 +160,21 @@ async function main() {
     if (declaredPresent.length) {
       notes.push(`accepted worker gap (declared in ${BASELINE}): ${declaredPresent.length} route(s) — ${declaredPresent.join(", ")}`);
     }
+
+    // F: on the URLs both sitemaps carry, the DATES must agree too. The
+    // URL-set comparison above cannot see a date that drifted while the URL
+    // stayed put — which is how /kids-bike-size-chart/ kept advertising
+    // 2026-12-02 on the Worker after the front had moved it, and how a
+    // per-language stamp could be honoured by one builder and ignored by the
+    // other.
+    const distDates = lastmods(distXml);
+    const workerDates = lastmods(store.text);
+    const shared = [...distDates.keys()].filter((k) => workerDates.has(k));
+    const dateDrift = shared.filter((k) => distDates.get(k) !== workerDates.get(k));
+    dateDrift.slice(0, 10).forEach((k) =>
+      fail(`worker lastmod differs for ${k}: worker "${workerDates.get(k)}" vs dist "${distDates.get(k)}"`));
+    if (dateDrift.length > 10) fail(`  ... and ${dateDrift.length - 10} more lastmod differences`);
+    notes.push(`lastmod compared on ${shared.length} shared URLs, ${dateDrift.length} differ`);
   }
 
   // ---- E: redirects -------------------------------------------------------

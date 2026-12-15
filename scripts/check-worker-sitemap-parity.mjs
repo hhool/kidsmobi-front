@@ -286,6 +286,7 @@ const guidePrefixChecks = [
 const sameSet = (a, b) =>
   Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x) => b.includes(x));
 
+let hubDetail = 'product hub slugs could not be compared';
 const checks = [
   retiredGuideCheck,
   ...guidePrefixChecks,
@@ -298,6 +299,36 @@ const checks = [
     name: 'worker-sitemap-nocms-parity',
     ok: sameSet(distNoCmsPaths, workerNoCmsPaths),
     detail: `dist no-CMS routes (via ${nocmsSource}) [${(distNoCmsPaths || []).join(' ')}] must equal the Worker's STATIC_NO_CMS_PATHS [${(workerNoCmsPaths || []).join(' ')}] — re-run scripts/sync_sitemap_paths_to_worker.mjs`,
+  },
+  {
+    // The product category hubs are the one sitemap family that is NOT covered
+    // by the generated lists: the Worker emits them from a hand-maintained
+    // PRODUCT_CATEGORY_HUB_SLUGS array. That array silently fell behind the
+    // prerender — /products/kids-ride-ons/, /products/kids-wagons/ and
+    // /products/kids-playards/ were prerendered from 2026-10-25 and missing
+    // from the Worker's sitemap until 2026-12-15, so the Worker served 404
+    // URLs where Pages served 407. No guard read this list, which is why it
+    // stayed wrong for seven weeks.
+    name: 'worker-product-hub-slugs',
+    ok: (() => {
+      const xml = readFileSync(sitemapPath, 'utf8');
+      const distHubs = [
+        ...new Set(
+          [...xml.matchAll(/<loc>[^<]*?(\/products\/[^/<]+\/)<\/loc>/g)].map((m) => m[1]),
+        ),
+      ].sort();
+      const workerSrc = readFileSync(resolve(backendWorker, 'src', 'index.ts'), 'utf8');
+      const m = workerSrc.match(/const PRODUCT_CATEGORY_HUB_SLUGS[^=]*=\s*\[([\s\S]*?)\];/);
+      if (!m) return false;
+      const workerHubs = [...m[1].matchAll(/"([^"]+)"/g)]
+        .map((x) => `/products/${x[1]}/`)
+        .sort();
+      hubDetail = `dist product hubs [${distHubs.join(' ')}] must equal the Worker's PRODUCT_CATEGORY_HUB_SLUGS [${workerHubs.join(' ')}]`;
+      return sameSet(distHubs, workerHubs);
+    })(),
+    get detail() {
+      return hubDetail;
+    },
   },
   {
     // Named separately even though the parity checks above imply it: this is
