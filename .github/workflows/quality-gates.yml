@@ -463,6 +463,14 @@ jobs:
       - name: Same-topic pair drift
         run: npm run check:pairdrift
 
+      # D1 (2026-12-15): a /zh page's dateModified and sitemap lastmod must be
+      # dated by the zh body it renders, never by a record-level stamp that an
+      # en-only save advances. Offline-safe (reads dist + committed snapshots);
+      # the script runs its own rule self-tests, and 9 records carrying stamps
+      # prove the real-output pass is no longer a no-op.
+      - name: Per-language freshness stamps
+        run: npm run check:langfreshness
+
       - name: Upload dist for the hydration probe
         uses: actions/upload-artifact@v4
         with:
