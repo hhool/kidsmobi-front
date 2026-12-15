@@ -1,0 +1,26 @@
+{
+  "_comment": [
+    "Known, accepted drift between the Worker-built sitemap (served at",
+    "store.balancebiketoddler.com) and the Pages-built sitemap (served at the",
+    "kidstravellab.com apex, byte-identical to front/dist/sitemap.xml).",
+    "",
+    "check-live-sitemap-drift.mjs treats ONLY the URLs listed here as accepted.",
+    "Anything else that appears or disappears fails the probe. If the set below",
+    "ever stops matching reality the probe fails too, so this file cannot be",
+    "left to rot silently — it is a declared exception, not a mute button.",
+    "",
+    "WHY NOT FIX: closing this gap means a Worker deploy. The release plan for",
+    "2026-12-15 deferred Worker deploys (573 zone routes of blast radius, during",
+    "an unexplained impressions collapse). Re-evaluate when a Worker deploy is",
+    "authorised for another reason."
+  ],
+  "workerMissingFromDist": {
+    "recordedOn": "2026-12-15",
+    "reason": "Worker sitemap path list has not been regenerated since three product hubs were added. The apex sitemap Google actually reads is the Pages one, so these three are not missing from the indexable site — only from the Worker mirror served on the store host.",
+    "routes": [
+      "/products/kids-ride-ons",
+      "/products/kids-wagons",
+      "/products/kids-playards"
+    ]
+  }
+}

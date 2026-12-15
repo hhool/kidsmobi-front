@@ -60,6 +60,7 @@
     "check:reviewcounts": "node scripts/check-review-counts.mjs",
     "check:content": "node scripts/check-prerender-content.mjs",
     "check:links": "node scripts/check-internal-links.mjs",
+    "check:livesitemap": "node scripts/check-live-sitemap-drift.mjs",
     "data:recalls": "node scripts/fetch_recall_data.mjs",
     "data:zh-guide-related": "node scripts/gen_zh_guide_related.mjs",
     "data:sizing": "node scripts/fetch_size_data.mjs",
