@@ -9,18 +9,13 @@
     "ever stops matching reality the probe fails too, so this file cannot be",
     "left to rot silently — it is a declared exception, not a mute button.",
     "",
-    "WHY NOT FIX: closing this gap means a Worker deploy. The release plan for",
-    "2026-12-15 deferred Worker deploys (573 zone routes of blast radius, during",
-    "an unexplained impressions collapse). Re-evaluate when a Worker deploy is",
-    "authorised for another reason."
+    "The list is currently EMPTY: the two sitemaps agree on all 407 URLs and on",
+    "every <lastmod>. Keep it empty. An entry here is a defect you have decided",
+    "to live with, and it has to say why."
   ],
   "workerMissingFromDist": {
     "recordedOn": "2026-12-15",
-    "reason": "Worker sitemap path list has not been regenerated since three product hubs were added. The apex sitemap Google actually reads is the Pages one, so these three are not missing from the indexable site — only from the Worker mirror served on the store host.",
-    "routes": [
-      "/products/kids-ride-ons",
-      "/products/kids-wagons",
-      "/products/kids-playards"
-    ]
+    "reason": "Empty. The three product hubs this file used to declare (/products/kids-ride-ons, /products/kids-wagons, /products/kids-playards) were closed on 2026-12-15 by adding them to PRODUCT_CATEGORY_HUB_SLUGS in the Worker and deploying it; front/scripts/check-worker-sitemap-parity.mjs now compares that list against dist/sitemap.xml so it cannot fall behind silently again. The probe also compares <lastmod> on every shared URL, so a date that drifts while the URL stays put is caught too.",
+    "routes": []
   }
 }
