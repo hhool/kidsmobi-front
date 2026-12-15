@@ -10,6 +10,7 @@ import { applyResponsiveImagesToHtml } from "../src/lib/responsiveImages";
 import { applyFirstPaintToHtml } from "../src/lib/firstPaint";
 import { applyEntityGraphToHtml, SITE_SAME_AS, CONTACT_EMAIL } from "../src/lib/entityGraph";
 import { rewriteSiteOrigin } from "./siteOriginRewrite.mjs";
+import { languageModifiedStamp } from "./lib/langFreshness.mjs";
 import { renderGuideCategoryIndexHtml } from "../src/lib/guideCategoryIndexHtml";
 import { HERO_BG_IMAGES } from "../src/lib/heroImages";
 import {
@@ -2387,7 +2388,12 @@ function renderGuideDetailPage(
   // page the CMS had edited after publication: 114 of them on 2026-11-06
   // (audit item 19, median 4 days, max 12). The Review builder below has
   // always read updatedAt first; this is the same rule, not a new one.
-  const modified = pickText(guide.updatedAt, guide.publishedAt).slice(0, 10) || published;
+  //
+  // Per-language since 2026-12-15: the stamp of the body this page actually
+  // renders, falling back to the record-level updatedAt for records written
+  // before the stamps existed. Reading the record-level value directly is what
+  // made every en-only batch advance the Chinese page's dateModified too.
+  const modified = pickText(languageModifiedStamp(guide, zh), guide.publishedAt).slice(0, 10) || published;
   const url = `${PUBLIC_SITE_BASE}${route}`;
   const rawImage = pickText(guide.imageUrl);
   const image = toPublicImageUrl(rawImage);
@@ -2545,8 +2551,9 @@ function renderNewsDetailPage(
   const channelHref =
     !zh && NEWS_CHANNEL_PAGE_SLUGS.includes(channel) ? `/news/${channel}` : null;
   const published = pickText(item.publishedAt, item.updatedAt).slice(0, 10) || "2026-08-15";
-  // Same rule as the guide Article above: dateModified is the CMS last write.
-  const modified = pickText(item.updatedAt, item.publishedAt).slice(0, 10) || published;
+  // Same rule as the guide Article above: dateModified is the CMS last write,
+  // per-language since 2026-12-15.
+  const modified = pickText(languageModifiedStamp(item, zh), item.publishedAt).slice(0, 10) || published;
   const url = `${PUBLIC_SITE_BASE}${route}`;
   const rawImage = pickText(item.imageUrl);
   const image = toPublicImageUrl(rawImage);
@@ -2883,7 +2890,7 @@ function renderGuidesPage(cmsGuides: CmsGuide[] = []): RoutePage {
     usingCmsGuides
       ? cmsGuides.map((guide) => ({
           pub: isoDay(guide.publishedAt) || isoDay(guide.updatedAt),
-          mod: isoDay(guide.updatedAt) || isoDay(guide.publishedAt),
+          mod: isoDay(languageModifiedStamp(guide, false)) || isoDay(guide.publishedAt),
         }))
       : articles.map((article) => ({ pub: article.publishDate, mod: article.publishDate })),
   );
@@ -3057,7 +3064,7 @@ function renderNewsPage(cmsNews: CmsNews[] = []): RoutePage {
     usingCmsNews
       ? cmsNews.map((item) => ({
           pub: isoDay(item.publishedAt) || isoDay(item.updatedAt),
-          mod: isoDay(item.updatedAt) || isoDay(item.publishedAt),
+          mod: isoDay(languageModifiedStamp(item, false)) || isoDay(item.publishedAt),
         }))
       : articles.map((article) => ({ pub: article.publishDate, mod: article.publishDate })),
   );
@@ -4013,7 +4020,7 @@ function renderGuidesCategoryPages(cmsGuides: CmsGuide[] = []): RoutePage[] {
       title: pickText(guide.en?.title, guide.zh?.title, guide.id),
       summary: guideCardTeaser(guide),
       meta: `${GUIDE_TOPIC_LABELS[topic as GuideTopicId]?.en || topic.replace(/_/g, " ")} · ${isoDay(guide.publishedAt) || isoDay(guide.updatedAt) || FALLBACK_PAGE_DATE}`,
-      mod: isoDay(guide.updatedAt) || isoDay(guide.publishedAt) || FALLBACK_PAGE_DATE,
+      mod: isoDay(languageModifiedStamp(guide, false)) || isoDay(guide.publishedAt) || FALLBACK_PAGE_DATE,
       path: route,
       image: toPublicImageUrl(pickText(guide.imageUrl)),
       fit: "contain" as const,
@@ -4229,7 +4236,7 @@ function renderFilterPages(
           // opening here so the two listings are not the same document.
           summary: guideCardTeaser(guide),
           meta: `${topic.replace(/_/g, " ")} · ${isoDay(guide.publishedAt) || isoDay(guide.updatedAt) || FALLBACK_PAGE_DATE}`,
-          mod: isoDay(guide.updatedAt) || isoDay(guide.publishedAt) || FALLBACK_PAGE_DATE,
+          mod: isoDay(languageModifiedStamp(guide, false)) || isoDay(guide.publishedAt) || FALLBACK_PAGE_DATE,
           path: route,
           image: toPublicImageUrl(pickText(guide.imageUrl)),
           fit: "contain" as const,
@@ -4270,7 +4277,7 @@ function renderFilterPages(
           title: pickText(item.en?.title, item.zh?.title, item.id),
           summary: newsCardTeaser(item),
           meta: `${newsCategoryLabel(item)} · ${isoDay(item.publishedAt) || isoDay(item.updatedAt) || FALLBACK_PAGE_DATE}`,
-          mod: isoDay(item.updatedAt) || isoDay(item.publishedAt) || FALLBACK_PAGE_DATE,
+          mod: isoDay(languageModifiedStamp(item, false)) || isoDay(item.publishedAt) || FALLBACK_PAGE_DATE,
           path: route,
           image: toPublicImageUrl(pickText(item.imageUrl)),
           fit: "cover" as const,
@@ -9780,7 +9787,7 @@ async function main() {
         title: pickText(guide.zh?.title, guide.id),
         summary: pickText(guide.zh?.summary, guide.seo?.zh?.description, ""),
         meta: `${ZH_ARTICLE_LABELS.topicLabels[guideTopicCategory(guide)] || guideTopicCategory(guide).replace(/_/g, " ")} · ${isoDay(guide.publishedAt) || isoDay(guide.updatedAt) || FALLBACK_PAGE_DATE}`,
-        mod: isoDay(guide.updatedAt) || isoDay(guide.publishedAt) || FALLBACK_PAGE_DATE,
+        mod: isoDay(languageModifiedStamp(guide, true)) || isoDay(guide.publishedAt) || FALLBACK_PAGE_DATE,
         path: zhRoutePath(enRoute),
         image: toPublicImageUrl(pickText(guide.imageUrl)),
       }];
@@ -9795,7 +9802,7 @@ async function main() {
         title: pickText(item.zh?.title, item.id),
         summary: pickText(item.zh?.summary, item.seo?.zh?.description, ""),
         meta: `${ZH_ARTICLE_LABELS.channelLabels[String(item.category || "")] || newsCategoryLabel(item)} · ${isoDay(item.publishedAt) || isoDay(item.updatedAt) || FALLBACK_PAGE_DATE}`,
-        mod: isoDay(item.updatedAt) || isoDay(item.publishedAt) || FALLBACK_PAGE_DATE,
+        mod: isoDay(languageModifiedStamp(item, true)) || isoDay(item.publishedAt) || FALLBACK_PAGE_DATE,
         path: zhRoutePath(enRoute),
         image: toPublicImageUrl(pickText(item.imageUrl)),
       }];
@@ -10007,11 +10014,18 @@ async function main() {
   };
   for (const guide of cmsGuides) {
     const route = guideRoutePath(guide);
-    if (route) modByRoute.set(route, pickLastmod(guide.updatedAt || guide.publishedAt));
+    if (!route) continue;
+    modByRoute.set(route, pickLastmod(languageModifiedStamp(guide, false) || guide.publishedAt));
+    // The /zh edition gets its OWN entry. It used to fall through to the
+    // English route's date in the sitemap builder below, which is how an
+    // en-only batch advanced the Chinese URL's <lastmod> as well.
+    modByRoute.set(zhRoutePath(route), pickLastmod(languageModifiedStamp(guide, true) || guide.publishedAt));
   }
   for (const item of cmsNews) {
     const route = newsRoutePath(item);
-    if (route) modByRoute.set(route, pickLastmod(item.updatedAt || item.publishedAt));
+    if (!route) continue;
+    modByRoute.set(route, pickLastmod(languageModifiedStamp(item, false) || item.publishedAt));
+    modByRoute.set(zhRoutePath(route), pickLastmod(languageModifiedStamp(item, true) || item.publishedAt));
   }
   for (const item of cmsEvaluations) {
     const route = evaluationRoutePath(item);
