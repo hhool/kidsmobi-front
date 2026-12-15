@@ -54,11 +54,12 @@ export const kidsBikeSizingSeo = {
   en: {
     title: "Kids Bike Size Chart: Real Specs",
     description:
-      "A side-by-side comparison of kids bikes' real specifications — age range, wheel size, weight, frame and brake type — drawn from each product's specification record. Plus how to size a kids bike by inseam and weight.",
+      "23 real kids-bike spec records mapped to wheel size: the ages and weights each 12–20 inch size's listings claim, plus an inseam-to-seat-height fit check.",
     keywords: [
       "kids bike size chart",
+      "kids bike size by height",
+      "kids bike inseam chart",
       "kids bike sizing",
-      "kids bike specs compared",
       "what size kids bike",
       "kids bike by age",
     ],
@@ -66,7 +67,7 @@ export const kidsBikeSizingSeo = {
   zh: {
     title: "儿童自行车尺寸对照表与规格对比（真实参数，非估算）",
     description:
-      "并排对比多款儿童自行车的真实规格——适用年龄、轮径、重量、车架与刹车类型，均取自各产品的规格记录，并说明如何按内腿长与体重为孩子选尺寸。",
+      "23 款儿童自行车的真实规格按轮径归类：每档 12–20 英寸对应的年龄与体重是商家标注的分布区间，另附内腿长对座高的适配检查，不做估算。",
     keywords: ["儿童自行车尺寸对照表", "儿童自行车怎么选尺寸", "儿童自行车规格对比", "几岁用儿童自行车"],
   },
 };

@@ -54,7 +54,7 @@ export const sizingSeo = {
   en: {
     title: "Balance Bike Size Chart: Real Specs",
     description:
-      "A side-by-side comparison of balance bikes' real specifications — age range, wheel size, weight, frame and steering limit — drawn from each product's specification record. Plus how to size a balance bike by inseam and weight.",
+      "13 balance-bike spec records by wheel size and age: what 7–12 inch models claim for ages, weights and steering limits, plus an inseam fit check.",
     keywords: [
       "balance bike size chart",
       "balance bike sizing",
@@ -66,7 +66,7 @@ export const sizingSeo = {
   zh: {
     title: "平衡车尺寸对照表：真实参数并排对比",
     description:
-      "并排对比多款平衡车的真实规格——适用年龄、轮径、重量、车架与转向限制，均取自各产品的规格记录，并说明如何按内腿长与体重为孩子选尺寸。",
+      "13 款平衡车的真实规格按轮径与年龄对比：7–12 英寸各档标注的年龄、体重与转向限制，另附按内腿长选尺寸的适配检查。",
     keywords: ["平衡车尺寸对照表", "平衡车怎么选尺寸", "平衡车规格对比", "几岁用平衡车"],
   },
 };

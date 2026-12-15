@@ -7,7 +7,7 @@
   },
   {
     "route": "/kids-bike-size-chart/",
-    "lastmod": "2026-12-14",
+    "lastmod": "2026-12-15",
     "sources": ["src/data/kidsBikeSizing.ts", "src/components/KidsBikeSizing.tsx"],
     "why": "Wheel-size chart page. Same shape: data module, no CMS row, and the prefix rule hid every edit behind the 2026-10-23 asset-family date."
   }

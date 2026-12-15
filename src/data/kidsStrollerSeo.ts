@@ -25,8 +25,8 @@ export const kidsStrollerSizeSeo = {
   en: {
     title: "Stroller Sizes: Open and Folded",
     description:
-      `All ${n} strollers publish open length, width and height, but only ${d.totals.withFolded} ` +
-      `give a folded size. The open and folded inches, and the clearance they leave out.`,
+      `All ${n} strollers publish open length, width and height; only ${d.totals.withFolded} ` +
+      `give a folded size. Each model's open and folded inches, plus the doorway clearance.`,
     canonical: KIDS_STROLLER_SIZE_PATH,
     keywords: [
       "stroller size chart",
@@ -40,8 +40,8 @@ export const kidsStrollerSizeSeo = {
   zh: {
     title: "婴儿车尺寸：展开与折叠尺寸",
     description:
-      `${n} 款婴儿车都公布展开长、宽、高，但只有 ${d.totals.withFolded} 款给折叠尺寸。` +
-      `本文给出展开与折叠英寸，以及它们漏掉的净空。`,
+      `${n} 款婴儿车都公布展开长宽高，只有 ${d.totals.withFolded} 款给折叠尺寸。` +
+      `逐款列出展开与折叠英寸，以及各自留出的进门净空。`,
     canonical: KIDS_STROLLER_SIZE_PATH,
     keywords: ["婴儿车尺寸对照", "婴儿车长宽高", "折叠婴儿车尺寸", "婴儿车门宽", "轻便婴儿车尺寸", "旅行婴儿车折叠"],
   },
