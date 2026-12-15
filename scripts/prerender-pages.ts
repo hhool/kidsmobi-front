@@ -10008,53 +10008,57 @@ async function main() {
     return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
   };
   const modByRoute = new Map<string, string | null>();
+  // Collection-level dates (hub pages, home) deliberately stay on the
+  // RECORD-level stamp. A hub lists many records, and taking the maximum over
+  // per-language stamps instead could move a hub's date BACKWARD when the
+  // newest write touched no body at all — a lastmod must never regress. The
+  // Worker's D1 sitemap uses the record-level value for the same pages, so
+  // this also keeps the two builders agreeing.
+  const recordMax: Record<string, string | null> = { guides: null, news: null, evaluations: null };
   let overallMax: string | null = null;
   const trackMax = (value: string | null) => {
     if (value && (!overallMax || value > overallMax)) overallMax = value;
   };
+  const trackCollection = (collection: string, value: string | null) => {
+    if (value && (!recordMax[collection] || value > recordMax[collection]!)) recordMax[collection] = value;
+  };
   for (const guide of cmsGuides) {
     const route = guideRoutePath(guide);
     if (!route) continue;
+    const recordMod = pickLastmod(guide.updatedAt || guide.publishedAt);
     modByRoute.set(route, pickLastmod(languageModifiedStamp(guide, false) || guide.publishedAt));
     // The /zh edition gets its OWN entry. It used to fall through to the
     // English route's date in the sitemap builder below, which is how an
     // en-only batch advanced the Chinese URL's <lastmod> as well.
     modByRoute.set(zhRoutePath(route), pickLastmod(languageModifiedStamp(guide, true) || guide.publishedAt));
+    trackMax(recordMod);
+    trackCollection("guides", recordMod);
   }
   for (const item of cmsNews) {
     const route = newsRoutePath(item);
     if (!route) continue;
+    const recordMod = pickLastmod(item.updatedAt || item.publishedAt);
     modByRoute.set(route, pickLastmod(languageModifiedStamp(item, false) || item.publishedAt));
     modByRoute.set(zhRoutePath(route), pickLastmod(languageModifiedStamp(item, true) || item.publishedAt));
+    trackMax(recordMod);
+    trackCollection("news", recordMod);
   }
   for (const item of cmsEvaluations) {
     const route = evaluationRoutePath(item);
-    if (route) modByRoute.set(route, pickLastmod(item.updatedAt || item.publishedAt));
+    const recordMod = pickLastmod(item.updatedAt || item.publishedAt);
+    if (route) modByRoute.set(route, recordMod);
+    trackMax(recordMod);
+    trackCollection("evaluations", recordMod);
   }
   let productsMax: string | null = null;
-  let guidesMax: string | null = null;
-  let newsMax: string | null = null;
-  let evalsMax: string | null = null;
+  const guidesMax = recordMax.guides;
+  const newsMax = recordMax.news;
+  const evalsMax = recordMax.evaluations;
   for (const product of cmsProductsFull) {
     const mod = pickLastmod(product.updatedAt);
     trackMax(mod);
     if (mod && (!productsMax || mod > productsMax)) productsMax = mod;
     modByRoute.set(`/products/${productDetailSlugDir(product)}/${cmsRouteSegment(product.id)}`, mod);
-  }
-  for (const mod of modByRoute.values()) {
-    if (mod?.startsWith("20")) trackMax(mod);
-  }
-  for (const guide of cmsGuides) {
-    const mod = modByRoute.get(guideRoutePath(guide) || "") || null;
-    if (mod && (!guidesMax || mod > guidesMax)) guidesMax = mod;
-  }
-  for (const item of cmsNews) {
-    const mod = modByRoute.get(newsRoutePath(item) || "") || null;
-    if (mod && (!newsMax || mod > newsMax)) newsMax = mod;
-  }
-  for (const item of cmsEvaluations) {
-    const mod = modByRoute.get(evaluationRoutePath(item) || "") || null;
-    if (mod && (!evalsMax || mod > evalsMax)) evalsMax = mod;
   }
   /**
  * Sitemap priority, tiered to match domain intent rather than inventory size.
