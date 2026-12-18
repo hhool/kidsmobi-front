@@ -61,6 +61,29 @@ export function deriveSitemapPaths(distDir) {
 }
 
 /**
+ * Product ids the build withheld from the catalogue (stage-2 gate:
+ * categoryId disagrees with the id prefix), derived from the `withheld` block
+ * of dist/data/legacy-redirects.json. Those rows have no detail page (the
+ * prerender drops them and the Worker 301s every one of their candidate URLs to
+ * the registry hub), so neither sitemap may advertise them.
+ *
+ * The list is derived from the same file the redirects are built from, not
+ * retyped, so it can only be wrong in the same commit as the redirect table.
+ */
+export function deriveWithheldProductIds(distDir) {
+  const redirectsPath = resolve(distDir, 'data', 'legacy-redirects.json');
+  if (!existsSync(redirectsPath)) return null;
+  const redirects = JSON.parse(readFileSync(redirectsPath, 'utf8'));
+  const ids = new Set();
+  for (const pair of redirects.withheld || []) {
+    const from = Array.isArray(pair) ? pair[0] : pair;
+    const id = String(from || '').split('/').pop();
+    if (id) ids.add(id);
+  }
+  return [...ids].sort();
+}
+
+/**
  * `dist/sitemap-static-lastmod.json` — the prerender's own statement of which
  * routes it dated without a CMS record, and with what date.
  *

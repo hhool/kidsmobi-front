@@ -10234,12 +10234,17 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
   const sitemapRouteSet = new Set<string>();
   const sitemapUrls = pages
     .filter((page) => !page.noindex)
-    // Product detail pages are excluded from the sitemap (operator decision
-    // 2026-11-10): keep only the category hubs (/products/<slug>/) plus the
-    // article/asset pages. Detail URLs stay internally linkable but out of the
-    // index file, mirroring the Worker's D1 sitemap build, which skips the
-    // products collection's per-row detail emission.
-    .filter((page) => !/^\/products\/[^/]+\/[^/]+$/.test(page.route))
+    // Product detail pages are IN the sitemap again (goal change 2026-12-18:
+    // "大量出词" — maximise the number of queries that get impressions in GSC).
+    // The 2026-11-10 operator decision excluded them as "crawl noise"; the
+    // 2026-12-18 audit reversed it on evidence: 83 of these pages produced 636
+    // impressions in the peak week (12.4% of the page-dimension total, 17% of
+    // the 487 pages with any impression) and 2 clicks even while absent from
+    // the sitemap, and 55 of 140 URL-Inspection samples were "URL is unknown to
+    // Google" (39%). They are ~900-word pages with their own Product schema,
+    // unique titles and inbound links from the category hubs; leaving 140 of
+    // them out of the index file is the single largest discovery gap on the
+    // site. Category hubs keep their higher priority.
     .map((page) => {
       // A /zh page is the same document in the other language, so it inherits
       // the English route's lastmod and priority tier.
@@ -10291,7 +10296,7 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
   // off by the size of the noindex set. sitemapUrls is the emitted string, so
   // counting its <url> elements is the honest number.
   const sitemapCount = (sitemapUrls.match(/<url>/g) || []).length;
-  console.log(`[prerender] sitemap.xml: ${sitemapCount} URL(s) written (${pages.length - sitemapCount} page(s) excluded: noindex or product detail).`);
+  console.log(`[prerender] sitemap.xml: ${sitemapCount} URL(s) written (${pages.length - sitemapCount} page(s) excluded: noindex).`);
 
   // Manifest of the routes that have no CMS record, so the Worker can publish
   // them (its D1 scan never sees them). The old proxy — "the entry has no

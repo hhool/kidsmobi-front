@@ -25,20 +25,36 @@
  *   cd front && npm run build && node scripts/sync_sitemap_paths_to_worker.mjs
  * then `npm run check:workerparity` and redeploy the Worker.
  */
-import { writeFileSync } from 'fs';
+import { readFileSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
 
-import { deriveSitemapPaths } from './lib/sitemap-paths.mjs';
+import { deriveSitemapPaths, deriveWithheldProductIds } from './lib/sitemap-paths.mjs';
 
 const root = process.cwd();
 const distDir = resolve(root, 'dist');
 const outFile = resolve(root, '..', 'backend', 'api', 'worker', 'src', 'workerSitemapPaths.generated.ts');
 
 const { assetPaths, staticNoCmsPaths, staticLastmod, source, urlCount } = deriveSitemapPaths(distDir);
+const withheldProductIds = deriveWithheldProductIds(distDir);
 const sitemapPath = resolve(distDir, 'sitemap.xml');
 
 if (urlCount === 0) {
   console.error(`${sitemapPath} has no <url> entries — refusing to wipe the Worker's sitemap lists`);
+  process.exit(1);
+}
+
+// Withheld ids are what keeps the Worker's re-enabled product-detail emission
+// equal to the front's: the front drops these 33 rows entirely (stage-2 gate)
+// and 301s their URLs to the hub, so a sitemap entry for any of them would be a
+// redirect in the index file. A missing manifest is a broken build, not "none".
+if (withheldProductIds === null) {
+  console.error('dist/data/legacy-redirects.json is missing — run a full build before syncing');
+  process.exit(1);
+}
+const sitemapXml = readFileSync(sitemapPath, 'utf8');
+const withheldInSitemap = withheldProductIds.filter((id) => sitemapXml.includes(`/${id}<`) || sitemapXml.includes(`/${id}/`));
+if (withheldInSitemap.length > 0) {
+  console.error(`withheld product ids leaked into dist/sitemap.xml: ${withheldInSitemap.join(', ')}`);
   process.exit(1);
 }
 
@@ -97,10 +113,19 @@ ${staticNoCmsPaths.map((p) => `  ${JSON.stringify(p)},`).join('\n')}
 export const STATIC_PATH_LASTMOD: Readonly<Record<string, string>> = {
 ${Object.keys(staticLastmod).sort().map((route) => `  ${JSON.stringify(route)}: ${JSON.stringify(staticLastmod[route])},`).join('\n')}
 };
+
+/**
+ * Product ids the build withheld from the catalogue (dist/data/legacy-redirects.json
+ * withheld block). They have no detail page and every candidate URL 301s to a hub,
+ * so the Worker's D1 sitemap must skip them when it emits product detail rows.
+ */
+export const WITHHELD_PRODUCT_IDS: ReadonlyArray<string> = [
+${withheldProductIds.map((id) => `  ${JSON.stringify(id)},`).join('\n')}
+];
 `,
   'utf8',
 );
 
 console.log(
-  `wrote ${outFile} (${assetPaths.length} asset at 0.9, ${staticNoCmsPaths.length} no-CMS via ${source}, ${Object.keys(staticLastmod).length} static date(s), from ${urlCount} sitemap URL(s))`,
+  `wrote ${outFile} (${assetPaths.length} asset at 0.9, ${staticNoCmsPaths.length} no-CMS via ${source}, ${Object.keys(staticLastmod).length} static date(s), ${withheldProductIds.length} withheld product id(s), from ${urlCount} sitemap URL(s))`,
 );

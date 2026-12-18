@@ -26,8 +26,9 @@
  */
 import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
+import { createRequire } from 'module';
 
-import { deriveSitemapPaths } from './lib/sitemap-paths.mjs';
+import { deriveSitemapPaths, deriveWithheldProductIds } from './lib/sitemap-paths.mjs';
 import { WORKER_ROUTE_ZONES } from './workerRouteZones.mjs';
 // Same audit as check:legacyroutexzones, imported rather than re-implemented.
 // It used to be a CI step of its own; it cannot be, because it reads the
@@ -93,6 +94,7 @@ const parseMap = (name) => {
   return out;
 };
 const workerStaticLastmod = parseMap('STATIC_PATH_LASTMOD');
+const workerWithheldProductIds = parseList('WITHHELD_PRODUCT_IDS');
 
 // --- parse the retired-URL table ---------------------------------------------
 const redirects = JSON.parse(readFileSync(redirectsPath, 'utf8'));
@@ -299,6 +301,274 @@ const checks = [
     name: 'worker-sitemap-nocms-parity',
     ok: sameSet(distNoCmsPaths, workerNoCmsPaths),
     detail: `dist no-CMS routes (via ${nocmsSource}) [${(distNoCmsPaths || []).join(' ')}] must equal the Worker's STATIC_NO_CMS_PATHS [${(workerNoCmsPaths || []).join(' ')}] — re-run scripts/sync_sitemap_paths_to_worker.mjs`,
+  },
+  {
+    // 2026-12-18 goal change ("大量出词"): product detail pages are back in both
+    // sitemaps. The Worker's D1 scan now emits one URL per published product
+    // row minus the pruned set AND minus the 33 withheld rows (no detail page
+    // exists; every candidate URL 301s to a hub). The withheld id list is
+    // generated from the build's legacy-redirects.json, and the two sitemaps
+    // must agree on the resulting detail set: the distance between "front
+    // emits 140 product detail URLs" and "the Worker emits a different number"
+    // is exactly the 2026-12-15 hub gap again, one collection over.
+    name: 'worker-product-detail-sitemap-parity',
+    ...(() => {
+      const distXml = readFileSync(sitemapPath, 'utf8');
+      const distDetails = [
+        ...new Set(
+          [...distXml.matchAll(/<loc>[^<]*?(\/products\/[^/<]+\/[^/<]+)<\/loc>/g)].map((m) => m[1]),
+        ),
+      ].sort();
+      const derivedWithheld = deriveWithheldProductIds(resolve(root, 'dist'));
+      if (derivedWithheld === null || !Array.isArray(workerWithheldProductIds)) {
+        return {
+          ok: false,
+          detail:
+            'cannot compare withheld product ids: dist/data/legacy-redirects.json or the generated WITHHELD_PRODUCT_IDS is missing — run a full build and scripts/sync_sitemap_paths_to_worker.mjs',
+        };
+      }
+      const withheldSet = new Set(derivedWithheld);
+      const leaked = distDetails.filter((p) => withheldSet.has(p.split('/').pop()));
+      if (leaked.length) {
+        return { ok: false, detail: `withheld product ids present in dist/sitemap.xml: ${leaked.slice(0, 5).join(' ')}` };
+      }
+      if (!sameSet(derivedWithheld, workerWithheldProductIds)) {
+        return {
+          ok: false,
+          detail:
+            `the Worker's WITHHELD_PRODUCT_IDS (${workerWithheldProductIds.length}) must equal the ids in ` +
+            `dist/data/legacy-redirects.json withheld (${derivedWithheld.length}) — re-run scripts/sync_sitemap_paths_to_worker.mjs`,
+        };
+      }
+      const workerSrc = readFileSync(resolve(backendWorker, 'src', 'index.ts'), 'utf8');
+      if (/if\s*\(\s*collection\s*===\s*["']products["']\s*\)\s*\{\s*continue;\s*\}/.test(workerSrc)) {
+        return {
+          ok: false,
+          detail: 'the Worker sitemap still skips the products collection (products are back in the sitemap since 2026-12-18)',
+        };
+      }
+      if (!/WITHHELD_PRODUCT_ID_SET\.has\(|WITHHELD_PRODUCT_IDS\.has\(/.test(workerSrc)) {
+        return { ok: false, detail: 'the Worker does not skip WITHHELD_PRODUCT_IDS when emitting product detail rows' };
+      }
+      if (distDetails.length === 0) {
+        return { ok: false, detail: 'dist/sitemap.xml contains no product detail URLs — the sitemap filter change did not take effect' };
+      }
+      return {
+        ok: true,
+        detail: `${distDetails.length} product detail URLs in dist/sitemap.xml, ${derivedWithheld.length} withheld ids skipped by the Worker and matching the build`,
+      };
+    })(),
+  },
+  {
+    // 2026-12-18, found while shipping the product-detail reversal: the Worker
+    // carried its own copy of the product slug table + category resolver, and
+    // both had drifted from src/lib/productCategoryPaths.ts since the
+    // 2026-10-25 kebab-case split. The Worker still re-homed wagons, ride-ons
+    // and playards onto "kids-tricycles" and lacked the id-prefix override, so
+    // 16 of 140 detail URLs it derived pointed at directories the front never
+    // serves (scooters under /products/electric-cars/, wagons under
+    // /products/kids-tricycles/). Those 16 were invisible while the Worker
+    // withheld products (2026-11-10) and went straight into the sitemap the
+    // moment products returned. The Worker's maps and the prefix override must
+    // equal the front's; the D1 payload comparison in the release notes
+    // confirmed 140/140 identical paths after the fix.
+    name: 'worker-product-detail-dir-parity',
+    ...(() => {
+      const frontSrc = readFileSync(resolve(root, 'src', 'lib', 'productCategoryPaths.ts'), 'utf8');
+      const workerSrc = readFileSync(resolve(backendWorker, 'src', 'index.ts'), 'utf8');
+      const parseObjectTable = (src, name) => {
+        const m = src.match(new RegExp(`const ${name}[^=]*=\\s*\\{([\\s\\S]*?)\\n\\};`));
+        if (!m) return null;
+        const out = {};
+        // Bare keys (stroller: "strollers") and quoted keys ("kids-bikes": ...)
+        // both occur; matching only quoted keys parsed 9 of 26 entries on the
+        // first try and the sabotage test (flip kids_push_ride_ons back to
+        // kids-tricycles) stayed green.
+        for (const [, q, bare, v] of m[1].matchAll(
+          /(?:"([^"]+)"|([A-Za-z_][A-Za-z0-9_ ]*)):\s*"([^"]*)"/g,
+        )) {
+          out[q || bare.trim()] = v;
+        }
+        return out;
+      };
+      const frontSlugs = parseObjectTable(frontSrc, 'PRODUCT_CATEGORY_URL_SLUGS');
+      const workerSlugs = parseObjectTable(workerSrc, 'PRODUCT_CATEGORY_SLUGS');
+      const frontAliases = parseObjectTable(frontSrc, 'PRODUCT_CATEGORY_PRIMARY_ALIASES');
+      const workerAliases = parseObjectTable(workerSrc, 'PRODUCT_ROUTE_ALIASES');
+      if (!frontSlugs || !workerSlugs || !frontAliases || !workerAliases) {
+        return {
+          ok: false,
+          detail:
+            'cannot compare product detail slug tables: expected PRODUCT_CATEGORY_URL_SLUGS + PRODUCT_CATEGORY_PRIMARY_ALIASES in src/lib/productCategoryPaths.ts and PRODUCT_CATEGORY_SLUGS + PRODUCT_ROUTE_ALIASES in the Worker',
+        };
+      }
+      // Positive control on the parser itself: a table that parsed as {} would
+      // compare equal to anything. The front table has 26 entries and the
+      // alias table 33 today; floor at 20 / 25 so a parser regression fails
+      // loudly instead of passing on empty objects.
+      if (
+        Object.keys(frontSlugs).length < 20 ||
+        Object.keys(workerSlugs).length < 20 ||
+        Object.keys(frontAliases).length < 25 ||
+        Object.keys(workerAliases).length < 25
+      ) {
+        return {
+          ok: false,
+          detail:
+            `product slug tables parsed implausibly small (front slugs ${Object.keys(frontSlugs).length}, ` +
+            `worker slugs ${Object.keys(workerSlugs).length}, front aliases ${Object.keys(frontAliases).length}, ` +
+            `worker aliases ${Object.keys(workerAliases).length}) — the guard's table parser no longer matches the source shape`,
+        };
+      }
+      const diffTables = (a, b) => {
+        const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+        return [...keys].filter((k) => a[k] !== b[k]).sort();
+      };
+      const slugDiff = diffTables(frontSlugs, workerSlugs);
+      const aliasDiff = diffTables(frontAliases, workerAliases);
+      if (slugDiff.length || aliasDiff.length) {
+        const fmt = (keys, a, b) =>
+          keys
+            .slice(0, 6)
+            .map((k) => `${k}: front=${JSON.stringify(a[k])} worker=${JSON.stringify(b[k])}`)
+            .join('; ');
+        return {
+          ok: false,
+          detail:
+            (slugDiff.length
+              ? `PRODUCT_CATEGORY_SLUGS drifted from PRODUCT_CATEGORY_URL_SLUGS (${slugDiff.length}): ${fmt(slugDiff, frontSlugs, workerSlugs)}. `
+              : '') +
+            (aliasDiff.length
+              ? `PRODUCT_ROUTE_ALIASES drifted from PRODUCT_CATEGORY_PRIMARY_ALIASES (${aliasDiff.length}): ${fmt(aliasDiff, frontAliases, workerAliases)}. `
+              : '') +
+            'Mirror front/src/lib/productCategoryPaths.ts in the Worker sitemap derivation.',
+        };
+      }
+      // The stale copy also lacked step 2 of resolveProductDetailCategorySlug
+      // (id-prefix override). Assert the override exists in the Worker source,
+      // not just the table values: with the table fixed but the override gone,
+      // rows whose categoryId disagrees with their id prefix go to the wrong
+      // directory again (scooters-* under electric_vehicles is the live case).
+      if (!/const prefixCategory = PRODUCT_ROUTE_ALIASES\[idPrefix\]/.test(workerSrc)) {
+        return {
+          ok: false,
+          detail:
+            'the Worker product category resolver is missing the id-prefix override (PRODUCT_ROUTE_ALIASES[idPrefix]) that resolveProductDetailCategorySlug applies',
+        };
+      }
+      if (!/prefixCategory !== normalized && normalized !== "stroller"/.test(workerSrc) && !/prefixCategory !== normalized && normalized !== 'stroller'/.test(workerSrc)) {
+        return {
+          ok: false,
+          detail:
+            'the Worker id-prefix override must yield to the "stroller" inference like the front (normalized !== "stroller"), or stroller rows get re-homed by prefix',
+        };
+      }
+      return {
+        ok: true,
+        detail: `Worker slug table (${Object.keys(workerSlugs).length} keys) equals PRODUCT_CATEGORY_URL_SLUGS and aliases (${Object.keys(workerAliases).length} keys) equal PRODUCT_CATEGORY_PRIMARY_ALIASES; id-prefix override present`,
+      };
+    })(),
+  },
+  {
+    // Behavioural version of the check above: transpile the Worker's OWN
+    // deriveProductDetailPath out of backend/api/worker/src/index.ts and run it
+    // over the front's product snapshot (published rows), skipping the same
+    // pruned + withheld ids the Worker skips, then compare the resulting set
+    // to the product detail URLs dist/sitemap.xml carries. Reading source for
+    // a pattern only proves a line exists — a resolver wrapped in `false &&`
+    // still contains the line. This runs the code, so the 16 misdirected URLs
+    // from 2026-12-18 (scooters→electric-cars, wagons/ride-ons/playards→
+    // kids-tricycles) cannot come back quietly.
+    name: 'worker-product-detail-path-parity',
+    ...(() => {
+      let ts;
+      try {
+        ts = createRequire(import.meta.url)('typescript');
+      } catch (err) {
+        return { ok: false, detail: `cannot load typescript to run the Worker resolver: ${err && err.message}` };
+      }
+      const workerPath = resolve(backendWorker, 'src', 'index.ts');
+      const workerSrc = readFileSync(workerPath, 'utf8');
+      const segMatch = workerSrc.match(/function routeSegment\(input: unknown\): string \{[\s\S]*?\n\}/);
+      const startIdx = workerSrc.indexOf('const PRODUCT_CATEGORY_SLUGS');
+      const endIdx = workerSrc.indexOf('type SitemapEntry = {');
+      if (!segMatch || startIdx < 0 || endIdx <= startIdx) {
+        return {
+          ok: false,
+          detail:
+            'cannot extract the Worker product detail resolver from src/index.ts (routeSegment / PRODUCT_CATEGORY_SLUGS .. type SitemapEntry)',
+        };
+      }
+      const block = workerSrc.slice(startIdx, endIdx);
+      const js = ts.transpileModule(
+        `${segMatch[0]}\n${block}\nmodule.exports = { deriveProductDetailPath };`,
+        { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } },
+      ).outputText;
+      const mod = { exports: {} };
+      let deriveProductDetailPath;
+      try {
+        new Function('module', 'exports', js)(mod, mod.exports);
+        deriveProductDetailPath = mod.exports.deriveProductDetailPath;
+      } catch (err) {
+        return { ok: false, detail: `Worker product resolver failed to evaluate: ${err && err.message}` };
+      }
+      if (typeof deriveProductDetailPath !== 'function') {
+        return { ok: false, detail: 'Worker module did not export deriveProductDetailPath' };
+      }
+
+      const snapshotPath = resolve(root, 'scripts', 'cms-snapshots', 'products.json');
+      if (!existsSync(snapshotPath)) {
+        return { ok: false, detail: `product snapshot missing: ${snapshotPath}` };
+      }
+      const snapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+      const rows = (Array.isArray(snapshot) ? snapshot : snapshot.data || snapshot.items || []).filter(
+        (p) => String(p.status || '').trim().toLowerCase() === 'published',
+      );
+      const pruned = new Set();
+      const prunedGenPath = resolve(backendWorker, 'src', 'prunedProducts.generated.ts');
+      if (existsSync(prunedGenPath)) {
+        const prunedGen = readFileSync(prunedGenPath, 'utf8');
+        // PRUNED_PRODUCT_ID_SET = keys of the STAGE_1 + STAGE_2 maps. Read only
+        // that span: the PRUNED_PRODUCT_REDIRECTS table below it keys on full
+        // paths and would not match ids anyway.
+        const spanEnd = prunedGen.indexOf('PRUNED_PRODUCT_ID_SET');
+        const span = spanEnd > 0 ? prunedGen.slice(0, spanEnd) : prunedGen;
+        for (const m of span.matchAll(/^  "([^"]+)":/gm)) pruned.add(m[1]);
+      }
+      const withheldIds = new Set(workerWithheldProductIds || []);
+      // Mirror the Worker's row loop: published rows only, skip the pruned set
+      // and WITHHELD_PRODUCT_IDS, then derive the detail path from the row.
+      const derives = new Set();
+      for (const row of rows) {
+        const id = String(row.id || '');
+        if (pruned.has(id) || withheldIds.has(id)) continue;
+        const p = deriveProductDetailPath(row);
+        if (p) derives.add(p);
+      }
+
+      const distXml = readFileSync(sitemapPath, 'utf8');
+      const distDetails = new Set(
+        [...distXml.matchAll(/<loc>[^<]*?(\/products\/[^/<]+\/[^/<]+)<\/loc>/g)].map((m) => m[1]),
+      );
+      if (distDetails.size === 0) {
+        return { ok: false, detail: 'dist/sitemap.xml has no product detail URLs to compare against' };
+      }
+      const onlyWorker = [...derives].filter((p) => !distDetails.has(p)).sort();
+      const onlyDist = [...distDetails].filter((p) => !derives.has(p)).sort();
+      if (onlyWorker.length || onlyDist.length) {
+        return {
+          ok: false,
+          detail:
+            `Worker-derived product detail paths differ from dist/sitemap.xml: worker ${derives.size} vs dist ${distDetails.size}; ` +
+            `worker-only [${onlyWorker.slice(0, 6).join(' ')}] dist-only [${onlyDist.slice(0, 6).join(' ')}] — ` +
+            'the Worker resolver must mirror resolveProductDetailCategorySlug + productDetailUrlSlug',
+        };
+      }
+      return {
+        ok: true,
+        detail: `${derives.size}/${distDetails.size} product detail paths identical between the Worker resolver (run over ${rows.length} published snapshot rows) and dist/sitemap.xml`,
+      };
+    })(),
   },
   {
     // The product category hubs are the one sitemap family that is NOT covered
