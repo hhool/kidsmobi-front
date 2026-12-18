@@ -38,6 +38,18 @@ export const CMS_SEO_TITLE_OVERRIDES: Record<string, { en?: string; zh?: string 
   },
 
   /**
+   * 2026-12-18 GSC gap: "is cubsala a good bike brand" (29 impressions, pos
+   * 10.1 in the peak week) and "is cubsala a good bmx brand" (11) land on this
+   * review, whose CMS title is the lowercase product name with no question or
+   * "review" wording. The override answers the question in the tab title; the
+   * visible h1 keeps the CMS title, and the CMS record (en.title) is left
+   * untouched because evaluationRoutePath slugs the route from it.
+   */
+  "ev_1786174940841": {
+    en: "Is Cubsala a Good Bike Brand? Review | KidsTravelLab",
+  },
+
+  /**
    * The CMS title reads "Best Jogging stroller review with Jeep Alterrain".
    * "Alterrain" is a mangling of the product line's own name — the product
    * this review covers is the Jeep Cross-Country Sport Plus Jogger — and a
