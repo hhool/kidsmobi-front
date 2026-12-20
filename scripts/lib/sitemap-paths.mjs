@@ -84,6 +84,35 @@ export function deriveWithheldProductIds(distDir) {
 }
 
 /**
+ * Product ids whose detail URL was merged into a review (the Worker 301s the
+ * product URL to /reviews/single/...; source: src/data/mergedReviewPages.ts,
+ * published into the `exact` block of dist/data/legacy-redirects.json). A
+ * product URL whose destination is a review has no page of its own, so neither
+ * sitemap may advertise it and the Worker must skip the D1 row when emitting
+ * product detail URLs.
+ *
+ * Found on 2026-12-20: the Cubsala product URL was still in both live 547-URL
+ * sitemaps and linked from the /products/kids-bikes/ hub + ItemList while the
+ * Worker answered 301 — Google kept the review query on the retired URL.
+ */
+export function deriveMergedProductIds(distDir) {
+  const redirectsPath = resolve(distDir, 'data', 'legacy-redirects.json');
+  if (!existsSync(redirectsPath)) return null;
+  const redirects = JSON.parse(readFileSync(redirectsPath, 'utf8'));
+  const exact = Array.isArray(redirects.exact) ? redirects.exact : Object.entries(redirects.exact || {});
+  const ids = new Set();
+  for (const [from, to] of exact) {
+    const source = String(from || '');
+    const target = String(to || '');
+    if (source.startsWith('/products/') && target.startsWith('/reviews/')) {
+      const id = source.split('/').pop();
+      if (id) ids.add(id);
+    }
+  }
+  return [...ids].sort();
+}
+
+/**
  * `dist/sitemap-static-lastmod.json` — the prerender's own statement of which
  * routes it dated without a CMS record, and with what date.
  *

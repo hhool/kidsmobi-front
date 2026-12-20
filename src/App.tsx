@@ -39,6 +39,7 @@ import { translations, translateProduct, translateNewsArticle, translateGuideArt
 import { formatWeight, formatHeight } from "./lib/units";
 import { resolveProductImages, normalizeMediaUrl } from "./lib/productImages";
 import { getProductDisplayTitle, getProductImageAlt, getProductsPageSeoTitle } from "./lib/productSeoText";
+import { productPageOverride } from "./lib/productPageOverrides";
 import { productCategoryPath, productDetailPath, productCategoryUrlSlug, productDetailUrlSlug } from "./lib/productCategoryPaths";
 import { buildProductFaqsFromDisplayFields, faqPageSchema, FAQ_MIN_QUESTIONS } from "./lib/productFaq";
 import { ABOUT_FAQS, ABOUT_FAQS_ZH } from "./lib/pageFaq";
@@ -389,6 +390,11 @@ const trimSeoText = (value: string, limit: number) => {
 };
 
 const buildProductDetailTitle = (product: Product, lang: "zh" | "en") => {
+  // A reviewed answer-first override (src/lib/productPageOverrides.ts) is the
+  // complete <title>; the prerender reads the same module so the delivered
+  // head and the hydrated tab agree.
+  const pageOverride = productPageOverride(product?.id, lang);
+  if (pageOverride?.title) return pageOverride.title;
   const baseTitle = getProductDisplayTitle(product, lang);
   // The brand suffix stays only while the whole title fits in the budget.
   // This used to be a hard slice at 60 characters, which cut mid-word
@@ -399,6 +405,8 @@ const buildProductDetailTitle = (product: Product, lang: "zh" | "en") => {
 };
 
 const buildProductDetailDescription = (product: Product, lang: "zh" | "en") => {
+  const pageOverride = productPageOverride(product?.id, lang);
+  if (pageOverride?.description) return trimSeoText(pageOverride.description, SEO_TDK_LIMITS.description);
   const baseTitle = getProductDisplayTitle(product, lang);
   const ageRange = String(product.ageRange || "").trim();
   const desc = lang === "zh"

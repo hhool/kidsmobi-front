@@ -28,7 +28,7 @@
 import { readFileSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
 
-import { deriveSitemapPaths, deriveWithheldProductIds } from './lib/sitemap-paths.mjs';
+import { deriveSitemapPaths, deriveWithheldProductIds, deriveMergedProductIds } from './lib/sitemap-paths.mjs';
 
 const root = process.cwd();
 const distDir = resolve(root, 'dist');
@@ -36,6 +36,7 @@ const outFile = resolve(root, '..', 'backend', 'api', 'worker', 'src', 'workerSi
 
 const { assetPaths, staticNoCmsPaths, staticLastmod, source, urlCount } = deriveSitemapPaths(distDir);
 const withheldProductIds = deriveWithheldProductIds(distDir);
+const mergedProductIds = deriveMergedProductIds(distDir);
 const sitemapPath = resolve(distDir, 'sitemap.xml');
 
 if (urlCount === 0) {
@@ -55,6 +56,20 @@ const sitemapXml = readFileSync(sitemapPath, 'utf8');
 const withheldInSitemap = withheldProductIds.filter((id) => sitemapXml.includes(`/${id}<`) || sitemapXml.includes(`/${id}/`));
 if (withheldInSitemap.length > 0) {
   console.error(`withheld product ids leaked into dist/sitemap.xml: ${withheldInSitemap.join(', ')}`);
+  process.exit(1);
+}
+
+// Merged listings: the product URL 301s into its review, so the front drops the
+// row from every page surface (2026-12-20). A missing list here is a broken
+// build, not "none" — and if a merged id still sits in the sitemap the front
+// filter did not take effect.
+if (mergedProductIds === null) {
+  console.error('dist/data/legacy-redirects.json is missing — run a full build before syncing');
+  process.exit(1);
+}
+const mergedInSitemap = mergedProductIds.filter((id) => sitemapXml.includes(`/${id}<`) || sitemapXml.includes(`/${id}/`) || sitemapXml.includes(`/${id}"`));
+if (mergedInSitemap.length > 0) {
+  console.error(`merged (retired-into-review) product ids leaked into dist/sitemap.xml: ${mergedInSitemap.join(', ')}`);
   process.exit(1);
 }
 
@@ -122,10 +137,19 @@ ${Object.keys(staticLastmod).sort().map((route) => `  ${JSON.stringify(route)}: 
 export const WITHHELD_PRODUCT_IDS: ReadonlyArray<string> = [
 ${withheldProductIds.map((id) => `  ${JSON.stringify(id)},`).join('\n')}
 ];
+
+/**
+ * Product ids whose detail URL was merged into a review (dist/data/legacy-redirects.json
+ * exact rules product -> /reviews/...). Their row still exists in D1 and the Worker
+ * 301s the URL, so the Worker sitemap must skip them when it emits product detail rows.
+ */
+export const MERGED_PRODUCT_IDS: ReadonlyArray<string> = [
+${mergedProductIds.map((id) => `  ${JSON.stringify(id)},`).join('\n')}
+];
 `,
   'utf8',
 );
 
 console.log(
-  `wrote ${outFile} (${assetPaths.length} asset at 0.9, ${staticNoCmsPaths.length} no-CMS via ${source}, ${Object.keys(staticLastmod).length} static date(s), ${withheldProductIds.length} withheld product id(s), from ${urlCount} sitemap URL(s))`,
+  `wrote ${outFile} (${assetPaths.length} asset at 0.9, ${staticNoCmsPaths.length} no-CMS via ${source}, ${Object.keys(staticLastmod).length} static date(s), ${withheldProductIds.length} withheld + ${mergedProductIds.length} merged product id(s), from ${urlCount} sitemap URL(s))`,
 );

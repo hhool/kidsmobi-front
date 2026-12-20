@@ -270,6 +270,7 @@ import {
 import { sanitizeUnsupportedClaims } from "../src/lib/unsupportedClaims";
 import { resolveSectionRouteSeo } from "../src/lib/cmsSectionSeo";
 import { cmsSeoTitleOverride } from "../src/lib/seoTitleOverrides";
+import { productPageOverride } from "../src/lib/productPageOverrides";
 import { buildArticleMetaDescription } from "../src/lib/articleDescription";
 import { ZH_HUB_INTRO } from "../src/lib/zhHubCopy";
 import { applyBrandSuffix } from "../src/lib/documentTitle";
@@ -9417,14 +9418,19 @@ function renderProductDetailPage(
   const faqJsonLd =
     productFaqs.length >= FAQ_MIN_QUESTIONS ? faqPageSchema(productFaqs) : null;
 
+  // A reviewed answer-first override (src/lib/productPageOverrides.ts) moves
+  // only the <title> and meta description; the visible H1 keeps the product
+  // name. The SPA reads the same module, so both renderers publish one string.
+  const pageOverride = productPageOverride(id, "en");
+
   return {
     route,
     title: seoTitle,
     // The brand suffix only stays while the WHOLE title fits in the
     // 60-character budget. On the longer model names it does not fit,
     // and a searcher looking for a stroller is looking for the stroller.
-    fullTitle: applyBrandSuffix(seoTitle),
-    description: metaDescription,
+    fullTitle: pageOverride?.title ?? applyBrandSuffix(seoTitle),
+    description: pageOverride?.description ?? metaDescription,
     body,
     image: image || undefined,
     preloadImage: image || undefined,
@@ -9702,9 +9708,23 @@ async function main() {
   // consumer reads from. Filtering this high guarantees the hubs, detail pages,
   // related-product links, reviews hub, sitemap and generated _redirects are all
   // derived from one list — nothing can link to a page we no longer publish.
-  const cmsProductsVisible = (cmsProducts as CmsProductFull[]).filter(
+  // Retired merged listings (a product URL 301'd into its review — see
+  // src/data/mergedReviewPages.ts) are dropped from the same list. On
+  // 2026-12-20 the Cubsala product URL was still in both live sitemaps and
+  // linked from the /products/kids-bikes/ hub + ItemList even though the
+  // Worker 301'd it to the review, and Google kept landing the review query
+  // on it. The CMS row stays resolvable for the surviving review's structured
+  // data and the comparison review that tested it, so productMap keeps it
+  // (built from cmsProductsResolvable) while every page surface — hubs,
+  // detail pages, related links, sitemap — reads the filtered
+  // cmsProductsVisible.
+  const cmsProductsResolvable = (cmsProducts as CmsProductFull[]).filter(
     (product) => !isPrunedProduct(product?.id) && hasConsistentProductCategory(product),
   );
+  const cmsProductsVisible = cmsProductsResolvable.filter(
+    (product) => !isMergedProductId(product?.id),
+  );
+  const mergedProductCount = cmsProductsResolvable.length - cmsProductsVisible.length;
   const cmsProductsFullFinal = cmsProductsVisible;
   if (cmsProductsFullFinal.length < 100) {
     console.warn(
@@ -9713,12 +9733,14 @@ async function main() {
   }
   if (cmsProducts.length !== cmsProductsVisible.length) {
     console.log(
-      `[prerender] stage-1: ${cmsProducts.length - cmsProductsVisible.length} duplicate product listing(s) withheld (${cmsProductsVisible.length} published).`,
+      `[prerender] stage-1: ${cmsProducts.length - cmsProductsResolvable.length} duplicate product listing(s) withheld` +
+        (mergedProductCount ? `, ${mergedProductCount} retired merged listing(s) dropped from pages` : "") +
+        ` (${cmsProductsVisible.length} published).`,
     );
   }
   const productMap = new Map<string, CmsProductLite>();
   const cmsProductsFull = cmsProductsVisible;
-  for (const product of cmsProductsVisible) {
+  for (const product of cmsProductsResolvable) {
     const id = String(product?.id || "").trim().toLowerCase();
     if (id) productMap.set(id, product);
   }
@@ -10607,7 +10629,10 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
     };
     for (const product of cmsProducts as CmsProductFull[]) {
       const id = cmsRouteSegment(product.id);
-      if (!id || emittedIds.has(id) || isPrunedProduct(product.id)) continue;
+      // Merged rows (product URL 301'd into a review) already have a curated
+      // exact rule to that review — skip them here so one product id never
+      // resolves to two destinations (the parity guard asserts one target per id).
+      if (!id || emittedIds.has(id) || isPrunedProduct(product.id) || isMergedProductId(product.id)) continue;
       const idPrefix = String(product.id || "").split("-")[0].toLowerCase();
       const targetSlug = slugForCategoryId[idPrefix];
       if (!targetSlug || !hubSlugs.has(targetSlug)) continue;

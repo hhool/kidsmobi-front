@@ -28,7 +28,7 @@ import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import { createRequire } from 'module';
 
-import { deriveSitemapPaths, deriveWithheldProductIds } from './lib/sitemap-paths.mjs';
+import { deriveSitemapPaths, deriveWithheldProductIds, deriveMergedProductIds } from './lib/sitemap-paths.mjs';
 import { WORKER_ROUTE_ZONES } from './workerRouteZones.mjs';
 // Same audit as check:legacyroutexzones, imported rather than re-implemented.
 // It used to be a CI step of its own; it cannot be, because it reads the
@@ -95,6 +95,7 @@ const parseMap = (name) => {
 };
 const workerStaticLastmod = parseMap('STATIC_PATH_LASTMOD');
 const workerWithheldProductIds = parseList('WITHHELD_PRODUCT_IDS');
+const workerMergedProductIds = parseList('MERGED_PRODUCT_IDS');
 
 // --- parse the retired-URL table ---------------------------------------------
 const redirects = JSON.parse(readFileSync(redirectsPath, 'utf8'));
@@ -340,6 +341,37 @@ const checks = [
             `dist/data/legacy-redirects.json withheld (${derivedWithheld.length}) — re-run scripts/sync_sitemap_paths_to_worker.mjs`,
         };
       }
+      // Merged listings (product URL 301'd into a review — the Cubsala URL was
+      // still in both 547-URL sitemaps on 2026-12-20). Neither sitemap may list
+      // one and the Worker must skip the D1 row alongside the withheld set.
+      const derivedMerged = deriveMergedProductIds(resolve(root, 'dist'));
+      if (derivedMerged === null || !Array.isArray(workerMergedProductIds)) {
+        return {
+          ok: false,
+          detail:
+            'cannot compare merged product ids: dist/data/legacy-redirects.json or the generated MERGED_PRODUCT_IDS is missing — run a full build and scripts/sync_sitemap_paths_to_worker.mjs',
+        };
+      }
+      if (derivedMerged.length === 0) {
+        return {
+          ok: false,
+          detail:
+            'derived 0 merged product ids from dist/data/legacy-redirects.json — the product -> review 301 rule is missing from the exact redirect table (mergedReviewPages.ts)',
+        };
+      }
+      const mergedSet = new Set(derivedMerged);
+      const mergedLeaked = distDetails.filter((p) => mergedSet.has(p.split('/').pop()));
+      if (mergedLeaked.length) {
+        return { ok: false, detail: `merged (retired-into-review) product ids present in dist/sitemap.xml: ${mergedLeaked.slice(0, 5).join(' ')}` };
+      }
+      if (!sameSet(derivedMerged, workerMergedProductIds)) {
+        return {
+          ok: false,
+          detail:
+            `the Worker's MERGED_PRODUCT_IDS (${workerMergedProductIds.length}) must equal the product->review ids in ` +
+            `dist/data/legacy-redirects.json exact (${derivedMerged.length}) — re-run scripts/sync_sitemap_paths_to_worker.mjs`,
+        };
+      }
       const workerSrc = readFileSync(resolve(backendWorker, 'src', 'index.ts'), 'utf8');
       if (/if\s*\(\s*collection\s*===\s*["']products["']\s*\)\s*\{\s*continue;\s*\}/.test(workerSrc)) {
         return {
@@ -350,12 +382,15 @@ const checks = [
       if (!/WITHHELD_PRODUCT_ID_SET\.has\(|WITHHELD_PRODUCT_IDS\.has\(/.test(workerSrc)) {
         return { ok: false, detail: 'the Worker does not skip WITHHELD_PRODUCT_IDS when emitting product detail rows' };
       }
+      if (!/MERGED_PRODUCT_ID_SET\.has\(|MERGED_PRODUCT_IDS\.has\(/.test(workerSrc)) {
+        return { ok: false, detail: 'the Worker does not skip MERGED_PRODUCT_IDS when emitting product detail rows' };
+      }
       if (distDetails.length === 0) {
         return { ok: false, detail: 'dist/sitemap.xml contains no product detail URLs — the sitemap filter change did not take effect' };
       }
       return {
         ok: true,
-        detail: `${distDetails.length} product detail URLs in dist/sitemap.xml, ${derivedWithheld.length} withheld ids skipped by the Worker and matching the build`,
+        detail: `${distDetails.length} product detail URLs in dist/sitemap.xml, ${derivedWithheld.length} withheld + ${derivedMerged.length} merged ids skipped by the Worker and matching the build`,
       };
     })(),
   },
@@ -536,12 +571,14 @@ const checks = [
         for (const m of span.matchAll(/^  "([^"]+)":/gm)) pruned.add(m[1]);
       }
       const withheldIds = new Set(workerWithheldProductIds || []);
-      // Mirror the Worker's row loop: published rows only, skip the pruned set
-      // and WITHHELD_PRODUCT_IDS, then derive the detail path from the row.
+      const mergedIds = new Set(workerMergedProductIds || []);
+      // Mirror the Worker's row loop: published rows only, skip the pruned set,
+      // WITHHELD_PRODUCT_IDS and MERGED_PRODUCT_IDS, then derive the detail
+      // path from the row.
       const derives = new Set();
       for (const row of rows) {
         const id = String(row.id || '');
-        if (pruned.has(id) || withheldIds.has(id)) continue;
+        if (pruned.has(id) || withheldIds.has(id) || mergedIds.has(id)) continue;
         const p = deriveProductDetailPath(row);
         if (p) derives.add(p);
       }
