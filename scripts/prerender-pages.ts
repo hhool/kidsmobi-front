@@ -214,6 +214,7 @@ import { RETIRED_CATEGORY_GUIDE_REDIRECTS } from "../src/data/categoryGuides";
 import {
   MERGED_PRODUCT_REVIEW_REDIRECTS,
   isMergedProductId,
+  mergedProductFallbackHref,
 } from "../src/data/mergedReviewPages";
 import { relatedProductsBlockHtml } from "./assetRelatedProducts";
 import { BUDGET_PATH, budgetSeo, budgetStrings } from "../src/data/balanceBikeBudget";
@@ -2873,9 +2874,8 @@ function renderEvaluationDetailPage(
               // to it here would be a self-redirect. Send merged products to
               // the category hub instead; the review itself is already open.
               const merged = isMergedProductId(String(p.id));
-              const href = merged
-                ? "/products/kids-bikes/"
-                : `/products/${resolveProductDetailCategorySlug(p as Record<string, unknown>)}/${p.id}`;
+              const href = (merged && mergedProductFallbackHref(String(p.id))) ||
+                `/products/${resolveProductDetailCategorySlug(p as Record<string, unknown>)}/${p.id}`;
               return `<li style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 16px;"><a href="${escapeHtml(href)}" style="color: #c2410c; font-weight: 700; text-decoration: none;">${escapeHtml(label)}</a><span style="display: block; margin-top: 4px; font-size: 0.85rem; color: #64748b;">${merged ? "Consolidated into this review — browse the category for alternatives." : "Full lab review, live pricing &amp; safety score."}</span></li>`;
             })
             .join("")}
@@ -10514,6 +10514,25 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
   const REHOMED_PAGE_301S: Array<[string, string]> = [
     // 2026-12-14: cannibalisation merge — declared in src/data/mergedReviewPages.ts.
     ...MERGED_PRODUCT_REVIEW_REDIRECTS.map(([from, to]) => [from, to] as [string, string]),
+    // 2026-12-21: three review titles named the wrong product (or stopped
+    // mid-phrase) while the body reviewed a different listing: "Graco Ultra
+    // Air" on the Graco Ready2Jet, "Jeep Alterrain" on the Jeep Cross-Country
+    // Sport Plus Jogger, and a truncated "Chicco Bravo Trio stroller reviews
+    // with comprehensive". The CMS titles are corrected now; the route is
+    // slugged from the title, so the old URLs keep answering with exact 301s.
+    // Targets are file routes (no trailing slash).
+    [
+      "/reviews/single/graco-ultra-air-travel-stroller-reviews",
+      "/reviews/single/graco-ready2jet-travel-stroller-review",
+    ],
+    [
+      "/reviews/single/best-jogging-stroller-review-with-jeep-alterrain",
+      "/reviews/single/jeep-cross-country-jogging-stroller-review",
+    ],
+    [
+      "/reviews/single/chicco-bravo-trio-stroller-reviews-with-comprehensive",
+      "/reviews/single/chicco-bravo-trio-travel-system-review",
+    ],
     // 2026-10-22: the /safety/ level is gone; the recall record now sits with
     // the other risk-topic pages. It is the thickest page on the site and the
     // whole site links to it, so the old URL has to keep answering.

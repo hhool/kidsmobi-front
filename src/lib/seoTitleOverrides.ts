@@ -34,7 +34,7 @@ export const CMS_SEO_TITLE_OVERRIDES: Record<string, { en?: string; zh?: string 
    * two read as different questions.
    */
   "guide-2026-bike-balance-vs-training": {
-    en: "Training Wheels or Balance Bike | BalanceBikeToddler",
+    en: "Training Wheels or Balance Bike | KidsTravelLab",
   },
 
   /**
@@ -55,28 +55,6 @@ export const CMS_SEO_TITLE_OVERRIDES: Record<string, { en?: string; zh?: string 
   },
 
   /**
-   * The CMS title reads "Best Jogging stroller review with Jeep Alterrain".
-   * "Alterrain" is a mangling of the product line's own name — the product
-   * this review covers is the Jeep Cross-Country Sport Plus Jogger — and a
-   * typo in the search-result line is a typo on every search for it. The
-   * product's own CMS record carries no "All-Terrain" either, so the title
-   * keeps the query it was written for and drops the mangled word.
-   */
-  "ev_1786178498659": {
-    en: "Best Jogging Stroller Review: Jeep | BalanceBikeToddler",
-  },
-
-  /**
-   * The CMS title reads "Chicco Bravo Trio  stroller reviews with
-   * comprehensive " — it stops mid-phrase, with a double space and a
-   * trailing space. The review covers the whole travel system (stroller plus
-   * KeyFit car seat), which is what the Chinese title already says.
-   */
-  "ev_1786174722075": {
-    en: "Chicco Bravo Trio Stroller Reviews | BalanceBikeToddler",
-  },
-
-  /**
    * The CMS title "Coaster vs Hand Brake Kids" spells out none of the words a
    * parent types ("coaster brake", "hand brake"), and the guide answers a
    * question that recurs in parent forums: whether small hands can work a hand
@@ -85,6 +63,20 @@ export const CMS_SEO_TITLE_OVERRIDES: Record<string, { en?: string; zh?: string 
    */
   "guide-2026-bike-brake": {
     en: "Coaster Brake vs Hand Brake for Kids | KidsTravelLab",
+  },
+
+  /**
+   * 2026-12-21: the Besrey review's CMS title is "Besrey Kick Scooter Reviews
+   * for Kids Ages 3-10" (48 chars) — with the 15-char brand suffix it exceeds
+   * the 60-char cap, and the cap dropped the age range, shipping "Besrey Kick
+   * Scooter Reviews for Kids Ages | KidsTravelLab". The product page that
+   * competed with this review for "besrey scooter review" is merged into this
+   * URL (src/data/mergedReviewPages.ts), so this is the one page that has to
+   * carry the query and the age range in the snippet. The visible H1 keeps
+   * the CMS title.
+   */
+  "ev_1786174856901": {
+    en: "Besrey Kick Scooter Review: Ages 3-10 | KidsTravelLab",
   },
 };
 

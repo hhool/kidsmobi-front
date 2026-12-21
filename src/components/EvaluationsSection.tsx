@@ -2063,9 +2063,14 @@ export default function EvaluationsSection({
                     onSelectProduct(reviewedProduct);
                   }}
                 >
-                  {mergedProductFallbackHref(reviewedProduct.id)
-                    ? (lang === "en" ? "Browse kids bikes" : "浏览儿童自行车")
-                    : (lang === "en" ? "Open full product page" : "查看产品完整页")}
+                  {(() => {
+                    const fallback = mergedProductFallbackHref(reviewedProduct.id);
+                    if (!fallback) return lang === "en" ? "Open full product page" : "查看产品完整页";
+                    // The hub differs per merged product (kids bikes vs kids
+                    // scooters), so read the direction from the fallback path.
+                    if (fallback.includes("scooters")) return lang === "en" ? "Browse kids scooters" : "浏览儿童滑板车";
+                    return lang === "en" ? "Browse kids bikes" : "浏览儿童自行车";
+                  })()}
                 </a>
               </div>
             )}
