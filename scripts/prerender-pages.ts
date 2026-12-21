@@ -277,6 +277,7 @@ import { applyBrandSuffix } from "../src/lib/documentTitle";
 import type { CMSSettings } from "../src/types";
 import { buildProductDetailKeywords, resolveRouteKeywords, CATEGORY_TDK_MAP } from "../src/lib/pageKeywords";
 import { buildProductFaqsFromDisplayFields, faqPageSchema, FAQ_MIN_QUESTIONS, type ProductFaq } from "../src/lib/productFaq";
+import { buildReviewFaqs, reviewScoreRows, reviewOverallScore as reviewFaqOverallScore } from "../src/lib/reviewFaq";
 import { articleFaqSchema, extractArticleFaq } from "../src/lib/articleFaq";
 import { resolveProductAgeRange } from "../src/lib/productAgeRange";
 import { resolveProductBrand } from "../src/lib/productBrand";
@@ -1498,6 +1499,7 @@ type CmsProductLite = {
   brand?: string;
   category?: string;
   imageUrl?: string;
+  price?: number;
   overallScore?: number;
   /** Carried through from the full record so brand/age resolvers, which read
    *  the listing's own attributes, can run on a reference reached via
@@ -2804,6 +2806,57 @@ function renderEvaluationDetailPage(
         isCompare ? 3 : 1,
       );
   const linkedProducts = testedProducts.length ? testedProducts : fallbackProducts;
+  // The reviewed product record, resolved the same way the tested-products
+  // block resolves it, feeds the review FAQ (age / price / rated load) and the
+  // overall score shown beside the dimension scores.
+  const reviewSubjectProduct = isCompare
+    ? null
+    : resolvePrerenderProduct(item.productId, productMap) || linkedProducts[0] || null;
+  // Scores table and FAQ belong to single-product reviews only: a comparison
+  // page's score field describes several products, and a "is X worth buying"
+  // question would name only the first of them.
+  const reviewScores = isCompare ? [] : reviewScoreRows(item.scores);
+  const reviewOverall = isCompare ? null : reviewFaqOverallScore(reviewScores, reviewSubjectProduct);
+  const reviewFaqs = isCompare
+    ? []
+    : buildReviewFaqs({
+        evaluation: item,
+        product: reviewSubjectProduct,
+      });
+  if (reviewFaqs.length >= FAQ_MIN_QUESTIONS) {
+    schemas.push(faqPageSchema(reviewFaqs));
+  }
+  const reviewScoresHtml = reviewScores.length
+    ? `<section style="padding: 18px 0; border-top: 1px solid #e2e8f0;">
+        <h2 style="margin: 0 0 10px; font-size: 1.2rem;">Review scores</h2>
+        <table style="width: 100%; max-width: 420px; border-collapse: collapse; font-size: 0.95rem; color: #334155;">
+          <tbody>
+            ${reviewScores
+              .map(
+                (row) =>
+                  `<tr><th scope="row" style="text-align: left; padding: 6px 0; font-weight: 600;">${escapeHtml(row.label)}</th><td style="text-align: right; padding: 6px 0; font-weight: 800; color: #0f172a;">${escapeHtml(String(row.score))} / 10</td></tr>`,
+              )
+              .join("")}
+            ${
+              reviewOverall !== null
+                ? `<tr><th scope="row" style="text-align: left; padding: 8px 0 0; border-top: 1px solid #e2e8f0; font-weight: 900; color: #0f172a;">Overall</th><td style="text-align: right; padding: 8px 0 0; border-top: 1px solid #e2e8f0; font-weight: 900; color: #0f172a;">${escapeHtml(String(reviewOverall))} / 10</td></tr>`
+                : ""
+            }
+          </tbody>
+        </table>
+      </section>`
+    : "";
+  const reviewFaqHtml = reviewFaqs.length >= FAQ_MIN_QUESTIONS
+    ? `<section style="padding: 18px 0; border-top: 1px solid #e2e8f0;">
+        <h2 style="margin: 0 0 10px; font-size: 1.2rem;">Frequently asked questions</h2>
+        ${reviewFaqs
+          .map(
+            (faq) =>
+              `<h3 style="margin: 14px 0 4px; font-size: 1.02rem; color: #0f172a;">${escapeHtml(faq.q)}</h3><p style="margin: 0; color: #334155;">${escapeHtml(faq.a)}</p>`,
+          )
+          .join("")}
+      </section>`
+    : "";
   const testedProductsHtml = linkedProducts.length
     ? `<section style="padding: 18px 0; border-top: 1px solid #e2e8f0;">
         <h2 style="margin: 0 0 10px; font-size: 0.95rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: #94a3b8;">${isCompare ? "Products in This Comparison" : "Tested Product"}</h2>
@@ -2853,7 +2906,9 @@ function renderEvaluationDetailPage(
       </section>
       ${prosHtml ? `<section style="padding: 6px 0; border-top: 1px solid #e2e8f0;"><h2 style="font-size: 1.2rem; margin: 0 0 8px;">Pros</h2>${prosHtml}</section>` : ""}
       ${consHtml ? `<section style="padding: 14px 0; border-top: 1px solid #e2e8f0;"><h2 style="font-size: 1.2rem; margin: 0 0 8px;">Cons</h2>${consHtml}</section>` : ""}
+      ${reviewScoresHtml}
       ${testedProductsHtml}
+      ${reviewFaqHtml}
       ${/balance[\s_-]*bike|walking bike/i.test(`${title} ${verdict} ${[...pros, ...cons].join(" ")}`) ? clusterNavHtml("") : ""}
       <section style="padding: 22px 0 0; border-top: 1px solid #e2e8f0;">
         <p style="margin: 0; font-size: 0.9rem; color: #475569;">Browse all <a href="/reviews">review reports</a> or the <a href="/guides">guide library</a>.</p>

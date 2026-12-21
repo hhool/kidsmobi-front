@@ -8,7 +8,7 @@
  * balance-bike, kids-bike, kids-scooter and ride-on pages of the same name, and
  * hoisting copy into a shared module is precisely what would trip it.
  */
-import { Ruler, Package, DoorOpen, TriangleAlert, Table2 } from "lucide-react";
+import { Ruler, Package, DoorOpen, TriangleAlert, Table2, HelpCircle } from "lucide-react";
 import {
   SectionHeading,
   CoverageRow,
@@ -92,6 +92,18 @@ export default function KidsStrollerSize({ lang = "en" }: { lang?: "zh" | "en" }
           emptyCell={t.notStated}
           caption={t.rosterTitle}
         />
+      </section>
+
+      <section className="space-y-4 border-t border-slate-200 pt-8">
+        <SectionHeading icon={HelpCircle} title={t.faqTitle} />
+        <div className="space-y-3">
+          {t.faq.map((item, i) => (
+            <details key={i} className="rounded-2xl border border-slate-200 bg-white p-4 open:bg-slate-50">
+              <summary className="cursor-pointer text-sm font-black text-slate-950">{item.q}</summary>
+              <p className="mt-2 text-sm text-slate-700 leading-7">{item.a}</p>
+            </details>
+          ))}
+        </div>
       </section>
     </AssetPage>
   );

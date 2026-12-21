@@ -26,6 +26,8 @@ import { resolveProductDetailCategorySlug } from "../lib/productCategoryPaths";
 import { mergedProductFallbackHref } from "../data/mergedReviewPages";
 import { cleanVisibleSourceText } from "../lib/visibleText";
 import { credibleReviewCount } from "../lib/reviewSignal";
+import { buildReviewFaqs, reviewScoreRows, reviewOverallScore, type ReviewFaqProduct } from "../lib/reviewFaq";
+import { faqPageSchema, FAQ_MIN_QUESTIONS } from "../lib/productFaq";
 
 function SafetyRadarChart({ product, evaluation, lang = "zh", isDark = false }: { product?: Product; evaluation?: Evaluation; lang: "zh" | "en", isDark?: boolean }) {
   const clampScore = (value: unknown, fallback: number) => {
@@ -1367,7 +1369,7 @@ export default function EvaluationsSection({
 
     if (isSingle) {
       const reviewedProduct = resolveProductByReference(selectedEvaluation.productId);
-      setJsonLd("evaluations-detail", {
+      const reviewSchema = {
         "@context": "https://schema.org",
         "@type": "Review",
         name: langModel.title,
@@ -1393,7 +1395,19 @@ export default function EvaluationsSection({
           : {}),
         mainEntityOfPage: canonicalUrl,
         url: canonicalUrl,
-      });
+      };
+      // Same builder and inputs as the prerender (raw CMS verdict, stored
+      // scores) so the hydrated FAQ pairs match the static FAQPage node.
+      const detailFaqs = lang === "en"
+        ? buildReviewFaqs({
+            evaluation: { id: selectedEvaluation.id, scores: selectedEvaluation.scores, en: selectedEvaluation.en },
+            product: reviewedProduct as unknown as ReviewFaqProduct | null,
+          })
+        : [];
+      setJsonLd(
+        "evaluations-detail",
+        detailFaqs.length >= FAQ_MIN_QUESTIONS ? [reviewSchema, faqPageSchema(detailFaqs)] : reviewSchema,
+      );
     } else {
       setJsonLd("evaluations-detail", {
         "@context": "https://schema.org",
@@ -1953,6 +1967,15 @@ export default function EvaluationsSection({
       ? getLocalizedReviewTitle(reviewedProduct, selectedEvaluation, lang, reviewsCopy.detailTitleSuffix)
       : (lang === "zh" ? selectedEvaluation.zh.title : selectedEvaluation.en.title);
     const detailScoringStandards = resolveStructuredScoringStandards(reviewedProduct || productDisplay || undefined, lang, selectedEvaluation);
+    const reviewFaqProduct = reviewedProduct as unknown as ReviewFaqProduct | null;
+    const reviewFaqs = lang === "en"
+      ? buildReviewFaqs({
+          evaluation: { id: selectedEvaluation.id, scores: selectedEvaluation.scores, en: selectedEvaluation.en },
+          product: reviewFaqProduct,
+        })
+      : [];
+    const reviewScores = reviewScoreRows(selectedEvaluation.scores);
+    const reviewOverall = reviewOverallScore(reviewScores, reviewFaqProduct);
 
     return (
       <div className="max-w-6xl mx-auto space-y-8 animate-fade-in text-left">
@@ -2049,6 +2072,42 @@ export default function EvaluationsSection({
           </div>
           <SafetyRadarChart product={reviewedProduct} evaluation={selectedEvaluation} lang={lang} />
         </section>
+
+        {lang === "en" && reviewScores.length > 0 && (
+          <section className="bg-white border border-slate-100 rounded-[40px] p-8 shadow-sm space-y-4">
+            <h2 className="km-section-title text-slate-900">Review scores</h2>
+            <table className="w-full max-w-md text-sm text-slate-700 border-collapse">
+              <tbody>
+                {reviewScores.map((row) => (
+                  <tr key={row.key}>
+                    <th scope="row" className="text-left font-semibold py-2">{row.label}</th>
+                    <td className="text-right font-black text-slate-900 py-2">{row.score} / 10</td>
+                  </tr>
+                ))}
+                {reviewOverall !== null && (
+                  <tr className="border-t border-slate-200">
+                    <th scope="row" className="text-left font-black text-slate-900 pt-3 pb-2">Overall</th>
+                    <td className="text-right font-black text-slate-900 pt-3 pb-2">{reviewOverall} / 10</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {lang === "en" && reviewFaqs.length >= FAQ_MIN_QUESTIONS && (
+          <section className="bg-white border border-slate-100 rounded-[40px] p-8 shadow-sm space-y-4">
+            <h2 className="km-section-title text-slate-900">Frequently asked questions</h2>
+            <div className="space-y-4">
+              {reviewFaqs.map((faq) => (
+                <div key={faq.q} className="space-y-1">
+                  <h3 className="text-base font-black text-slate-900">{faq.q}</h3>
+                  <p className="km-body-copy text-sm text-slate-600 font-medium leading-relaxed">{faq.a}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {detailScoringStandards.length > 0 && (
           <details className="bg-white border border-slate-100 rounded-[40px] p-8 shadow-sm group" open={true}>

@@ -32,6 +32,16 @@ const foldedVolMin = Math.round(
 const foldedVolMax = Math.round(
   Math.max(...foldedRows.map((r) => (r.foldedLengthIn ?? 0) * (r.foldedWidthIn ?? 0) * (r.foldedHeightIn ?? 0)))
 );
+// Doorway and folded comparisons quoted in the FAQ. Recomputed from the
+// dataset rather than typed in, so the numbers cannot drift from the table.
+const widthAtMost30 = d.rows.filter((r) => r.widthIn <= 30).length;
+const widthAtMost32 = d.rows.filter((r) => r.widthIn <= 32).length;
+const foldedVol = (r: (typeof foldedRows)[number]) =>
+  (r.foldedLengthIn ?? 0) * (r.foldedWidthIn ?? 0) * (r.foldedHeightIn ?? 0);
+const smallestFolded = [...foldedRows].sort((a, b) => foldedVol(a) - foldedVol(b))[0];
+const smallestFoldedDims = `${smallestFolded.foldedLengthIn} x ${smallestFolded.foldedWidthIn} x ${smallestFolded.foldedHeightIn}`;
+const missingFolded = total - d.totals.withFolded;
+
 
 export interface StrollerSizeStrings {
   eyebrow: string;
@@ -66,6 +76,8 @@ export interface StrollerSizeStrings {
   notStated: string;
   methodTitle: string;
   methodBody: string[];
+  faqTitle: string;
+  faq: { q: string; a: string }[];
 }
 
 export const kidsStrollerSizeStrings: Record<"en" | "zh", StrollerSizeStrings> = {
@@ -100,6 +112,25 @@ export const kidsStrollerSizeStrings: Record<"en" | "zh", StrollerSizeStrings> =
     colHeight: "Height (in)",
     colFolded: "Folded (in)",
     notStated: "not stated",
+    faqTitle: "Stroller dimensions: quick answers",
+    faq: [
+      {
+        q: "What are the typical stroller dimensions?",
+        a: `In this catalogue, open stroller length runs from ${lengthMin} to ${lengthMax} inches, width from ${widthMin} to ${widthMax} inches and height from ${heightMin} to ${heightMax} inches. All ${total} listings state these three figures; the folded size is stated on only ${d.totals.withFolded}.`,
+      },
+      {
+        q: "Will a stroller fit through a standard doorway?",
+        a: `A standard interior door has a clear opening of roughly 30 to 32 inches. Measured against that, ${widthAtMost30} of ${total} strollers here state a width of 30 inches or less and ${widthAtMost32} state 32 inches or less; the widest is ${widthMax} inches. These are the retailers' stated widths, not a doorway measurement.`,
+      },
+      {
+        q: "What folded size should I check for a car trunk or an airplane?",
+        a: `Only ${d.totals.withFolded} of ${total} listings publish a folded length, width and height. The smallest folded package here is ${smallestFoldedDims} inches, and the largest folded volume is about ${foldedVolMax.toLocaleString()} cubic inches. Compare the folded figures with your trunk opening or your airline's cabin limit; where the listing gives no folded size, the seller has not published the number you need.`,
+      },
+      {
+        q: "Why is the folded size missing on so many strollers?",
+        a: `Because most listings describe the open frame only. ${missingFolded} of ${total} strollers give no folded length, width or height, and none of the ${total} states a doorway or trunk clearance figure, so fit has to be worked out from the open width and the buyer's own measurements.`,
+      },
+    ],
     methodTitle: "How these stroller figures were read",
     methodBody: [
       `Source: the CMS product snapshot, limited to the id namespace stroller-* with category "stroller", after dropping about ${d.totals.droppedNonStroller} items that share the prefix but are not strollers — car seats and baby swings. ${total} strollers remain in stock.`,
@@ -140,6 +171,25 @@ export const kidsStrollerSizeStrings: Record<"en" | "zh", StrollerSizeStrings> =
     colHeight: "高(英寸)",
     colFolded: "折叠(英寸)",
     notStated: "未说明",
+    faqTitle: "婴儿车尺寸：常见问题",
+    faq: [
+      {
+        q: "婴儿车一般长宽高是多少？",
+        a: `本目录中，展开车长从 ${lengthMin} 到 ${lengthMax} 英寸，车宽从 ${widthMin} 到 ${widthMax} 英寸，展开高度从 ${heightMin} 到 ${heightMax} 英寸。全部 ${total} 个 listing 都给出了这三项；只有 ${d.totals.withFolded} 款给出折叠尺寸。`,
+      },
+      {
+        q: "婴儿车能通过标准房门吗？",
+        a: `标准室内门的净宽约为 30 至 32 英寸。按此对照，本页 ${total} 款中有 ${widthAtMost30} 款标注宽度不超过 30 英寸，${widthAtMost32} 款不超过 32 英寸；最宽的一款为 ${widthMax} 英寸。这些是零售商声明的宽度，不是过门实测值。`,
+      },
+      {
+        q: "放进后备箱或带上飞机，要看哪个折叠尺寸？",
+        a: `只有 ${d.totals.withFolded} / ${total} 个 listing 公布了折叠后的长、宽、高。本页最小的折叠包装为 ${smallestFoldedDims} 英寸，最大折叠体积约 ${foldedVolMax.toLocaleString()} 立方英寸。请把折叠尺寸与后备箱开口或航空公司客舱限制作对比；listing 没写折叠尺寸的，就是卖家没有公布这个数字。`,
+      },
+      {
+        q: "为什么这么多婴儿车没有折叠尺寸？",
+        a: `因为多数 listing 只描述展开后的车架。${total} 款中有 ${missingFolded} 款没有给出折叠长、宽、高，且没有一款标注过门或后备箱净空，所以能否放得下只能用车宽加上买家自己的测量来推算。`,
+      },
+    ],
     methodTitle: "这些数字是怎么读出来的",
     methodBody: [
       `数据源：CMS 产品快照，限定 id 命名空间 stroller-* 且 category 为 "stroller"，再剔除约 ${d.totals.droppedNonStroller} 个共享前缀却不是婴儿车的条目——安全座椅和婴儿秋千。剩下的 ${total} 款在售。`,

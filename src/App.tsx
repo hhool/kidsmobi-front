@@ -302,6 +302,10 @@ import {
   KIDS_STROLLER_SEO_BY_PATH,
 } from "./data/kidsStrollerSeo";
 import {
+  KIDS_STROLLER_SIZE_PATH,
+  kidsStrollerSizeStrings,
+} from "./data/kidsStrollerSize";
+import {
   BUYER_FEEDBACK_PATH,
   buyerFeedbackSeo,
   buildBuyerFeedbackDatasetSchema,
@@ -3606,7 +3610,10 @@ export default function App() {
         updateMetaProperty("og:url", canonicalUrl);
         updateSocialMeta(docTitle, metaDesc, DEFAULT_OG_IMAGE_PATH, "website");
 
-        injectJsonLd([
+        // The size-chart asset page carries a visible FAQ (dimensions, doorway
+        // fit, folded size, missing folded data). Its FAQPage node hydrates
+        // from the same pairs the prerender emits, mirroring the static HTML.
+        const clusterSchemas: Array<Record<string, unknown>> = [
           {
             "@context": "https://schema.org",
             "@type": "WebPage",
@@ -3615,7 +3622,11 @@ export default function App() {
             description: seoData.description,
             inLanguage: lang,
           },
-        ]);
+        ];
+        if (clusterPath === KIDS_STROLLER_SIZE_PATH) {
+          clusterSchemas.push(faqPageSchema(kidsStrollerSizeStrings[lang].faq));
+        }
+        injectJsonLd(clusterSchemas);
         return;
       }
     }

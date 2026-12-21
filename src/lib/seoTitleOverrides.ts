@@ -70,6 +70,17 @@ export const CMS_SEO_TITLE_OVERRIDES: Record<string, { en?: string; zh?: string 
   "ev_1786174722075": {
     en: "Chicco Bravo Trio Stroller Reviews | BalanceBikeToddler",
   },
+
+  /**
+   * The CMS title "Coaster vs Hand Brake Kids" spells out none of the words a
+   * parent types ("coaster brake", "hand brake"), and the guide answers a
+   * question that recurs in parent forums: whether small hands can work a hand
+   * brake at all. The override leads with the two brake names; the visible h1
+   * and the route (slugs from en.title) stay untouched.
+   */
+  "guide-2026-bike-brake": {
+    en: "Coaster Brake vs Hand Brake for Kids | KidsTravelLab",
+  },
 };
 
 /**

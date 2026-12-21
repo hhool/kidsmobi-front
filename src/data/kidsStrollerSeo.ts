@@ -23,17 +23,18 @@ const n = d.totals.strollers;
 
 export const kidsStrollerSizeSeo = {
   en: {
-    title: "Stroller Sizes: Open and Folded",
+    title: "Stroller Dimensions: Open and Folded Sizes",
     description:
-      `All ${n} strollers publish open length, width and height; only ${d.totals.withFolded} ` +
-      `give a folded size. Each model's open and folded inches, plus the doorway clearance.`,
+      `Stroller dimensions for ${n} models: open length, width and height in inches, ` +
+      `plus the folded size only ${d.totals.withFolded} give, and what fits a 30-inch door.`,
     canonical: KIDS_STROLLER_SIZE_PATH,
     keywords: [
+      "stroller dimensions",
+      "stroller measurements",
       "stroller size chart",
       "stroller dimensions inches",
-      "folded stroller size",
       "stroller width doorway",
-      "compact stroller measurements",
+      "folded stroller size",
       "travel stroller folded",
     ],
   },

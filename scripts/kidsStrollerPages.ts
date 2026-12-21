@@ -70,6 +70,7 @@ import {
 } from "../src/data/kidsStrollerRecalls";
 import { STROLLER_DATASET } from "../src/data/strollerData.generated";
 import { fillTemplate } from "../src/data/safetyRecallRecord";
+import { faqPageSchema } from "../src/lib/productFaq";
 
 const d = STROLLER_DATASET;
 const total = d.totals.strollers;
@@ -258,6 +259,13 @@ function sizePage(origin: string, seo: { title: string; description: string; key
       gapBox([t.gapFold, t.gapClearance, t.gapSeat])),
     section(t.eyebrow, t.rosterTitle, t.rosterLead,
       rosterTable(kidsStrollerSizeColumns(t) as Col[], d.rows as never, t.notStated, t.rosterTitle)),
+    section(t.eyebrow, t.faqTitle, "",
+      `<div style="display:grid;gap:10px;">${t.faq
+        .map(
+          (item) =>
+            `<details style="border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;padding:14px 16px;"><summary style="cursor:pointer;font-size:14px;font-weight:900;color:#020617;">${esc(item.q)}</summary><p style="margin:8px 0 0;font-size:14px;line-height:1.75;color:#334155;">${esc(item.a)}</p></details>`
+        )
+        .join("")}</div>`),
     provenance(t.methodTitle, t.methodBody, vars),
   ].join("\n");
 
@@ -266,7 +274,7 @@ function sizePage(origin: string, seo: { title: string; description: string; key
     title: seo.title,
     description: seo.description,
     body,
-    jsonLd: webPageJsonLd(seo.title, seo.description, KIDS_STROLLER_SIZE_PATH, origin),
+    jsonLd: [...webPageJsonLd(seo.title, seo.description, KIDS_STROLLER_SIZE_PATH, origin), faqPageSchema(t.faq)],
     skipTitleH1: true,
     keywords: seo.keywords,
     h1En: t.h1,
