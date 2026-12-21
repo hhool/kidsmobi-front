@@ -46,7 +46,12 @@ export const CMS_SEO_TITLE_OVERRIDES: Record<string, { en?: string; zh?: string 
    * untouched because evaluationRoutePath slugs the route from it.
    */
   "ev_1786174940841": {
-    en: "Is Cubsala a Good Bike Brand? Review | KidsTravelLab",
+    // 2026-12-21: "cubsala bmx bike review" (14 impressions, position 2.1 in the
+    // last 28 days) and "cubsala bmx bike" landed here with zero clicks while
+    // the title never said "BMX bike review"; "is cubsala a good bike brand"
+    // (41 impressions) is kept in the same line. The verdict opens with that
+    // exact question, so the snippet still answers it word for word.
+    en: "Cubsala BMX Bike Review: Is It a Good Brand? | KidsTravelLab",
   },
 
   /**
