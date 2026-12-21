@@ -143,6 +143,18 @@ function zhFrame(frameEn) {
 function weightPhrase(product) {
   const w = Number(product.weight);
   if (!Number.isFinite(w) || w <= 0) return "";
+  // Listings state weight in either unit, and product.weight stores the listed
+  // number as given (kg on 17 rows, lb on the rest). Printing "lb" unconditionally
+  // shipped "the 10.91 lb build" for a JOYSTAR bike whose spec row says
+  // "Item weight 10.91 Kilograms" (24.1 lb). Convert kilogram rows instead.
+  const raw = String(
+    product?.Product_Display_Fields?.itemWeight?.value ||
+      product?.Product_Specifications?.Measurements?.["Item Weight"] ||
+      "",
+  );
+  if (/kilogram|\bkg\b/i.test(raw)) {
+    return `${Math.round(w * 2.20462 * 10) / 10} lb`;
+  }
   return `${w} lb`;
 }
 

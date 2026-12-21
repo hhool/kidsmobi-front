@@ -19,8 +19,18 @@ export interface ProductFaq {
 export interface ProductFaqInput {
   name: string;
   recommendedAge?: string;
+  /**
+   * True when `recommendedAge` holds a retail age band ("Toddler", "Kids",
+   * "Little Kid") instead of a range with numbers in it. The answer then says
+   * what the listing calls the band, rather than passing the band off as a
+   * manufacturer's intended age range.
+   */
+  ageIsBand?: boolean;
   weightLimit?: string;
+  /** Normalized product weight as "24.1 lb (10.91 kg)". */
   itemWeight?: string;
+  /** Product weight in pounds, used to pick an honest carrying line. */
+  itemWeightLb?: number;
   price?: number | string | null;
 }
 
@@ -109,6 +119,96 @@ const formatMonthSpan = (min: string, max: string): string => {
   return span;
 };
 
+/**
+ * Retail age bands, not ranges.
+ *
+ * Marketplaces fill `Age Range Description` with a taxonomy bucket — "Kids",
+ * "Toddler", "Little Kid", "Big Kid", "Baby" — on 63 listings, and that bucket
+ * is what `Product_Display_Fields.recommendedAge` carries. Printed as an age
+ * range it produced "The manufacturer lists Little Kid as the intended age
+ * range" on a JOYSTAR bike for 2-9 year olds and "Toddler" on a Besrey scooter
+ * for ages 3-10. Multi-bucket values ("Baby; Toddler; Kid; Big Kid") are the
+ * same thing.
+ */
+const GENERIC_AGE_BANDS = new Set([
+  "baby",
+  "babies",
+  "infant",
+  "infants",
+  "newborn",
+  "toddler",
+  "toddlers",
+  "kid",
+  "kids",
+  "little kid",
+  "big kid",
+  "youth",
+  "adult",
+  "adults",
+  "teen",
+  "teens",
+  "teenager",
+]);
+
+const splitAgeBands = (value: string): string[] =>
+  clean(value)
+    .split(/[;,/&]+|\band\b/i)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+const isGenericAgeBand = (value: string): boolean => {
+  const parts = splitAgeBands(value);
+  return parts.length > 0 && parts.every((part) => GENERIC_AGE_BANDS.has(part.toLowerCase()));
+};
+
+const formatAgeBand = (value: string): string =>
+  splitAgeBands(value)
+    .map((part) => part.replace(/\b[a-z]/g, (char) => char.toUpperCase()))
+    .join(" / ");
+
+const hasExplicitAge = (value: string): boolean => /\d/.test(clean(value));
+
+/**
+ * Pulls a concrete age range out of the listing title ("for 2-9 Years",
+ * "Ages 3-10", "18 Month to 4 Year", "5 in 1 ... 1 Year to 4 Years").
+ *
+ * When the structured age field only holds a retail bucket, the title is the
+ * one place the listing actually states a range — and it is the wording the
+ * shopper already read before clicking. Only ranges are accepted (a lone
+ * number is too ambiguous to quote: wheel sizes and "5 in 1" sit next to it).
+ */
+const parseAgeRangeFromTitle = (title: string): string => {
+  const text = clean(title);
+  const patterns: Array<[RegExp, string]> = [
+    [/\b(\d{1,2}(?:\.\d)?)\s*(?:-|–|—|to)\s*(\d{1,2}(?:\.\d)?)\s*months?\b/i, "months"],
+    [/\b(\d{1,2}(?:\.\d)?)\s*months?\s*(?:-|–|—|to)\s*(\d{1,2}(?:\.\d)?)\s*years?\b/i, "months-years"],
+    [/\b(\d{1,2}(?:\.\d)?)\s*years?\s*(?:-|–|—|to)\s*(\d{1,2}(?:\.\d)?)\s*years?\b/i, "years"],
+    [/\bages?\s+(\d{1,2}(?:\.\d)?)\s*(?:-|–|—|to)\s*(\d{1,2}(?:\.\d)?)\b/i, "years"],
+    [/\b(\d{1,2}(?:\.\d)?)\s*(?:-|–|—|to)\s*(\d{1,2}(?:\.\d)?)\s*years?\b/i, "years"],
+  ];
+  for (const [re, shape] of patterns) {
+    const m = text.match(re);
+    if (!m) continue;
+    const lo = Number(m[1]);
+    const hi = Number(m[2]);
+    if (!Number.isFinite(lo) || !Number.isFinite(hi) || lo <= 0 || hi <= lo) continue;
+    if (shape === "months" && hi > 96) continue;
+    if (shape !== "months" && hi > 18) continue;
+    if (shape === "months-years" && hi > 12) continue;
+    if (shape === "months") return `${m[1]}–${m[2]} months`;
+    if (shape === "months-years") return `${m[1]} months–${m[2]} years`;
+    return `${m[1]}–${m[2]} years`;
+  }
+  return "";
+};
+
+/** A product's own weight is never this far from its listing value. */
+const MIN_PLAUSIBLE_ITEM_LB = 1.5;
+const MAX_PLAUSIBLE_ITEM_LB = 90;
+
+const round1 = (value: number): number => Math.round(value * 10) / 10;
+const round2 = (value: number): number => Math.round(value * 100) / 100;
+
 export function buildProductFaqs(input: ProductFaqInput): ProductFaq[] {
   const name = clean(input.name) || "this product";
   const age = clean(input.recommendedAge);
@@ -126,7 +226,9 @@ export function buildProductFaqs(input: ProductFaqInput): ProductFaq[] {
   if (age) {
     faqs.push({
       q: `What age is the ${name} designed for?`,
-      a: `The manufacturer lists ${age} as the intended age range. Treat that as a starting point rather than a guarantee — match your child's height, weight, and developmental stage against the on-page specs before buying, and stay inside the stated limits.`,
+      a: input.ageIsBand
+        ? `The listing files this under the "${formatAgeBand(age)}" retail age band rather than a stated range for this model. Treat that as a starting point rather than a guarantee — match your child's height, weight, and developmental stage against the on-page specs before buying, and stay inside the stated limits.`
+        : `The listing states ${age} as the intended age range. Treat that as a starting point rather than a guarantee — match your child's height, weight, and developmental stage against the on-page specs before buying, and stay inside the stated limits.`,
     });
   }
   if (weightLimit) {
@@ -136,9 +238,21 @@ export function buildProductFaqs(input: ProductFaqInput): ProductFaq[] {
     });
   }
   if (itemWeight) {
+    const weightLb = Number.isFinite(Number(input.itemWeightLb)) && Number(input.itemWeightLb) > 0
+      ? Number(input.itemWeightLb)
+      : toPounds(itemWeight) ?? 0;
+    // The carrying line follows the number instead of asserting lightness for a
+    // 30 lb wagon: under 15 lb is a one-hand lift, 15–30 lb is manageable but
+    // not light, and above that a two-hand lift or a ramp is the honest advice.
+    const carryLine =
+      weightLb > 0 && weightLb <= 15
+        ? "light enough for most caregivers to lift into a trunk or carry up a staircase"
+        : weightLb > 15 && weightLb <= 30
+          ? "liftable by one adult, though a two-hand lift into a trunk is easier on the back"
+          : "heavy enough that a two-hand lift, or a ramp, is more realistic than carrying it any distance";
     faqs.push({
       q: `Is the ${name} easy to carry and store?`,
-      a: `It weighs about ${itemWeight}, light enough for most caregivers to lift into a trunk or carry up a staircase. Check the on-page dimensions to confirm it fits your storage space and vehicle before ordering.`,
+      a: `It weighs about ${itemWeight}, ${carryLine}. Check the on-page dimensions to confirm it fits your storage space and vehicle before ordering.`,
     });
   }
   if (Number.isFinite(priceNum) && priceNum > 0) {
@@ -180,28 +294,77 @@ const specString = (
  * free-text `Age Range Description`, then the manufacturer month range. The
  * month range is formatted into readable wording rather than printed raw.
  */
-const resolveAge = (fields: DisplayFields, specs?: ProductSpecFallback): string => {
+const resolveAge = (
+  fields: DisplayFields,
+  specs: ProductSpecFallback | undefined,
+  name: string,
+): { text: string; band: boolean } => {
   const val = (key: string) => clean(fields?.[key]?.value);
   const direct = val("recommendedAge") || val("recommended_age");
-  if (direct) return direct;
+  // A bucket ("Toddler") must not win over a real range from the same record.
+  if (direct && hasExplicitAge(direct)) return { text: direct, band: false };
 
   const rangeDescription =
     val("ageRangeDescription") ||
     val("age_range_description") ||
-    specString(specs, "Item_Details", "Age Range Description");
-  if (rangeDescription) return rangeDescription;
+    specString(specs, "Item_Details", "Age Range Description") ||
+    specString(specs, "Features_Specs", "Age Range Description");
+  if (rangeDescription && hasExplicitAge(rangeDescription)) {
+    return { text: rangeDescription, band: false };
+  }
+
+  const fromTitle = parseAgeRangeFromTitle(name);
+  if (fromTitle) return { text: fromTitle, band: false };
 
   const minMonths = specString(specs, "User_Guide", "Manufacturer Minimum Age (MONTHS)");
   const maxMonths = specString(specs, "User_Guide", "Manufacturer Maximum Age (MONTHS)");
   if (isNumeric(minMonths) && isNumeric(maxMonths)) {
     const span = formatMonthSpan(minMonths, maxMonths);
-    if (span) return span;
+    if (span) return { text: span, band: false };
   }
   // A lone bound is still useful — state it as an open-ended range.
-  if (isNumeric(minMonths) && Number(minMonths) > 0) return `${Number(minMonths)}+ months`;
-  if (isNumeric(maxMonths) && Number(maxMonths) > 0) return `up to ${Number(maxMonths)} months`;
+  if (isNumeric(minMonths) && Number(minMonths) > 0) return { text: `${Number(minMonths)}+ months`, band: false };
+  if (isNumeric(maxMonths) && Number(maxMonths) > 0) return { text: `up to ${Number(maxMonths)} months`, band: false };
 
-  return "";
+  const band = direct || (isGenericAgeBand(rangeDescription) ? rangeDescription : "");
+  if (band) return { text: band, band: true };
+  return { text: "", band: false };
+};
+
+/**
+ * Resolves the product's own weight, rejecting load ratings copied into the
+ * weight field.
+ *
+ * `Product_Display_Fields.itemWeight` carries the maximum load on a number of
+ * listings (Besrey scooter "110 Pounds", Razor A "143 Pounds", the Volpam 264
+ * lb), which rendered as "It weighs about 110 Pounds, light enough for most
+ * caregivers to lift". A ride-on's own weight sits between 1.5 and 90 lb and
+ * is always below its rated load; anything else falls through to
+ * `Product_Specifications.Measurements.Item Weight` and, failing that, is
+ * dropped.
+ */
+const resolveItemWeight = (
+  fields: DisplayFields,
+  specs: ProductSpecFallback | undefined,
+  loadLimitLb: number | null,
+): { text: string; lb: number } | null => {
+  const candidates = [
+    clean(fields?.itemWeight?.value),
+    clean(fields?.item_weight?.value),
+    specString(specs, "Measurements", "Item Weight"),
+    specString(specs, "Item_Details", "Item Weight"),
+  ];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const lb = toPounds(raw);
+    if (lb === null || !Number.isFinite(lb)) continue;
+    if (lb < MIN_PLAUSIBLE_ITEM_LB || lb > MAX_PLAUSIBLE_ITEM_LB) continue;
+    if (loadLimitLb !== null && lb >= loadLimitLb) continue;
+    const statedKg = /kilogram|\bkg\b/i.test(raw) ? Number(clean(raw).match(/\d+(?:\.\d+)?/)?.[0] ?? NaN) : NaN;
+    const kg = Number.isFinite(statedKg) ? statedKg : lb / LB_PER_KG;
+    return { text: `${round1(lb)} lb (${round2(kg)} kg)`, lb };
+  }
+  return null;
 };
 
 /**
@@ -238,14 +401,20 @@ export function buildProductFaqsFromDisplayFields(
   displayFields: DisplayFields,
   price?: number | string | null,
   specs?: ProductSpecFallback,
+  /** Full listing title used only to recover an age range (review pages pass a short subject as `name`). */
+  ageTitle?: string,
 ): ProductFaq[] {
   const fields = displayFields || {};
-  const val = (key: string) => clean(fields[key]?.value);
+  const weightLimit = resolveWeightLimit(fields, specs);
+  const age = resolveAge(fields, specs, clean(ageTitle) || name);
+  const weight = resolveItemWeight(fields, specs, weightLimit ? toPounds(weightLimit) : null);
   return buildProductFaqs({
     name,
-    recommendedAge: resolveAge(fields, specs),
-    weightLimit: resolveWeightLimit(fields, specs),
-    itemWeight: val("itemWeight") || val("item_weight"),
+    recommendedAge: age.text,
+    ageIsBand: age.band,
+    weightLimit,
+    itemWeight: weight?.text || "",
+    itemWeightLb: weight?.lb,
     price,
   });
 }

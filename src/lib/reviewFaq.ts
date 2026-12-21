@@ -271,6 +271,9 @@ export function buildReviewFaqs({ evaluation, product, verdictOverride }: Review
       product.Product_Display_Fields,
       product.price,
       product.Product_Specifications,
+      // `subject` is the short review name ("Besrey Kick Scooter"); the age
+      // range ("Ages 3-10") lives in the full listing title.
+      clean(product.en?.name) || clean(product.name) || subject,
     );
     const wanted: ProductFaq[] = [];
     // The age field is a generic word ("Kids", "Toddler", "0-36") on a number
