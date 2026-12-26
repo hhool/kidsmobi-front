@@ -94,6 +94,7 @@ const parseMap = (name) => {
   return out;
 };
 const workerStaticLastmod = parseMap('STATIC_PATH_LASTMOD');
+const workerContentFloorLastmod = parseMap('CONTENT_FLOOR_LASTMOD');
 const workerWithheldProductIds = parseList('WITHHELD_PRODUCT_IDS');
 const workerMergedProductIds = parseList('MERGED_PRODUCT_IDS');
 
@@ -989,6 +990,79 @@ const checks = [
                 .join('; '),
           }
         : { ok: true, detail: `${keys.length} static route date(s) identical in dist and the Worker` };
+    })(),
+  },
+  {
+    // Content-change floor (2026-12-26). A CMS-backed page's lastmod comes from
+    // the row's updatedAt, which only moves when someone re-saves the record.
+    // The 2026-12-21 front commits materially changed the rendered HTML of 149
+    // CMS routes (review FAQ + score table, product FAQ age/weight copy, the
+    // Besrey merge) without touching a single row: the sitemap kept advertising
+    // 2026-09-27 / 2026-10-25 and Google had no reason to refetch. The floor is
+    // the honest change date, declared in scripts/content-change-lastmod.json,
+    // audited against git by check:staticpagelastmod, and handed to the Worker
+    // as CONTENT_FLOOR_LASTMOD so both builders date these routes the same.
+    //
+    // What is asserted: (a) the Worker map equals the build's resolved floor
+    // map, value for value — the same "compare VALUES, not presence" rule that
+    // caught the 2026-12-02 static-date drift; (b) the Worker applies it as a
+    // POST-PASS over entryMap, so no branch (CMS row, zh edition, static path)
+    // can bypass it; (c) the post-pass takes max(), so a later real row edit
+    // still moves the date forward and the floor never regresses it; (d) the
+    // floor map is non-empty, so a sync that silently emitted {} fails instead
+    // of passing vacuously.
+    name: 'content-floor-lastmod-parity',
+    ...(() => {
+      const floorPath = resolve(root, 'dist', 'sitemap-content-floor-lastmod.json');
+      if (!existsSync(floorPath)) {
+        return { ok: false, detail: 'dist/sitemap-content-floor-lastmod.json is missing — run a full build then sync:sitemappaths' };
+      }
+      const distFloor = JSON.parse(readFileSync(floorPath, 'utf8'));
+      if (Object.keys(distFloor).length === 0) {
+        return { ok: false, detail: 'dist floor map is empty — that would make the comparison pass while proving nothing' };
+      }
+      if (!workerContentFloorLastmod) {
+        return { ok: false, detail: 'CONTENT_FLOOR_LASTMOD is missing from the generated Worker module — re-run scripts/sync_sitemap_paths_to_worker.mjs' };
+      }
+      const keys = [...new Set([...Object.keys(distFloor), ...Object.keys(workerContentFloorLastmod)])];
+      const diffs = keys.filter((k) => distFloor[k] !== workerContentFloorLastmod[k]);
+      if (diffs.length) {
+        return {
+          ok: false,
+          detail:
+            'content-floor <lastmod> differs between dist and the Worker: ' +
+            diffs.slice(0, 6).map((k) => `${k} (dist ${distFloor[k] ?? 'none'}, worker ${workerContentFloorLastmod[k] ?? 'none'})`).join('; '),
+        };
+      }
+      const workerSrc = readFileSync(resolve(backendWorker, 'src', 'index.ts'), 'utf8');
+      const postPass = new RegExp(
+        'for \\(const \\[loc, entry\\] of entryMap\\) \\{[\\s\\S]{0,600}?GENERATED_CONTENT_FLOOR_LASTMOD\\[path\\][\\s\\S]{0,200}?entry\\.lastmod < floor[\\s\\S]{0,120}?entry\\.lastmod = floor',
+      ).test(workerSrc);
+      if (!postPass) {
+        return { ok: false, detail: 'the Worker no longer applies the content floor as a max() post-pass over entryMap — a branch can bypass it' };
+      }
+      // The floor map must never move a date BACKWARD: every key must be a
+      // route the build sitemap emits, and its value must equal that route's
+      // emitted <lastmod> (the build already took max()).
+      const distXml = readFileSync(sitemapPath, 'utf8');
+      const emitted = {};
+      for (const block of distXml.match(/<url>[\s\S]*?<\/url>/g) || []) {
+        const loc = (block.match(/<loc>([^<]*)<\/loc>/) || [])[1];
+        const lm = (block.match(/<lastmod>([^<]*)<\/lastmod>/) || [])[1];
+        if (loc) emitted[loc.replace(/^https?:\/\/[^/]+/, '')] = lm || null;
+      }
+      const notEmitted = keys.filter((k) => emitted[k] === undefined);
+      const valueDrift = keys.filter((k) => emitted[k] !== undefined && emitted[k] !== distFloor[k]);
+      if (notEmitted.length || valueDrift.length) {
+        return {
+          ok: false,
+          detail:
+            `content floor must describe the emitted sitemap: ` +
+            `${notEmitted.length ? `not emitted: ${notEmitted.slice(0, 4).join(' ')}` : ''} ` +
+            `${valueDrift.length ? `emitted date differs: ${valueDrift.slice(0, 4).map((k) => `${k} (floor ${distFloor[k]}, sitemap ${emitted[k]})`).join(' ') }` : ''}`.trim(),
+        };
+      }
+      return { ok: true, detail: `${keys.length} content-floor route date(s) identical in dist and the Worker, applied as a max() post-pass` };
     })(),
   },
   {

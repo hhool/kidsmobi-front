@@ -10308,7 +10308,39 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
     staticModByRoute.set(route, TRANSPARENCY_LASTMOD);
     staticOwnedRoutes.add(route);
   }
+  // Content-change FLOOR for CMS-backed routes (2026-12-26).
+  //
+  // A CMS-backed page's lastmod comes from the row's updatedAt, which only
+  // moves when someone re-saves the record. Code-rendered content that was
+  // added to every page of a family by a front deploy — the 2026-12-21 review
+  // FAQ + score table, the product FAQ age/weight copy fixes, the Besrey merge
+  // — never touches those rows, so the sitemap kept advertising 2026-09-27 /
+  // 2026-10-25 while the HTML was materially different. Google's only signal
+  // for "is this worth refetching" is <lastmod>, and it said no.
+  //
+  // This table is a FLOOR, not a replacement: mod stays max(record, floor), so
+  // a later CMS edit still moves the date forward and a date can never regress.
+  // It is declared next to the files that caused the change and checked
+  // against git (scripts/check-static-page-lastmod.mjs audits both tables), so
+  // a stale floor fails the build's static gate instead of silently shipping.
+  const contentFloorEntries: Array<{ id: string; lastmod: string; routes: string[]; sources: string[] }> = JSON.parse(
+    readFileSync(path.join(process.cwd(), "scripts", "content-change-lastmod.json"), "utf8"),
+  );
+  const contentFloorByRoute = new Map<string, string>();
+  for (const entry of contentFloorEntries) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.lastmod)) {
+      throw new Error(`content-change-lastmod: ${entry.id} lastmod ${JSON.stringify(entry.lastmod)} is not YYYY-MM-DD`);
+    }
+    const floorIso = `${entry.lastmod}T00:00:00.000Z`;
+    for (const route of entry.routes || []) {
+      if (contentFloorByRoute.has(route)) {
+        throw new Error(`content-change-lastmod: route ${route} is listed by more than one entry (${entry.id})`);
+      }
+      contentFloorByRoute.set(route, floorIso);
+    }
+  }
   const sitemapRouteSet = new Set<string>();
+  const sitemapModByRoute = new Map<string, string | null>();
   const sitemapUrls = pages
     .filter((page) => !page.noindex)
     // Product detail pages are IN the sitemap again (goal change 2026-12-18:
@@ -10332,9 +10364,16 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
         staticModByRoute.get(page.route) ??
         staticModByRoute.get(enRoute) ??
         null;
+      // The floor applies after resolution, on purpose: a CMS row's updatedAt
+      // wins over staticModByRoute, so putting a CMS-backed route in the
+      // static table alone would have had no effect. max() keeps real record
+      // edits moving the date forward and never lets it regress.
+      const floor = contentFloorByRoute.get(page.route) ?? contentFloorByRoute.get(enRoute) ?? null;
+      const modAfterFloor = floor && (!mod || mod < floor) ? floor : mod;
+      sitemapModByRoute.set(page.route, modAfterFloor);
       const loc = `${PUBLIC_SITE_BASE}${page.route === "" ? "/" : page.route}`;
       sitemapRouteSet.add(new URL(loc).pathname);
-      const lastmodXml = mod ? `<lastmod>${escapeHtml(mod)}</lastmod>` : "";
+      const lastmodXml = modAfterFloor ? `<lastmod>${escapeHtml(modAfterFloor)}</lastmod>` : "";
       const priorityXml = `<priority>${sitemapPriority(enRoute).toFixed(1)}</priority>`;
       // Image sitemap entry (Google Image Search reads these). The cover is the
       // same square asset the page renders and its og:image points at.
@@ -10443,6 +10482,36 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
     "utf8",
   );
   console.log(`[prerender] sitemap-static-lastmod.json: ${Object.keys(staticLastmodByRoute).length} static route(s) dated.`);
+
+  // The dates this build emitted after applying the content-change floor. The
+  // Worker rebuilds its CMS-row lastmod from D1 (a row's updatedAt, which the
+  // floor deliberately overrides), so it cannot recompute these itself and
+  // must be handed the same resolved map. Written as every route the floor
+  // actually moved; check:workerparity compares the two sides on these.
+  const contentFloorLastmodByRoute: Record<string, string> = {};
+  for (const [route, floor] of contentFloorByRoute) {
+    const resolved = sitemapModByRoute.get(route);
+    const unfloored = modByRoute.get(route) ?? staticModByRoute.get(route) ?? null;
+    // Only routes the floor actually moved: a route whose record date is
+    // already later than the floor keeps its own date and must not be exported
+    // as a floor claim.
+    if (resolved && floor && (!unfloored || unfloored < floor)) {
+      contentFloorLastmodByRoute[route] = resolved;
+    }
+  }
+  for (const entry of contentFloorEntries) {
+    for (const route of entry.routes || []) {
+      if (!sitemapRouteSet.has(route)) {
+        throw new Error(`content-change-lastmod: ${route} (${entry.id}) is declared but not in this build's sitemap`);
+      }
+    }
+  }
+  await writeFile(
+    path.join(distDir, "sitemap-content-floor-lastmod.json"),
+    JSON.stringify(contentFloorLastmodByRoute, null, 2),
+    "utf8",
+  );
+  console.log(`[prerender] sitemap-content-floor-lastmod.json: ${Object.keys(contentFloorLastmodByRoute).length} route(s) raised by the content-change floor.`);
 
   // Publish the resolved reference-cluster list alongside the build. The
   // content guard reads it instead of hardcoding the old asset-page set, so it

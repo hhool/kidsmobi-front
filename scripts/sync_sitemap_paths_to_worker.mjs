@@ -25,7 +25,7 @@
  *   cd front && npm run build && node scripts/sync_sitemap_paths_to_worker.mjs
  * then `npm run check:workerparity` and redeploy the Worker.
  */
-import { readFileSync, writeFileSync } from 'fs';
+import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
 
 import { deriveSitemapPaths, deriveWithheldProductIds, deriveMergedProductIds } from './lib/sitemap-paths.mjs';
@@ -37,6 +37,15 @@ const outFile = resolve(root, '..', 'backend', 'api', 'worker', 'src', 'workerSi
 const { assetPaths, staticNoCmsPaths, staticLastmod, source, urlCount } = deriveSitemapPaths(distDir);
 const withheldProductIds = deriveWithheldProductIds(distDir);
 const mergedProductIds = deriveMergedProductIds(distDir);
+const floorManifestPath = resolve(distDir, 'sitemap-content-floor-lastmod.json');
+// A missing manifest is a broken build (the prerender writes it next to the
+// sitemap), not "no floors": silently emitting an empty map would make the
+// Worker's sitemap silently fall back to the stale CMS row dates.
+if (!existsSync(floorManifestPath)) {
+  console.error('dist/sitemap-content-floor-lastmod.json is missing — run a full build before syncing');
+  process.exit(1);
+}
+const contentFloorLastmod = JSON.parse(readFileSync(floorManifestPath, 'utf8'));
 const sitemapPath = resolve(distDir, 'sitemap.xml');
 
 if (urlCount === 0) {
@@ -130,6 +139,18 @@ ${Object.keys(staticLastmod).sort().map((route) => `  ${JSON.stringify(route)}: 
 };
 
 /**
+ * Route -> <lastmod> the build emitted AFTER applying the content-change floor
+ * (scripts/content-change-lastmod.json), for the routes the floor actually
+ * moved. The Worker rebuilds CMS rows from D1 and cannot see that a front
+ * deploy changed the rendered HTML of a whole family without touching the
+ * rows, so it is handed the same resolved date. Distinct from
+ * STATIC_PATH_LASTMOD: these keys are CMS-backed routes, not static pages.
+ */
+export const CONTENT_FLOOR_LASTMOD: Readonly<Record<string, string>> = {
+${Object.keys(contentFloorLastmod).sort().map((route) => `  ${JSON.stringify(route)}: ${JSON.stringify(contentFloorLastmod[route])},`).join('\n')}
+};
+
+/**
  * Product ids the build withheld from the catalogue (dist/data/legacy-redirects.json
  * withheld block). They have no detail page and every candidate URL 301s to a hub,
  * so the Worker's D1 sitemap must skip them when it emits product detail rows.
@@ -151,5 +172,5 @@ ${mergedProductIds.map((id) => `  ${JSON.stringify(id)},`).join('\n')}
 );
 
 console.log(
-  `wrote ${outFile} (${assetPaths.length} asset at 0.9, ${staticNoCmsPaths.length} no-CMS via ${source}, ${Object.keys(staticLastmod).length} static date(s), ${withheldProductIds.length} withheld + ${mergedProductIds.length} merged product id(s), from ${urlCount} sitemap URL(s))`,
+  `wrote ${outFile} (${assetPaths.length} asset at 0.9, ${staticNoCmsPaths.length} no-CMS via ${source}, ${Object.keys(staticLastmod).length} static date(s), ${Object.keys(contentFloorLastmod).length} floor-raised date(s), ${withheldProductIds.length} withheld + ${mergedProductIds.length} merged product id(s), from ${urlCount} sitemap URL(s))`,
 );

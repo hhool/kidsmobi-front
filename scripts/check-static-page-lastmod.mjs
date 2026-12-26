@@ -54,8 +54,37 @@ import { resolve } from 'path';
 
 const root = process.cwd();
 const tablePath = resolve(root, 'scripts', 'static-page-lastmod.json');
+const contentTablePath = resolve(root, 'scripts', 'content-change-lastmod.json');
 
 const readTable = () => JSON.parse(readFileSync(tablePath, 'utf8'));
+const readContentTable = () =>
+  existsSync(contentTablePath) ? JSON.parse(readFileSync(contentTablePath, 'utf8')) : [];
+
+/**
+ * Flatten the grouped content-change table
+ * (scripts/content-change-lastmod.json: { id, lastmod, routes[], sources[] })
+ * into the same per-route shape `audit` consumes, so both declared tables are
+ * verified by the same rules (date shape, sources present, git last change).
+ * One route named by two groups is a declaration conflict, reported separately.
+ */
+export function flattenContentTable(groups = []) {
+  const rows = [];
+  const seen = new Map();
+  const duplicates = [];
+  const emptyGroups = [];
+  for (const group of groups) {
+    if (!group || !Array.isArray(group.routes) || group.routes.length === 0) {
+      emptyGroups.push(group && group.id ? group.id : '(unnamed group)');
+      continue;
+    }
+    for (const route of group.routes) {
+      if (seen.has(route)) duplicates.push({ route, first: seen.get(route), second: group.id });
+      seen.set(route, group.id);
+      rows.push({ route, lastmod: group.lastmod, sources: group.sources, group: group.id });
+    }
+  }
+  return { rows, duplicates, emptyGroups };
+}
 
 // %cs is the committer date in the author's timezone, YYYY-MM-DD. Comparing
 // dates rather than timestamps keeps this free of "is 05:30Z still Dec 2".
@@ -215,6 +244,50 @@ function selfTest() {
     console.log('  ok    all-unverifiable fails instead of passing vacuously');
   }
 
+  // Grouped content-change table: the same audit rules must catch a stale
+  // floor (a source edited after the declared date), a missing source, and a
+  // route declared by two groups. A guard that only tested the flat table
+  // would pass vacuously for the table the floor actually ships in.
+  {
+    const flat = flattenContentTable([
+      { id: 'g1', lastmod: '2026-01-01', routes: ['/a', '/b'], sources: ['package.json'] },
+    ]);
+    const stale = audit(flat.rows, { gitDate: () => '2026-12-02', dirty: () => false });
+    if (stale.failed.some((f) => f.name === 'lastmod-stale' && f.route === '/b')) {
+      console.log('  ok    grouped floor stale date is reported per route');
+    } else {
+      bad += 1;
+      console.error('  FAIL  grouped floor stale date not reported');
+    }
+    const fresh = audit(
+      flattenContentTable([{ id: 'g2', lastmod: '2026-12-02', routes: ['/a'], sources: ['package.json'] }]).rows,
+      { gitDate: () => '2026-12-02', dirty: () => false },
+    );
+    if (fresh.ok) {
+      console.log('  ok    grouped floor fresh date passes');
+    } else {
+      bad += 1;
+      console.error('  FAIL  grouped floor fresh date failed', JSON.stringify(fresh.failed));
+    }
+    const dup = flattenContentTable([
+      { id: 'g1', lastmod: '2026-12-02', routes: ['/a'], sources: ['package.json'] },
+      { id: 'g2', lastmod: '2026-12-02', routes: ['/a'], sources: ['package.json'] },
+    ]);
+    if (dup.duplicates.length === 1 && dup.duplicates[0].route === '/a') {
+      console.log('  ok    route declared by two floor groups is reported');
+    } else {
+      bad += 1;
+      console.error('  FAIL  duplicate floor route not reported');
+    }
+    const empty = flattenContentTable([{ id: 'g3', lastmod: '2026-12-02', routes: [], sources: ['package.json'] }]);
+    if (empty.emptyGroups.length === 1 && empty.emptyGroups[0] === 'g3' && empty.rows.length === 0) {
+      console.log('  ok    floor group with no routes is reported, not silently dropped');
+    } else {
+      bad += 1;
+      console.error('  FAIL  route-less floor group passed');
+    }
+  }
+
   console.log(bad === 0 ? 'self-test: PASS' : `self-test: ${bad} FAILED`);
   return bad === 0 ? 0 : 1;
 }
@@ -224,7 +297,27 @@ if (process.argv.includes('--self-test')) {
 }
 
 const entries = readTable();
-const result = audit(entries);
+const contentTable = readContentTable();
+const flatContent = flattenContentTable(contentTable);
+const result = audit([...entries, ...flatContent.rows]);
+for (const groupId of flatContent.emptyGroups) {
+  result.failed.push({
+    name: 'empty-floor-group',
+    route: groupId,
+    detail: 'content-change group declares no routes — either list the routes it moves or delete the group; an empty group proves nothing',
+  });
+  result.ok = false;
+}
+if (flatContent.duplicates.length > 0) {
+  for (const dup of flatContent.duplicates) {
+    result.failed.push({
+      name: 'duplicate-route',
+      route: dup.route,
+      detail: `route is declared by two content-change groups (${dup.first} and ${dup.second}) — keep one owner per route`,
+    });
+  }
+  result.ok = false;
+}
 
 for (const row of result.rows) {
   const actual = row.actual ? `  (source ${row.actual})` : '';
@@ -241,4 +334,17 @@ if (!result.ok) {
   console.error(JSON.stringify({ ok: false, failed: result.failed }, null, 2));
   process.exit(1);
 }
-console.log(JSON.stringify({ ok: true, checked: entries.length, unverifiable: result.unverifiable }, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      ok: true,
+      checked: entries.length + flatContent.rows.length,
+      staticPages: entries.length,
+      contentFloorRoutes: flatContent.rows.length,
+      contentFloorGroups: contentTable.length,
+      unverifiable: result.unverifiable,
+    },
+    null,
+    2,
+  ),
+);
