@@ -318,7 +318,7 @@ export const GUIDE_SLUG_KEYWORDS: Readonly<
     zh: ["二手儿童自行车","儿童车二手","买二手自行车","二手童车检查"],
   },
   "kids-bike-size-chart": {
-    en: ["kids bike size chart","kids bike size by height","16 inch kids bike age","kids bike inseam","minimum seat height kids bike"],
+    en: ["kids bike size chart","kids bike size by height","16 inch kids bike age","kids bike inseam","minimum seat height kids bike","bike size chart by age","bike sizes by age"],
     zh: ["儿童自行车尺寸表","儿童自行车身高尺寸","16寸儿童自行车年龄","儿童自行车腿内长","儿童自行车最低座高"],
   },
   "kids-bike-storage-and-winter-layup": {
