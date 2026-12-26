@@ -1500,7 +1500,12 @@ type CmsProductLite = {
   brand?: string;
   category?: string;
   imageUrl?: string;
-  price?: number;
+  // CMS payloads carry price as a number in current rows, but the API has
+  // served it as a numeric string in older records and the formatting helper
+  // (productPriceValue) accepts both. Typing it number-only made that helper's
+  // `price === ""` guard TS2367 (2026-12-21 7ea495d added the field, CI
+  // typecheck has been red since); the union is the honest shape.
+  price?: number | string;
   overallScore?: number;
   /** Carried through from the full record so brand/age resolvers, which read
    *  the listing's own attributes, can run on a reference reached via
