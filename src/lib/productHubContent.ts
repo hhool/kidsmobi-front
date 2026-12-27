@@ -38,6 +38,21 @@ export interface HubContent {
    * inherits the 301 also inherits the content that justified the query.
    */
   sections?: HubSection[];
+  /**
+   * Simplified-Chinese copy. The SPA language toggle switches hub chrome to
+   * Chinese on the same /products/<slug>/ route, so the editorial block below
+   * the cards must switch with it — English prose under a Chinese heading was
+   * the 2026-12-27 report. Same shape, same claims; the English fields above
+   * stay the prerender/SEO source of truth.
+   */
+  zh?: HubContentLang;
+}
+
+/** Localized editorial payload: identical shape to the English fields. */
+export interface HubContentLang {
+  intro: string[];
+  faqs: HubFaq[];
+  sections?: HubSection[];
 }
 
 export const CATEGORY_HUB_CONTENT: Record<string, HubContent> = {
@@ -69,6 +84,35 @@ export const CATEGORY_HUB_CONTENT: Record<string, HubContent> = {
         a: "If you will push a baby under roughly six months, the seat needs a near-flat recline or a car-seat adapter, because young infants do not have the trunk control to sit upright over bumps. Models without a flat recline list a minimum age — check it before, not after, checkout.",
       },
     ],
+    zh: {
+      intro: [
+        "婴儿推车是儿童出行装备里你每天都会碰到的那一件，真正拉开差距的往往是那些不显眼的细节：一手抱娃时另一只手能不能把它折起来、推把高度能不能同时迁就身高不同的两位照护者，以及悬挂能不能吸收开裂人行道的震动，而不是把睡着的幼儿颠醒。下面每一款都先按这些日常使用维度打分，外观和品牌故事刻意排在最后。",
+        "选对细分类型要看你的日常路线。慢跑推车用更大的占地换来三轮稳定性和真正的轮胎悬挂，适合公园与步道配速；旅行推车的优势在登机口和后备厢空间，车架能折到雨伞大小；双人配置则用宽度或长度换取一次推两个（双胞胎或兄弟姐妹）。每张卡片都列出承重上限、折叠尺寸和刹车形式，方便你按真正约束你一天的硬条件来筛。",
+      ],
+      sections: [
+        {
+          heading: "这一类的品牌，按它们实际在售的货来分",
+          paragraphs: [
+            "这个页面的 68 款推车主要由 7 个品牌覆盖，它们并不可以互换——每个品牌的产品线偏向不同的推行方式。Baby Trend 铺得最宽（68 款里占 15 款，是各品牌中最多的），而且明显偏向慢跑：已公布规格中有 7 款类型为慢跑推车，包括我们四款慢跑推车对比里覆盖的 Expedition 系列，价格约从 $97 到 $328。Graco（在列 10 款，$144 到 $750）走的是相反路线：它的强项是模块化旅行系统——可接安全座椅的车架和 Ready2Grow 双人系列——而不是纯慢跑推车。",
+            "Chicco（在列 4 款，$110 到 $360）在价格高一级的位置做同样的旅行系统；Evenflo（在列 5 款，$150 到 $297）则集中在可转换和可旋转车架上，比如 Revolve360 系列。Delta Children 和 Jeep 其实是一个故事而不是两个：这里的 Jeep 品牌推车（Classic 和 Cross-Country 慢跑车架）由 Delta Children 授权生产，所以 \"Jeep\" 和 \"Delta\" 产品共享同一个制造商，合并价格带为 $80 到 $250。在预算端，Dream On Me 有 6 款，价格 $34 到 $126，以伞车和轻便旅行款为主——适合短途出行和备用，而不是全地形长途。以上每一条都是下面型号卡片已公布规格里读出的数量或价格带；这里没有任何实验室结论。",
+          ],
+        },
+      ],
+      faqs: [
+        {
+          q: "慢跑、旅行还是全尺寸推车——先买哪种？",
+          a: "按你推得最多的路线来买。如果你的一周是人行道、公共交通和后备厢，先买一台紧凑的旅行款或全尺寸款；只有当你真的会推着它跑或走烂路时，再加一台慢跑推车。一台合用的推车胜过两台的将就。",
+        },
+        {
+          q: "日常用的推车多重比较合适？",
+          a: "大多数照护者能接受把 15–20 lb 搬进后备厢。低于约 13 lb 属于旅行推车范畴，车架更轻、轮子更小；高于约 25 lb 你买到的是悬挂和座椅舒适，代价是从你家门到楼梯的每一次搬运。",
+        },
+        {
+          q: "推车什么时候需要适配新生儿的躺平靠背？",
+          a: "如果你要推不到约六个月大的宝宝，座椅需要接近平躺的靠背或安全座椅转接，因为小婴儿还控制不了躯干，路面一颠就坐不稳。没有平躺功能的型号会标出最低年龄——买之前就核对，而不是结账后才发现。",
+        },
+      ],
+    },
   },
   "balance-bikes": {
     intro: [
@@ -89,6 +133,26 @@ export const CATEGORY_HUB_CONTENT: Record<string, HubContent> = {
         a: "Usually directly, and often by age 3-4 with no training wheels. A child who has mastered gliding already owns the balance skill; adding pedals is a small step. Many families fit pedals to the same frame or move up once the child outgrows the seat height range.",
       },
     ],
+    zh: {
+      intro: [
+        "平衡车教的是真正重要的本事——保持平衡——方法是拿掉最拖慢学习的部件：脚踏。孩子用双脚蹬地、滑行，并用自己的脚把自己接住，所以车子的任务是从他们身下消失。这也是为什么我们的清单把座高范围、车重和转向几何放在远高于配件清单的位置：能把双脚平踩在地、能自己把车扶起来的孩子，几周就能学会很多辅助轮往往要拖上一整个赛季才学会的东西。",
+        "这个年龄，合身胜过功能。量一下孩子的腿内长，对照每张卡片上的最低座高；带低座位的 12 寸轮平衡车适合大多数 2 岁孩子，腿更长的则需要一根跟得上的可调座管。重量是另一个不声不响的决定因素——接近孩子体重三分之一的平衡车会被丢在草地上，而 7 lb 以下的车架会被每天骑。",
+      ],
+      faqs: [
+        {
+          q: "孩子几岁可以开始骑平衡车？",
+          a: "大多数孩子在 18 个月到 2 岁之间、能够稳稳走路后就准备好了。可靠的信号是腿内长，而不是生日：如果孩子能以双脚平踩的姿势跨在最低座位上方，就可以骑。用轻量、低座位的车早一点开始，比以后再纠正辅助轮习惯要容易。",
+        },
+        {
+          q: "平衡车需要刹车吗？",
+          a: "在平地滑行的速度下，孩子的鞋底就是最有效的刹车，大多数 12 寸车型不配手刹是有道理的。如果你为上下坡或骑得更快的孩子选了带后刹的型号，确认刹把小到学步期孩子的手能够到并捏得动。",
+        },
+        {
+          q: "平衡车怎么过渡到脚踏自行车？",
+          a: "通常是直接过渡，很多孩子 3–4 岁就无辅助轮地骑上脚踏车。已经掌握滑行的孩子本身就拥有了平衡能力，加上脚踏只是一小步。很多家庭把脚踏装在同一副车架上，或者等孩子超出座高范围后再换车。",
+        },
+      ],
+    },
   },
   "kids-bikes": {
     intro: [
@@ -109,6 +173,46 @@ export const CATEGORY_HUB_CONTENT: Record<string, HubContent> = {
         a: "Prefer a bike with both. Coaster (back-pedal) brakes work instinctively but cost the rider the ability to reposition pedals, while a properly reached hand brake builds the skill every later bike assumes. US safety rules cap the lever reach for young children — all specs on the card note which braking setup the frame carries.",
       },
     ],
+    zh: {
+      intro: [
+        "第一辆脚踏自行车在败兴之前，往往先因为机械问题让人放弃：小手捏不动、控制不好的刹车，把孩子甩到车把上方的几何设计，重到让每个上坡都变成挫败的车架。我们的评分偏重这些故障里可量化的部分——刹车配置（抱刹、手刹，车架同时承载两者时记为两者）、轮径和整车重量——因为一辆合身的车，是孩子会经常且安全地骑车这一结果最强的预测因素。",
+        "儿童自行车上的年龄标注出了名地宽松，所以请按身高而不是年龄来选：商品信息标注的最低身高，才是决定孩子能否脚够地、够到脚踏的那个数字。轮径在这里与之紧密对应——12 寸轮位于区间低端，20 寸和 24 寸轮位于学龄端——下面每张卡片都列出制造商公布的轮径、刹车配置和重量，以及车架支持的情况下是否兼容辅助轮。",
+      ],
+      faqs: [
+        {
+          q: "我家孩子需要多大尺寸的儿童自行车？",
+          a: "按腿内长和跨立高度选，不要按年龄。孩子跨在车架上应双脚平踩、裆部与上管留 1–2 英寸间隙，并能在膝盖微屈的姿势下够到脚踏。轮径（14、16、18、20、24 寸）只是粗略参考——每张卡片上的合身数字才是真正的检验。",
+        },
+        {
+          q: "辅助轮是个好主意吗？",
+          a: "它们解决的是稳定问题，却教错了倾斜方式，所以很多先学会平衡车的孩子干脆跳过辅助轮。如果你的孩子是从零骑行经验直接开始，在尺寸合适的车上短暂使用辅助轮没问题——计划在一个赛季内拆掉，而不是让它们变成永久配置。",
+        },
+        {
+          q: "第一辆脚踏车选手刹还是抱刹？",
+          a: "优先选两者都有的车。抱刹（倒踩刹车）凭本能就会用，却让孩子失去了重新摆放脚踏位置的能力；而位置合适的刹把能练出之后每一辆自行车都默认你会的手刹技能。美国安全规则对低龄儿童限制刹把的够距——卡片上的规格都注明了车架采用哪种刹车配置。",
+        },
+      ],
+      sections: [
+        {
+          heading: "按轮径与跨立高度选尺寸",
+          paragraphs: [
+            "轮径随孩子成长逐步加大（大致 12、14、16、20 寸及以上）。真正的检验是跨立高度：孩子跨在车架上双脚平踩，且能离开上管。只按年龄选的车，往往谁都不合身。",
+          ],
+        },
+        {
+          heading: "小手够得到的刹车",
+          paragraphs: [
+            "小手能捏动的儿童尺寸刹把，胜过他们够不到的大人刹车。抱刹简单，但在平衡车之后会教出错误的刹车反射；很多父母更愿意选两个手刹，让孩子能边骑边学。要检查刹把的够距，而不只是有没有刹车。",
+          ],
+        },
+        {
+          heading: "重量，以及变速何时登场",
+          paragraphs: [
+            "更轻的车更容易平衡、抬起，摔车后也更容易扶正。变速器在上坡时有用，但增加重量和复杂度；大多数第一辆脚踏车都不带变速。辅助轮是备选方案而不是必经步骤——有过平衡车基础的孩子往往根本用不上。",
+          ],
+        },
+      ],
+    },
     // S8 migration (2026-11-13): the three buying sections that used to live on
     // the retired /kids-bike/ pillar. They were the only place on the site that
     // explained standover, lever reach and the gear/stabiliser decision in one
@@ -155,6 +259,26 @@ export const CATEGORY_HUB_CONTENT: Record<string, HubContent> = {
         a: "Bigger and polyurethane. Wheels around 120 mm or larger glide over expansion joints and brick edges that stop 80 mm plastic wheels, and quality PU compound dampens the buzz instead of passing it to small wrists. If your routes are rough, wheel size is the spec to spend on.",
       },
     ],
+    zh: {
+      intro: [
+        "滑板车是儿童出行里最容易上手的一项：几乎没有学习门槛、轻到热情消退时能拎着走、小到能放在家门口。取舍藏在细节里——踏板高度（更低对初学者更稳）、轮径和材质（更大的聚氨酯轮能吞下卡住小塑料轮的人行道裂缝），以及车身能不能折得足够小，好在热情用完时拎着走。",
+        "按骑行年龄和路线选形态。带倾斜转向前桥的三轮滑板车适合 2–5 岁和门厅收纳；两轮折叠滑板车大约从 6 岁起接手，能撑过好几年上学路上的通勤。这里上架的每一款都是脚蹬滑板车——我们不发布电动款，所以下面的规格覆盖踏板、轮子、折叠和适用年龄，而不是电机输出。",
+      ],
+      faqs: [
+        {
+          q: "初学者选三轮还是两轮滑板车？",
+          a: "5 岁以下先选三轮：宽前轴和倾斜转向的几何设计，让孩子在步行速度下不用刻意平衡。什么时候换两轮，就看孩子超出踏板的承重上限——通常也是在同一年，他们的协调性让这个转换变得无聊而不是可怕。",
+        },
+        {
+          q: "你们有儿童电动滑板车吗？",
+          a: "本页没有。这里上架的每一款都是脚蹬滑板车，所以对比只停留在我们能在商品信息里核实的东西——踏板高度、轮径和材质、折叠方式，以及制造商标注的骑行年龄。如果你在考虑电动款，请直接从制造商处获取最低年龄、最高速度和刹车类型，而不是从评测里找，并且从第一次骑行起就把头盔规则当作不可商量的事。",
+        },
+        {
+          q: "多长的轮径在粗糙人行道上最顺？",
+          a: "越大、越偏聚氨酯越好。120 mm 左右及以上的轮子能碾过让 80 mm 塑料轮停住的伸缩缝和砖边，好的 PU 材质还能吸收震动而不是把它传给小手腕。如果你的路线比较粗糙，轮径就是值得花钱的规格。",
+        },
+      ],
+    },
   },
   "electric-cars": {
     intro: [
@@ -175,6 +299,26 @@ export const CATEGORY_HUB_CONTENT: Record<string, HubContent> = {
         a: "In order: a parental remote with override (so you can stop the car regardless of what the steering wheel is doing), a working seatbelt, certified charging electronics, and a seatbelt-lockable two-speed setting for beginners. Style and sound effects are what kids notice; these four are what keep the first year uneventful.",
       },
     ],
+    zh: {
+      intro: [
+        "儿童电动车是这个品类里单价最重的一笔，也是外壳下藏着最多安全关键工程的一类。我们的清单给重要的、又容易被搞错的地方打分：电池和充电器的认证（看充电电子件是否通过 UL 认证，而不只是贴纸上的 CE 标志）、家长可用的遥控接管、真的能扣上的安全带，以及真实的续航——因为一辆 12V 的车如果 20 分钟就没电，到第二周就会被推到车库角落。",
+        "电压对应年龄和地形。6V 适合室内平整地板和最小的驾驶者；12V 应付草地、缓坡和大多数 3–5 岁孩子；24V 机型面向更大的孩子、更大的院子，车速需要和自行车一样重视头盔。每张卡片都列出驱动电压、影响续航的因素、承重上限，以及是否具备让头一个月更好管的两档速度和遥控锁功能。",
+      ],
+      faqs: [
+        {
+          q: "12V 还是 24V——我该选哪种童车？",
+          a: "对 2–5 岁、在铺装路和缓草地上玩的孩子，12V 是甜蜜点：有足够的扭矩上草地和缓坡，又不会快到超出学龄前孩子的判断力。只有更大的孩子、更大的院子或坡地才升到 24V——同时要预期更高的速度需要更近距离的看护。",
+        },
+        {
+          q: "儿童电动车充一次电能跑多久？",
+          a: "按典型用法，实际续航是 40–90 分钟，取决于电压、乘坐体重，以及一次玩下来有多少时间是在草地上全油门。把制造商标注的最大值当作厂商最好情况；每张卡片上的续航说明反映的是真正耗电的那些因素。",
+        },
+        {
+          q: "童车最该看哪些安全配置？",
+          a: "按优先级：带接管的家长遥控（不管方向盘怎么打你都能让车停下）、能扣好的安全带、通过认证的充电电子件，以及供初学者使用的可锁两档速度。外观和音效是孩子注意到的；这四样才是让第一年平安无事的东西。",
+        },
+      ],
+    },
   },
   "safety-seats": {
     intro: [
@@ -195,6 +339,26 @@ export const CATEGORY_HUB_CONTENT: Record<string, HubContent> = {
         a: "Installed correctly, both perform the same; installed incorrectly — which is common — the anchor systems differ. ISOFIX/LATCH connectors reduce the most common mistakes on seats that stay put, while belt installs win for tight three-across fits and older vehicles. Whichever you choose, pull the slack out until the seat moves less than an inch at the belt path, and re-check after every cleaning or seat swap.",
       },
     ],
+    zh: {
+      intro: [
+        "安全座椅是整个店里真正每一次乘坐都关乎安全的产品，所以这里的评分最严格：碰撞测试表现记录、侧面防护结构、不必重新穿带就能调节的约束系统，以及经得起日常使用的安装硬件——因为选对了却装得松的安全座椅，起到的保护远低于它的测试分数。",
+        "合身程度同时从两个方向决定选择。座椅必须匹配今天的孩子（身高和体重上限决定它可用多久），也匹配它所在的车（安全带几何、ISOFIX/LATCH 锚点间距，以及座椅尺寸与你的后排是否相称）。可转换座椅从后向的幼儿期一路跨到前向的学龄前；增高座则通过把成人安全带定位在结实的髋骨和肩部来收尾。卡片规格把这些上限单独列出，方便你为实际需要的年限购买。",
+      ],
+      faqs: [
+        {
+          q: "孩子应该后向乘坐到什么时候？",
+          a: "在座椅的后向身高和体重上限允许范围内越久越好——大多数现代可转换座椅能容纳远超 2 岁的孩子后向乘坐，后向时碰撞载荷由外壳承受，而不是落在幼儿脆弱的颈部。当孩子的头部或体重接近标注的后向上限时再转前向，不要提前。",
+        },
+        {
+          q: "可转换座椅和增高座有什么区别？",
+          a: "可转换座椅自带五点式安全带，可在幼儿和学龄前阶段先后用于后向和前向。增高座没有安全带——它抬高孩子并引导车上成人的三点式安全带贴合更大孩子的身体。孩子只有在超出安全带座椅的前向上限后才换增高座，并且要一直用某种增高座，直到成人安全带单独就能正确贴合，通常是身高约 4'9\" 时。",
+        },
+        {
+          q: "ISOFIX/LATCH 还是安全带安装——哪个更安全？",
+          a: "正确安装的情况下，两者表现相同；安装错误——这很常见——时，不同锚固系统的差别就出现了。对于固定不换位置的座椅，ISOFIX/LATCH 连接件能减少最常见的错误；而安全带安装在三并排的紧凑布局和老车上更有优势。无论选哪种，都要把松弛量拉掉，直到在安全带路径处座椅移动小于一英寸，并在每次清洁或换位置后重新检查。",
+        },
+      ],
+    },
   },
   "kids-tricycles": {
     intro: [
@@ -215,12 +379,41 @@ export const CATEGORY_HUB_CONTENT: Record<string, HubContent> = {
         a: "Rate it by total load, not just the child: most wagons carry 50-150 lb including cargo, and family use loads fast with bags, water, and a second sibling. Check the listed capacity against your heaviest realistic outing, and note whether the handle folds — storage footprint is the spec wagon owners complain about most.",
       },
     ],
+    zh: {
+      intro: [
+        "这个目录汇集的是早期骑行的过渡机器：在平衡之前先教踩踏的三轮车、让父母在幼儿期掌握方向的可推把手转换款、把室内和露台变成领地的乘坐小汽车，以及能拉上全家出行的拖车。它们的共同点是稳定优先的几何——三个或四个接触点而不是两个——这也是为什么它们通常是孩子最早独立掌握的座驾，往往在两岁之前。",
+        "因为形态差异很大，我们的卡片强调转换路径和退出年龄：一辆 4 合 1 三轮车实际能转换几个阶段、负责推行的成人所用推把的高度范围、拖车车斗的承重上限，以及决定它能否放进阳台或后备厢的尺寸。目标是只买一次：一台从父母推行的推车替代品开始，最后变成孩子自己踩踏的机器，而不是在同样的两年里追着买三件。",
+      ],
+      faqs: [
+        {
+          q: "先三轮车还是先平衡车？",
+          a: "它们练的是不同技能，所以先后顺序不如在脚踏车之前两样都经历来得重要。三轮车大约从 2 岁起教踩踏动作和转向；平衡车教滑行时的平衡。很多家庭在同一季里两样都用——游乐场踩三轮，人行道滑平衡车——两种技能会在第一辆脚踏车上自然合流。",
+        },
+        {
+          q: "带推把的三轮车比普通三轮车更值吗？",
+          a: "如果这辆三轮车还要兼任你去公园遛弯的推车，那就值：带转向接管的家长推把让同一次购买变成十八个月的日常使用，然后等孩子能独立时再拆掉。如果孩子已经能自信地踩踏，普通三轮车更便宜也更轻——推把到第二个夏天就只是多余的重量。",
+        },
+        {
+          q: "拉行拖车该看多大的承重上限？",
+          a: "按总载重来定，而不只是孩子：大多数拖车含货物能载 50–150 lb，而家庭出行很快就会被包、水和一个弟弟妹妹塞满。把标注的承重和你最重的一次实际出行对照，并注意把手能否折叠——收纳占地是拖车车主抱怨最多的规格。",
+        },
+      ],
+    },
   },
 };
 
-/** Hub intro paragraphs + FAQ for a slug (empty arrays when unknown). */
-export function getHubContent(slug: string): HubContent {
-  return CATEGORY_HUB_CONTENT[slug] || { intro: [], faqs: [] };
+/**
+ * Hub intro paragraphs + FAQ for a slug (empty arrays when unknown).
+ * `lang` selects the Simplified-Chinese copy when the record carries one;
+ * missing translations fall back to English rather than rendering blank.
+ */
+export function getHubContent(slug: string, lang: "en" | "zh" = "en"): HubContent {
+  const entry = CATEGORY_HUB_CONTENT[slug];
+  if (!entry) return { intro: [], faqs: [] };
+  if (lang === "zh" && entry.zh) {
+    return { intro: entry.zh.intro, faqs: entry.zh.faqs, sections: entry.zh.sections };
+  }
+  return entry;
 }
 
 /**

@@ -1127,7 +1127,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Hand Brake",
     "tireType": "EVA Solid",
-    "price": 30.99,
+    "price": 39.99,
     "ageRange": "10-36 months | 10-36 Month | Toddler",
     "heightRange": [
       70,
@@ -1383,7 +1383,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "EVA Solid",
-    "price": 29.98,
+    "price": 49.99,
     "ageRange": "10-36 Month | Toddler | 10-36 months",
     "heightRange": [
       70,
@@ -1612,7 +1612,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "EVA Solid",
-    "price": 29.98,
+    "price": 49.99,
     "ageRange": "10-36 Month | Toddler | 10-36 months",
     "heightRange": [
       70,
@@ -2118,7 +2118,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "Hand Brake",
     "tireType": "Rubber",
-    "price": 104.36,
+    "price": 135.95,
     "ageRange": "Kids | 18-60 Months | Toddler",
     "heightRange": [
       70,
@@ -2395,7 +2395,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "EVA Solid",
-    "price": 62.49,
+    "price": 63.99,
     "ageRange": "Kids | Toddler",
     "heightRange": [
       70,
@@ -2671,7 +2671,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "EVA Solid",
-    "price": 44.99,
+    "price": 36.99,
     "ageRange": "Toddler | 2 to 5 years | for 2 to 5 years",
     "heightRange": [
       70,
@@ -2921,7 +2921,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 49.99,
+    "price": 39.99,
     "ageRange": "Little Kid | 12-24 months | Ages 12-24 Months",
     "heightRange": [
       70,
@@ -3380,7 +3380,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "N/A",
     "tireType": "PU",
-    "price": 29.99,
+    "price": 32.29,
     "ageRange": "Toddler | 12-24 Month | 12-24 months",
     "heightRange": [
       70,
@@ -3674,7 +3674,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "EVA Solid",
-    "price": 44.99,
+    "price": 46.99,
     "ageRange": "Toddler | 2-5 Years | for 2-5 Years",
     "heightRange": [
       70,
@@ -3942,7 +3942,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "EVA Solid",
-    "price": 44.99,
+    "price": 39.99,
     "ageRange": "Kids | 2-5 Years | for 2-5 Years",
     "heightRange": [
       70,
@@ -4224,7 +4224,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "N/A",
     "tireType": "EVA Solid",
-    "price": 29.99,
+    "price": 32.99,
     "ageRange": "Toddler | 1-2 Years | 12-24 months",
     "heightRange": [
       70,
@@ -4467,7 +4467,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "N/A",
     "tireType": "EVA Solid",
-    "price": 28.99,
+    "price": 32.99,
     "ageRange": "Toddler | 12-24 Months | 1-2 Year",
     "heightRange": [
       70,
@@ -4702,7 +4702,7 @@ export const productsData: any[] = [
     "material": "N/A",
     "brakeType": "5-Point Harness",
     "tireType": "N/A",
-    "price": 167.99,
+    "price": 239.99,
     "ageRange": "Unknown",
     "heightRange": [
       45,
@@ -7220,7 +7220,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "5-Point Harness",
     "tireType": "N/A",
-    "price": 123.49,
+    "price": 139.99,
     "ageRange": "Kids | toddler",
     "heightRange": [
       90,
@@ -7688,7 +7688,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 169.99,
+    "price": 159.99,
     "ageRange": "Kid | Kids",
     "heightRange": [
       90,
@@ -7933,7 +7933,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 199.99,
+    "price": 249.99,
     "ageRange": "Kid | kids",
     "heightRange": [
       90,
@@ -8181,7 +8181,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 284.98,
+    "price": 279.99,
     "ageRange": "Kid | Kids",
     "heightRange": [
       90,
@@ -8420,7 +8420,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "3-Point Harness",
     "tireType": "N/A",
-    "price": 314.47,
+    "price": 349.99,
     "ageRange": "3-8 years | Kids",
     "heightRange": [
       90,
@@ -8877,7 +8877,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "3-Point Harness",
     "tireType": "N/A",
-    "price": 319.99,
+    "price": 369.99,
     "ageRange": "Kids",
     "heightRange": [
       90,
@@ -9102,7 +9102,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 75.99,
+    "price": 80.74,
     "ageRange": "5-4 years | kids",
     "heightRange": [
       90,
@@ -9332,7 +9332,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 79.19,
+    "price": 83.95,
     "ageRange": "Kid | Kids | toddler",
     "heightRange": [
       90,
@@ -9546,7 +9546,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 319.97,
+    "price": 399.97,
     "ageRange": "37-96 Months | Kids | toddler",
     "heightRange": [
       90,
@@ -9792,7 +9792,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 102.59,
+    "price": 139.99,
     "ageRange": "Kids",
     "heightRange": [
       90,
@@ -10023,7 +10023,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 119.99,
+    "price": 109.79,
     "ageRange": "Kids",
     "heightRange": [
       90,
@@ -10269,7 +10269,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 129.99,
+    "price": 129.59,
     "ageRange": "Kids",
     "heightRange": [
       90,
@@ -13269,7 +13269,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Coaster Brake",
     "tireType": "N/A",
-    "price": 105.44,
+    "price": 99.99,
     "ageRange": "3-5 Years | 3-14 Years | Kids",
     "heightRange": [
       90,
@@ -14068,7 +14068,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Disc Brake",
     "tireType": "EVA Solid",
-    "price": 199.99,
+    "price": 179.99,
     "ageRange": "Kids",
     "heightRange": [
       90,
@@ -14335,7 +14335,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Disc Brake",
     "tireType": "EVA Solid",
-    "price": 249.99,
+    "price": 269.99,
     "ageRange": "Kids",
     "heightRange": [
       90,
@@ -14605,7 +14605,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Disc Brake",
     "tireType": "EVA Solid",
-    "price": 249.99,
+    "price": 269.99,
     "ageRange": "Kids",
     "heightRange": [
       90,
@@ -15144,7 +15144,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Coaster Brake",
     "tireType": "N/A",
-    "price": 119.99,
+    "price": 89.99,
     "ageRange": "Kids | 1-8 Years | Ages 1-8 Years",
     "heightRange": [
       90,
@@ -15393,7 +15393,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Hand Brake",
     "tireType": "N/A",
-    "price": 99.99,
+    "price": 85.49,
     "ageRange": "Kids | 2-13 Years | for 2-13 Years",
     "heightRange": [
       90,
@@ -15663,7 +15663,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "Hand Brake",
     "tireType": "N/A",
-    "price": 129.99,
+    "price": 109.99,
     "ageRange": "Kids",
     "heightRange": [
       90,
@@ -15906,7 +15906,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Hand Brake",
     "tireType": "N/A",
-    "price": 109.99,
+    "price": 79.99,
     "ageRange": "Kids | 2-9 Years | for 2-9 Years",
     "heightRange": [
       90,
@@ -16140,7 +16140,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Coaster Brake",
     "tireType": "Rubber",
-    "price": 105.99,
+    "price": 119.99,
     "ageRange": "Little Kid | 2-9 Years | for 2-9 Years",
     "heightRange": [
       90,
@@ -16423,7 +16423,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Coaster Brake",
     "tireType": "Rubber",
-    "price": 89.99,
+    "price": 109.99,
     "ageRange": "Kids | 2-13 Years | Ages 2-13 Years",
     "heightRange": [
       90,
@@ -16700,7 +16700,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Coaster Brake",
     "tireType": "Pneumatic",
-    "price": 143.99,
+    "price": 179.99,
     "ageRange": "Kids | 2-12 Years | for 2-12 Years",
     "heightRange": [
       90,
@@ -17277,7 +17277,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Hand Brake",
     "tireType": "N/A",
-    "price": 93.49,
+    "price": 109.99,
     "ageRange": "Kids | 2-12 Years | Ages 2-12 Years",
     "heightRange": [
       90,
@@ -17548,7 +17548,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Hand Brake",
     "tireType": "N/A",
-    "price": 84.99,
+    "price": 99.99,
     "ageRange": "Kids | 2-12 Years | Ages 2-12 Years",
     "heightRange": [
       90,
@@ -17819,7 +17819,7 @@ export const productsData: any[] = [
     "material": "Carbon Steel",
     "brakeType": "Caliper, Coaster",
     "tireType": "Pneumatic",
-    "price": 94.98,
+    "price": 109.99,
     "ageRange": "Little Kid | 2-10 Years | Ages 2-10 Years",
     "heightRange": [
       90,
@@ -18116,7 +18116,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Foot Brake",
     "tireType": "N/A",
-    "price": 99.99,
+    "price": 101.99,
     "ageRange": "Kids | 3-12 Years | Age 3-12 Years",
     "heightRange": [
       90,
@@ -18380,7 +18380,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Foot Brake",
     "tireType": "N/A",
-    "price": 88.81,
+    "price": 99.99,
     "ageRange": "Kids | 3-12 Years | Age 3-12 Years",
     "heightRange": [
       90,
@@ -18645,7 +18645,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Coaster Brake",
     "tireType": "Rubber",
-    "price": 159.99,
+    "price": 139.99,
     "ageRange": "Kid | 2-10 Years | Ages 2-10 Years",
     "heightRange": [
       90,
@@ -18905,7 +18905,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Coaster Brake",
     "tireType": "Pneumatic",
-    "price": 150.53,
+    "price": 152.46,
     "ageRange": "4 - 7 years | 3-10 Years | Ages 3-10 Years",
     "heightRange": [
       90,
@@ -19154,7 +19154,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Hand Brake",
     "tireType": "N/A",
-    "price": 188.99,
+    "price": 235.88,
     "ageRange": "6-10 Years | Ages 6-10 Years | Kids",
     "heightRange": [
       90,
@@ -19436,7 +19436,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "Disc Brake",
     "tireType": "N/A",
-    "price": 305.99,
+    "price": 374.24,
     "ageRange": "6-10 Years | 6-14 Years | for 6-14 Years",
     "heightRange": [
       90,
@@ -20215,7 +20215,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 149.99,
+    "price": 169.99,
     "ageRange": "Kids | 6-14 Year | Age 6-14 Year",
     "heightRange": [
       90,
@@ -20658,7 +20658,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "Foot Brake",
     "tireType": "N/A",
-    "price": 84.99,
+    "price": 109.99,
     "ageRange": "Little Kid | 4-12 Years | Ages 4-12 Years",
     "heightRange": [
       90,
@@ -20887,7 +20887,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "Rubber",
-    "price": 135.99,
+    "price": 159.99,
     "ageRange": "Kid | 8-14 Years | for 8-14 Years",
     "heightRange": [
       90,
@@ -21687,7 +21687,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "N/A",
     "tireType": "PU",
-    "price": 62.99,
+    "price": 69.99,
     "ageRange": "Toddler | Kids",
     "heightRange": [
       80,
@@ -21963,7 +21963,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 41.82,
+    "price": 38,
     "ageRange": "Kids | kid",
     "heightRange": [
       80,
@@ -22235,7 +22235,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "N/A",
     "tireType": "PU",
-    "price": 19.43,
+    "price": 30.59,
     "ageRange": "Little Kid | Kids",
     "heightRange": [
       80,
@@ -22730,7 +22730,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 46.74,
+    "price": 49.98,
     "ageRange": "Toddler | Kids",
     "heightRange": [
       80,
@@ -23022,7 +23022,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "Foot Brake",
     "tireType": "N/A",
-    "price": 28.49,
+    "price": 44.99,
     "ageRange": "Kids",
     "heightRange": [
       80,
@@ -23558,7 +23558,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 29.97,
+    "price": 27.98,
     "ageRange": "Kid | Kids",
     "heightRange": [
       80,
@@ -24417,7 +24417,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 81.89,
+    "price": 69.99,
     "ageRange": "Kid | Kids",
     "heightRange": [
       80,
@@ -24667,7 +24667,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "PU",
-    "price": 56.52,
+    "price": 55.99,
     "ageRange": "Kid | Toddler | Kids",
     "heightRange": [
       70,
@@ -25125,7 +25125,7 @@ export const productsData: any[] = [
     "material": "N/A",
     "brakeType": "N/A",
     "tireType": "EVA Solid",
-    "price": 45.59,
+    "price": 63.99,
     "ageRange": "5-5 Years | Toddler | 5-5 Year",
     "heightRange": [
       70,
@@ -25363,7 +25363,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "EVA Solid",
-    "price": 45.59,
+    "price": 63.99,
     "ageRange": "5-5 Years | 2-4 Year | for 2-4 Year",
     "heightRange": [
       70,
@@ -26568,7 +26568,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "EVA Solid",
-    "price": 46.74,
+    "price": 55.99,
     "ageRange": "2-5 Years | 3-5 Year | Toddler",
     "heightRange": [
       70,
@@ -27243,7 +27243,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "Solid",
-    "price": 46.54,
+    "price": 44.99,
     "ageRange": "5 to 5 Year | 2-4 Year | for 2-4 Year",
     "heightRange": [
       70,
@@ -27482,7 +27482,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "EVA Solid",
-    "price": 72.67,
+    "price": 89.99,
     "ageRange": "Toddler | 1-3 Year | for 1-3 Year",
     "heightRange": [
       70,
@@ -27958,7 +27958,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "N/A",
     "tireType": "EVA Solid",
-    "price": 80.74,
+    "price": 99.99,
     "ageRange": "Kid | 1-3 Year | for 1-3 Year",
     "heightRange": [
       70,
@@ -28197,7 +28197,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 62.07,
+    "price": 68.54,
     "ageRange": "5-5 Years | kids | toddler",
     "heightRange": [
       70,
@@ -28421,7 +28421,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 37.98,
+    "price": 42.99,
     "ageRange": "Toddler | 2-4 years | for 2-4 years",
     "heightRange": [
       70,
@@ -28639,7 +28639,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "Solid",
-    "price": 39.99,
+    "price": 44.99,
     "ageRange": "2 To 5 Years | Toddler | 2-5 Year",
     "heightRange": [
       70,
@@ -28868,7 +28868,7 @@ export const productsData: any[] = [
     "material": "N/A",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 79.99,
+    "price": 69.99,
     "ageRange": "Kid",
     "heightRange": [
       45,
@@ -29306,7 +29306,7 @@ export const productsData: any[] = [
     "material": "N/A",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 41.5,
+    "price": 49.97,
     "ageRange": "6-36 months | infant | toddler",
     "heightRange": [
       45,
@@ -29752,7 +29752,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "5-Point Harness",
     "tireType": "N/A",
-    "price": 75.92,
+    "price": 99.99,
     "ageRange": "Infant | toddler",
     "heightRange": [
       50,
@@ -30239,7 +30239,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "5-Point Harness",
     "tireType": "N/A",
-    "price": 129.99,
+    "price": 149.99,
     "ageRange": "Infant | 0- 12 months | toddler",
     "heightRange": [
       50,
@@ -30465,7 +30465,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "5-Point Harness",
     "tireType": "N/A",
-    "price": 129.99,
+    "price": 149.99,
     "ageRange": "0-12months | Infant | 0- 12 months",
     "heightRange": [
       50,
@@ -30685,7 +30685,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 220.99,
+    "price": 191.99,
     "ageRange": "Newborn | Infant | Toddler",
     "heightRange": [
       50,
@@ -31234,7 +31234,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 123.99,
+    "price": 115.99,
     "ageRange": "Unknown",
     "heightRange": [
       50,
@@ -31503,7 +31503,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 199.99,
+    "price": 183.99,
     "ageRange": "Infant | Toddler",
     "heightRange": [
       50,
@@ -31776,7 +31776,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "5-Point Harness",
     "tireType": "N/A",
-    "price": 171.99,
+    "price": 159.99,
     "ageRange": "Infant | Toddler | Kid",
     "heightRange": [
       50,
@@ -32033,7 +32033,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "5-Point Harness",
     "tireType": "N/A",
-    "price": 159.99,
+    "price": 143.99,
     "ageRange": "Newborn | Infant | Toddler",
     "heightRange": [
       50,
@@ -32294,7 +32294,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 359.99,
+    "price": 449.99,
     "ageRange": "Infant | Newborn | Toddler",
     "heightRange": [
       50,
@@ -33107,7 +33107,7 @@ export const productsData: any[] = [
       "material": "Steel",
       "brakeType": "3-Point Harness",
       "tireType": "N/A",
-      "price": 33.99,
+      "price": 32.49,
       "ageRange": "6-36 months | 6 to 36 Months | for 6 to 36 Months",
       "heightRange": [
           50,
@@ -33389,7 +33389,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "5-Point Harness",
     "tireType": "N/A",
-    "price": 79.75,
+    "price": 67.79,
     "ageRange": "6-36 months | Toddler | 6 months and up",
     "heightRange": [
       50,
@@ -33671,7 +33671,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 55.99,
+    "price": 89.99,
     "ageRange": "Unknown",
     "heightRange": [
       50,
@@ -33928,7 +33928,7 @@ export const productsData: any[] = [
     "material": "Engineering Plastic",
     "brakeType": "5-Point Harness",
     "tireType": "N/A",
-    "price": 125.81,
+    "price": 159.49,
     "ageRange": "6 to 36 months",
     "heightRange": [
       50,
@@ -34210,7 +34210,7 @@ export const productsData: any[] = [
     "material": "N/A",
     "brakeType": "5-Point Harness",
     "tireType": "N/A",
-    "price": 109.81,
+    "price": 130.99,
     "ageRange": "6 to 36 months",
     "heightRange": [
       50,
@@ -34493,7 +34493,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 266,
+    "price": 284.99,
     "ageRange": "Kid | Infant | toddler",
     "heightRange": [
       50,
@@ -34758,7 +34758,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "3-Point Harness",
     "tireType": "N/A",
-    "price": 296.99,
+    "price": 349.99,
     "ageRange": "Infant | toddler",
     "heightRange": [
       50,
@@ -35035,7 +35035,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "3-Point Harness",
     "tireType": "N/A",
-    "price": 296.99,
+    "price": 349.99,
     "ageRange": "Infant | toddler",
     "heightRange": [
       50,
@@ -35786,7 +35786,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 273.59,
+    "price": 359.99,
     "ageRange": "Kid | Infant | Toddler",
     "heightRange": [
       50,
@@ -36076,7 +36076,7 @@ export const productsData: any[] = [
     "material": "N/A",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 289.99,
+    "price": 359.99,
     "ageRange": "Kid | Infant | Toddler",
     "heightRange": [
       50,
@@ -36562,7 +36562,7 @@ export const productsData: any[] = [
     "material": "N/A",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 299,
+    "price": 299.99,
     "ageRange": "infant | kid | toddler",
     "heightRange": [
       50,
@@ -36832,7 +36832,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 250.79,
+    "price": 329.99,
     "ageRange": "Infant | kid | toddler",
     "heightRange": [
       50,
@@ -37110,7 +37110,7 @@ export const productsData: any[] = [
       "material": "Alloy Steel",
       "brakeType": "One-Step Foot Brake",
       "tireType": "EVA Solid",
-      "price": 144.39,
+      "price": 189.99,
       "ageRange": "Infant",
       "heightRange": [
           50,
@@ -37979,7 +37979,7 @@ export const productsData: any[] = [
     "material": "Steel",
     "brakeType": "5-Point Harness",
     "tireType": "N/A",
-    "price": 112.21,
+    "price": 69.99,
     "ageRange": "toddler",
     "heightRange": [
       50,
@@ -38547,7 +38547,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "5-Point Harness",
     "tireType": "N/A",
-    "price": 76.49,
+    "price": 89.99,
     "ageRange": "Toddler | Infant | kids",
     "heightRange": [
       50,
@@ -38826,7 +38826,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "5-Point Harness",
     "tireType": "N/A",
-    "price": 179.99,
+    "price": 219.99,
     "ageRange": "toddler | infant",
     "heightRange": [
       50,
@@ -39107,7 +39107,7 @@ export const productsData: any[] = [
       "material": "Carbon Fiber",
       "brakeType": "Five-Point Harness",
       "tireType": "EVA Solid",
-      "price": 179.99,
+      "price": 219.99,
       "ageRange": "toddler | infant",
       "heightRange": [
           50,
@@ -39372,7 +39372,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "5-Point Harness",
     "tireType": "N/A",
-    "price": 209.99,
+    "price": 259.99,
     "ageRange": "toddler | infant",
     "heightRange": [
       50,
@@ -39646,7 +39646,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "5-Point Harness",
     "tireType": "N/A",
-    "price": 179.99,
+    "price": 219.99,
     "ageRange": "toddler | infant",
     "heightRange": [
       50,
@@ -39919,7 +39919,7 @@ export const productsData: any[] = [
     "material": "Aluminum",
     "brakeType": "N/A",
     "tireType": "Rubber",
-    "price": 203.99,
+    "price": 239.99,
     "ageRange": "6-36 Months | Infant | Toddler",
     "heightRange": [
       50,
@@ -40184,7 +40184,7 @@ export const productsData: any[] = [
     "material": "Steel",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 169.99,
+    "price": 179.99,
     "ageRange": "Unknown",
     "heightRange": [
       50,
@@ -40443,7 +40443,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "EVA Solid",
-    "price": 169.99,
+    "price": 199.99,
     "ageRange": "newborn",
     "heightRange": [
       50,
@@ -40703,7 +40703,7 @@ export const productsData: any[] = [
     "material": "Carbon Fiber",
     "brakeType": "N/A",
     "tireType": "EVA Solid",
-    "price": 169.99,
+    "price": 199.99,
     "ageRange": "newborn",
     "heightRange": [
       50,
@@ -41457,7 +41457,7 @@ export const productsData: any[] = [
     "material": "Steel",
     "brakeType": "N/A",
     "tireType": "N/A",
-    "price": 149.99,
+    "price": 159.99,
     "ageRange": "Infant | Newborn | Toddler",
     "heightRange": [
       50,

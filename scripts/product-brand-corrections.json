@@ -1,6 +1,5 @@
 {
   "_note": "Brand corrections for the 6 records whose stored brand (brand + en.brandText + zh.brandText) is a first-word clip of the product TITLE, not a brand. Applying the 2026-11-26 audit: scraping reports derive `Brand` as `Title.split(' ')[0]` (verified 162/162 entries), so any brand that is a plain English/quantity word is a title artefact, not a company name. Each entry below is justified by an independent source on the same record - the Amazon URL slug (brand is the leading token), the listing's Item_Details Brand/Brand Name/Manufacturer, or a brand mention in the record's own features/pros. No entry is justified by the product name alone, because the name is what the bad rule read.",
-
   "corrections": [
     {
       "id": "scooters-b0dzg3qylr",
@@ -17,32 +16,11 @@
       "note": "'Baby Joy' is the Costzon sub-brand LINE, not the Amazon Brand field. Correcting to 'Baby Joy' would repeat exactly the class of error this ledger exists to fix - reading the title as the brand. Reverted from an earlier draft that used Baby Joy on title-derived evidence."
     },
     {
-      "id": "stroller-b0d65f9ns7",
-      "from": "Baby",
-      "to": "Monamii",
-      "evidence": "Item_Details.Brand Name='Monamii' + Item_Details.Manufacturer='Monamii' + 'Monamii' appears in the title's model clause and in the record's own features/pros",
-      "note": "Title 'Baby Swings for Infants, Monamii Baby Swing' - 'Baby' is a category word."
-    },
-    {
-      "id": "stroller-b0dk4p46nf",
-      "from": "Baby",
-      "to": "Monamii",
-      "evidence": "Item_Details.Brand='Monamii' + Manufacturer='Monamii' + Category_Attributes.Brand='Monamii'",
-      "note": "Same model as stroller-b0d65f9ns7; three sources agree."
-    },
-    {
       "id": "stroller-b0dlkjfk39",
       "from": "Baby",
       "to": "Hagaday",
       "evidence": "Item_Details.Brand='Hagaday' + Manufacturer='Hagaday' + Category_Attributes.Brand='Hagaday' + 'Hagaday' appears in the record's own English description",
       "note": "Title 'Baby Stroller, 2-in-1 Reversible...' - 'Baby' is a category word."
-    },
-    {
-      "id": "kids_push_ride_ons-b00005850h",
-      "from": "Little",
-      "to": "Little Tikes",
-      "evidence": "Amazon URL slug 'amazon.com/Little-Tikes-Push-Ride-Racer/dp/B00005850H' + Item_Details.Brand Name='MGA Entertainment' with Sub Brand='little tikes' + Manufacturer='Little Tikes'",
-      "note": "The listing distinguishes corporate parent (MGA Entertainment) from product brand (Little Tikes); the site shows the brand, so Little Tikes is correct."
     },
     {
       "id": "balance_bike-b0ccy6yrs8",

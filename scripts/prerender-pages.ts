@@ -10805,6 +10805,32 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
     }
   }
 
+  // Retired listings (2026-12-27): 53 rows that were live (23 detail pages) or
+  // withheld-with-a-301 (30 rows, 60 candidate URLs) were flipped to
+  // `status: unavailable` in the CMS. The snapshot only carries published rows,
+  // so the loop above sees none of them and their 301s would vanish with the
+  // next sync — turning every retired product URL into a 404. The committed
+  // registry records the exact pairs the previous build published; it only ADDS
+  // pairs for ids that are not published now (a row republished later keeps its
+  // own page), and never overrides a rule the live catalogue already derived.
+  {
+    const retiredPath = path.resolve("scripts", "retired-product-redirects.json");
+    if (existsSync(retiredPath)) {
+      const retired = JSON.parse(readFileSync(retiredPath, "utf8")) as { pairs?: [string, string][] };
+      const publishedIds = new Set((cmsProducts as CmsProductFull[]).map((p) => cmsRouteSegment(String(p.id || ""))));
+      const existingFrom = new Set(catalogueWithheldRedirects.map(([from]) => from));
+      for (const pair of retired.pairs || []) {
+        const from = String(pair?.[0] || "").trim();
+        const to = String(pair?.[1] || "").trim();
+        const id = from.split("/").pop() || "";
+        if (!from.startsWith("/products/") || !to.startsWith("/products/") || !id) continue;
+        if (publishedIds.has(id) || existingFrom.has(from)) continue;
+        catalogueWithheldRedirects.push([from, to]);
+        existingFrom.add(from);
+      }
+    }
+  }
+
   await mkdir(path.join(distDir, "data"), { recursive: true });
   await writeFile(
     path.join(distDir, "data", "legacy-redirects.json"),

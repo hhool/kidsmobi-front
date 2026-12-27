@@ -4345,7 +4345,7 @@ export default function App() {
     // FAQPage schema so the hydrated DOM never drops it.
     const hubFaqSchema = seoKey === "products" && activeProductCategory !== "all"
       ? (() => {
-          const hub = getHubContent(productCategoryUrlSlug(activeProductCategory));
+          const hub = getHubContent(productCategoryUrlSlug(activeProductCategory), lang);
           return hub.faqs.length >= FAQ_MIN_QUESTIONS ? faqPageSchema(hub.faqs) : null;
         })()
       : null;
@@ -5195,7 +5195,7 @@ Would you like to compare brands like Woom, Specialized, or Decathlon, or should
             (centered header + accordion) so it never interrupts browsing. */}
         {activeTab === "products" && activeProductCategory !== "all" &&
           (() => {
-            const hub = getHubContent(productCategoryUrlSlug(activeProductCategory));
+            const hub = getHubContent(productCategoryUrlSlug(activeProductCategory), lang);
             if (hub.intro.length === 0) return null;
             const slug = productCategoryUrlSlug(activeProductCategory);
             const hubLabels: Record<string, { en: string; zh: string }> = {

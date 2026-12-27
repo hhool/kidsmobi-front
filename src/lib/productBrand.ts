@@ -62,10 +62,7 @@ const clean = (value: unknown): string => String(value ?? "").replace(/\s+/g, " 
 const CURATED_BRANDS: Record<string, { from: string; to: string }> = {
   "scooters-b0dzg3qylr": { from: "Green", to: "Campior" },
   "stroller-b078tbp298": { from: "Baby", to: "Costzon" },
-  "stroller-b0d65f9ns7": { from: "Baby", to: "Monamii" },
-  "stroller-b0dk4p46nf": { from: "Baby", to: "Monamii" },
   "stroller-b0dlkjfk39": { from: "Baby", to: "Hagaday" },
-  "kids_push_ride_ons-b00005850h": { from: "Little", to: "Little Tikes" },
   "balance_bike-b0ccy6yrs8": { from: "Colorful", to: "WETIFY" },
   "balance_bike-b0dg8vrzbz": { from: "Colorful", to: "Doselie" },
   "electric_vehicles-b017hhkgie": { from: "Kids", to: "Lil' Rider" },

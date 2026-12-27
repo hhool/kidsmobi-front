@@ -29,7 +29,7 @@ export const PRODUCT_PAGE_OVERRIDES: Record<string, ProductPageOverride> = {
    * position 1.0 for 12 impressions in the week of 12-13 with 0 clicks, on a
    * product page whose <title> was "JOYSTAR 12 14 16 18 Inch Kids Bike Review"
    * and whose description opened with "Best for: 2-10 years…". The record
-   * itself carries the answer (8.6/10 at $105.99, 24.1 lb carbon steel frame,
+   * itself carries the answer (8.6/10 at $119.99, 24.1 lb carbon steel frame,
    * coaster brake, first pedal-bike riders; owner reports of chain and
    * training-wheel failures). The verdict in the CMS now opens with the
    * question, and these two strings make the snippet answer it too.
@@ -38,7 +38,7 @@ export const PRODUCT_PAGE_OVERRIDES: Record<string, ProductPageOverride> = {
     en: {
       title: "Is JOYSTAR a Good Kids Bike? Review | KidsTravelLab",
       description:
-        "Is JOYSTAR a good kids bike? Mostly yes for a first pedal bike: 8.6/10 at $105.99 — but owners report chain and training-wheel durability problems.",
+        "Is JOYSTAR a good kids bike? Mostly yes for a first pedal bike: 8.6/10 at $119.99 — but owners report chain and training-wheel durability problems.",
     },
   },
 };
