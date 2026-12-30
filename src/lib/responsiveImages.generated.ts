@@ -28,6 +28,16 @@ export const RESPONSIVE_IMAGES: Record<string, ResponsiveImage> = {
     "src": "/images/derived/64e80fa67050c4a1-800.webp",
     "srcset": "/images/derived/64e80fa67050c4a1-400.webp 400w, /images/derived/64e80fa67050c4a1-800.webp 800w"
   },
+  "https://m.media-amazon.com/images/I/71tZ4ht171L._AC_SL1500_.jpg": {
+    "fallback": "https://m.media-amazon.com/images/I/71tZ4ht171L._AC_SL1500_.jpg",
+    "src": "/images/derived/5d00f042857bf264-800.webp",
+    "srcset": "/images/derived/5d00f042857bf264-400.webp 400w, /images/derived/5d00f042857bf264-800.webp 800w"
+  },
+  "https://m.media-amazon.com/images/I/81YSsVr4GEL._AC_SL1500_.jpg": {
+    "fallback": "https://m.media-amazon.com/images/I/81YSsVr4GEL._AC_SL1500_.jpg",
+    "src": "/images/derived/ba8678288159cb8a-800.webp",
+    "srcset": "/images/derived/ba8678288159cb8a-400.webp 400w, /images/derived/ba8678288159cb8a-800.webp 800w"
+  },
   "https://store.balancebiketoddler.com/balance_bike/Colorful/Rank_11_ASIN_B0DG8VRZBZ_Colorful%20Glow%20Wheel%20Toddler%20Balance%20BikeBaby%20Toys/images/primary.jpg": {
     "fallback": "https://store.balancebiketoddler.com/balance_bike/Colorful/Rank_11_ASIN_B0DG8VRZBZ_Colorful%20Glow%20Wheel%20Toddler%20Balance%20BikeBaby%20Toys/images/primary.jpg",
     "src": "/images/derived/f9a9c78f5329c3a1-800.webp",
@@ -89,9 +99,9 @@ export const RESPONSIVE_IMAGES: Record<string, ResponsiveImage> = {
     "srcset": "/images/derived/de07e2724cfcbf20-400.webp 400w, /images/derived/de07e2724cfcbf20-800.webp 800w"
   },
   "https://store.balancebiketoddler.com/balance_bike/SEREED/Rank_9_ASIN_B0FMNWHRMX_SEREED%20Toddler%20Balance%20Bike%202%20Year%20Old%20No%20Pedal%20Ki/images/primary.jpg": {
-    "fallback": "https://store.balancebiketoddler.com/balance_bike/SEREED/Rank_9_ASIN_B0FMNWHRMX_SEREED%20Toddler%20Balance%20Bike%202%20Year%20Old%20No%20Pedal%20Ki/images/primary.jpg",
-    "src": "/images/derived/d7327e54633c133c-800.webp",
-    "srcset": "/images/derived/d7327e54633c133c-400.webp 400w, /images/derived/d7327e54633c133c-800.webp 800w"
+    "fallback": "",
+    "src": "/images/derived/placeholder-800.webp",
+    "srcset": "/images/derived/placeholder-400.webp 400w, /images/derived/placeholder-800.webp 800w"
   },
   "https://store.balancebiketoddler.com/balance_bike/Strider/Rank_10_ASIN_B00IZXBZBM_Strider%2012%20Sport%20Bike%20-%20No%20Pedal%20Balance%20Bicycle%20f/images/primary.jpg": {
     "fallback": "https://store.balancebiketoddler.com/balance_bike/Strider/Rank_10_ASIN_B00IZXBZBM_Strider%2012%20Sport%20Bike%20-%20No%20Pedal%20Balance%20Bicycle%20f/images/primary.jpg",

@@ -1,0 +1,160 @@
+{
+  "version": "1.0.0",
+  "site": "KidsTravelLab",
+  "evidenceBoundary": "Based on published specifications, standards frameworks, and public recall records; not laboratory measurements.",
+  "coverage": {
+    "distHtml": "dist/**/*.html",
+    "distText": ["dist/llms.txt"],
+    "srcDir": "src",
+    "cmsProducts": "scripts/cms-snapshots/products.json",
+    "homepage": "dist/index.html",
+    "b2bDirs": ["dist/standards", "dist/safety-data", "dist/buying-guide", "dist/benchmarks"]
+  },
+  "policyAnchors": [
+    {
+      "id": "A-FAQ-EVIDENCE",
+      "file": "src/config/pageCopy.ts",
+      "regex": "published specification sheet, not from our own instruments",
+      "note": "FAQ evidence boundary: published specs, not our own instruments"
+    },
+    {
+      "id": "A-FAQ-COASTER",
+      "file": "src/config/pageCopy.ts",
+      "regex": "strongly discourage pedal-back coaster brakes",
+      "note": "FAQ brake rule that rankings must obey"
+    },
+    {
+      "id": "A-FAQ-REACH",
+      "file": "src/config/pageCopy.ts",
+      "regex": "≤42mm",
+      "note": "FAQ brake lever grip reach threshold"
+    },
+    {
+      "id": "A-FAQ-WEIGHT",
+      "file": "src/config/pageCopy.ts",
+      "regex": "under 30% of your child's body weight",
+      "note": "FAQ weight ratio threshold"
+    },
+    {
+      "id": "A-FAQ-INSEAM",
+      "file": "src/config/pageCopy.ts",
+      "regex": "2\\.5 cm below their inseam",
+      "note": "FAQ saddle height rule"
+    },
+    {
+      "id": "A-METH-WEIGHT",
+      "file": "src/data/transparencyPages.ts",
+      "regex": "roughly 30% of the child's body weight",
+      "note": "Methodology 30% body-weight rule"
+    },
+    {
+      "id": "A-METH-RECLINE",
+      "file": "src/data/transparencyPages.ts",
+      "regex": "170-degree claim",
+      "note": "Methodology recline geometry rule"
+    },
+    {
+      "id": "A-CERT-NOT-BODY",
+      "file": "src/data/transparencyPages.ts",
+      "regex": "We are not a certification body",
+      "note": "Certification & Standards Notes scope boundary"
+    },
+    {
+      "id": "A-CERT-EDITORIAL",
+      "file": "src/data/transparencyPages.ts",
+      "regex": "not as proof that every listed product is certified",
+      "note": "Certification & Standards Notes evidence boundary"
+    },
+    {
+      "id": "A-DECL-PUBLIC",
+      "file": "src/data/transparencyPages.ts",
+      "regex": "We compare published specs, recall records, and owner feedback",
+      "note": "Site-wide disclosure of evidence basis"
+    }
+  ],
+  "wordingRules": [
+    {
+      "id": "W-01",
+      "label": "test weights",
+      "regex": "\\btest weights\\b",
+      "flags": "gi",
+      "targets": ["distHtml", "distText", "src"],
+      "fix": "Replace with 'published weights' or 'listed weights'; the site does not weigh products on its own instruments."
+    },
+    {
+      "id": "W-02",
+      "label": "rigorously evidence-based",
+      "regex": "\\brigorously evidence-based\\b",
+      "flags": "gi",
+      "targets": ["distHtml", "distText", "src"],
+      "fix": "Replace with 'compared on published specifications and public recall records'."
+    },
+    {
+      "id": "W-03",
+      "label": "simulated road test conditions",
+      "regex": "simulated road test conditions",
+      "flags": "gi",
+      "targets": ["distHtml", "distText", "src"],
+      "fix": "Remove the simulated-test claim or disclose a real, verifiable test protocol."
+    },
+    {
+      "id": "W-04",
+      "label": "Rigorously validated for framework stiffness",
+      "regex": "Rigorously validated for framework stiffness",
+      "flags": "gi",
+      "targets": ["distHtml", "distText", "src"],
+      "fix": "Rewrite the verdict template to cite published spec fields instead of first-party validation."
+    },
+    {
+      "id": "W-05",
+      "label": "stress tolerances",
+      "regex": "\\bstress tolerances\\b",
+      "flags": "gi",
+      "targets": ["distHtml", "distText", "src"],
+      "fix": "Replace with 'published weight and load-limit fields'."
+    },
+    {
+      "id": "W-06",
+      "label": "hands-on category judgment",
+      "regex": "hands-on category judgment",
+      "flags": "gi",
+      "targets": ["distHtml", "distText", "src"],
+      "fix": "Replace with 'published-spec category judgment'."
+    }
+  ],
+  "rankingRules": [
+    {
+      "id": "R-01",
+      "name": "faq-coaster-brake-vs-ranking",
+      "policyAnchor": "A-FAQ-COASTER",
+      "sectionHeading": "Best Kids Bikes",
+      "featuredSectionHeading": "Find the right fit across every stage of kids mobility",
+      "forbiddenToken": "coaster",
+      "minCardCount": 4,
+      "fix": "Filter coaster-brake models from the ranking/featured picks, or scope the FAQ to an explicit age band and log the revision in Methodology."
+    }
+  ],
+  "categoryRules": [
+    {
+      "id": "C-01",
+      "name": "jogging-stroller-featured-membership",
+      "shelfMarker": "jogging stroller picks",
+      "forbiddenTitleRegex": "\\b(?:travel system|3-in-1)\\b",
+      "fix": "Re-shelf the travel system outside the Jogging Stroller card, or correct the shelf label and log the change in Methodology."
+    }
+  ],
+  "declaredThresholds": [
+    { "id": "T-01", "value": "42mm", "anchor": "A-FAQ-REACH", "context": "brake lever grip reach" },
+    { "id": "T-02", "value": "30%", "anchor": "A-FAQ-WEIGHT", "context": "bike weight under 30% of child body weight" },
+    { "id": "T-03", "value": "2.5 cm", "anchor": "A-FAQ-INSEAM", "context": "saddle height below inseam" },
+    { "id": "T-04", "value": "170-degree", "anchor": "A-METH-RECLINE", "context": "stroller recline claim check" }
+  ],
+  "b2bEvidencePhrases": [
+    "published spec",
+    "public recall",
+    "public record",
+    "公开规格",
+    "公开召回"
+  ],
+  "allowlist": []
+}

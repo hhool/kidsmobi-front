@@ -177,6 +177,13 @@ jobs:
       - name: Honesty claims (dist + src)
         run: npm run check:claims
 
+      # Workflow 5: detector health first, then the blocking consistency gate.
+      - name: 2B consistency self-test
+        run: npm run check:2bconsistency:selftest
+
+      - name: 2B consistency (Workflow 5 gate)
+        run: npm run check:2bconsistency
+
       - name: Internal links
         run: npm run check:links
 

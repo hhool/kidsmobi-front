@@ -721,13 +721,34 @@ export default function ProductsSection({
   const productsCopy = getPageCopy(lang).products;
   const productLogicTokens = productsCopy.businessCopy.logicTokens;
   const excludedCategoryIds = new Set([
-    "playard",
     "high_chair",
-    "kids_push_ride_ons",
-    "kids_pull_along_wagons",
     "baby_carrier",
   ]);
-  const hiddenCategoryOptionIds = new Set(["kids_tricycles", "double_stroller", "jogger_stroller"]);
+  // Secondary category hubs (/products/kids-tricycles/, kids-wagons,
+  // kids-playards, kids-ride-ons) are prerendered with their own product cards
+  // and an indexable head. The SPA used to fold their category ids into
+  // "other" and drop them from every grid, so the hydrated hub said "No
+  // matches in global database" over the cards the crawler had just read
+  // (measured 2026-12-30 on /products/kids-tricycles/). They stay out of the
+  // main chip list and out of the "all" grid, but are reachable on their own
+  // hub route.
+  const secondaryHubCategoryIds = new Set([
+    "kids_tricycles",
+    "kids_push_ride_ons",
+    "kids_pull_along_wagons",
+    "playard",
+  ]);
+  // Secondary hubs stay out of the main chip list (they are reached from
+  // /products.html and the homepage, not from a chip inside the "all" grid)
+  // as do the two hidden stroller sub-types.
+  const hiddenCategoryOptionIds = new Set([
+    "kids_tricycles",
+    "kids_push_ride_ons",
+    "kids_pull_along_wagons",
+    "playard",
+    "double_stroller",
+    "jogger_stroller",
+  ]);
   const preferredVisibleCategoryIds = [
     "stroller",
     "balance_bike",
@@ -937,6 +958,7 @@ export default function ProductsSection({
     const raw = String((product as any)?.categoryId || product?.category || "").trim().toLowerCase();
     const normalized = categoryAliasMap[raw] || raw;
     const inferred = inferMisclassifiedCategoryId(product, normalized);
+    if (secondaryHubCategoryIds.has(inferred)) return inferred;
     return publicCategoryIdSet.has(inferred) ? inferred : adminOnlyCategoryId;
   };
 
@@ -1617,6 +1639,9 @@ export default function ProductsSection({
           return false;
         }
         const matchesCategory = selectedCategory === "all" || sourceCategoryId === selectedCategory;
+        if (selectedCategory === "all" && secondaryHubCategoryIds.has(sourceCategoryId)) {
+          return false;
+        }
         const matchesScooterBoundary =
           selectedCategory !== "kids_scooters" || matchesKidsScootersBoundary(sourceProduct, product);
         const matchesStrollerBoundaryFilter =
@@ -1694,6 +1719,9 @@ export default function ProductsSection({
           return false;
         }
         if (excludedCategoryIds.has(sourceCategoryId)) {
+          return false;
+        }
+        if (selectedCategory === "all" && secondaryHubCategoryIds.has(sourceCategoryId)) {
           return false;
         }
         if (isHelmetProduct(sourceProduct, p)) {

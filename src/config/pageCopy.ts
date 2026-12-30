@@ -762,7 +762,7 @@ const PAGE_COPY: Record<Locale, PageCopy> = {
           strollerEn: "The {cleanBrand} stroller stands out for highly responsive handling and airplane-friendly folding geometry. Scoring {rating} overall, its multi-terrain suspension is ideal for active parents seeking travel strollers.",
           balanceEn: "Engineering a lightweight solid frame, the {cleanBrand} balance bike ensures stable low-COG ride control and safety steering. Earning a {rating} overall mark, it is perfect for early balance skills training.",
           bikeEn: "Earning a robust {rating} safety rating, this {cleanBrand} kids bicycle features highly consistent brakes and dynamic pedal support, serving as a dependable choice for young riders.",
-          defaultEn: "Rigorously validated for framework stiffness, tire grip, and weight capacity, this {cleanBrand} model secures an outstanding {rating} overall score under simulated road test conditions.",
+          defaultEn: "This {cleanBrand} model earns a {rating} overall score on our published-spec checklist, which weighs listed frame material, brake setup, and weight capacity as stated on the manufacturer's specification sheet.",
         },
         dynamicCta: {
           strollerZh: "阅读婴儿车深度审计报告 ➔",
@@ -878,13 +878,13 @@ const PAGE_COPY: Record<Locale, PageCopy> = {
       categoryHighlights: {
         eyebrow: "Category Highlights",
         title: "Find the right fit across every stage of kids mobility",
-        description: "We compare frame ergonomics and stress tolerances across every category of children's ride-ons — the balance bike, kids bike, jogging stroller, kids scooter, and kids electric car — so families can match the right model to each growth stage.",
+        description: "We compare frame ergonomics and published weight and load-limit fields across every category of children's ride-ons — the balance bike, kids bike, jogging stroller, kids scooter, and kids electric car — so families can match the right model to each growth stage.",
         openProductCenter: "Open Product Center",
         featuredTag: "Featured",
       },
       categoryCards: {
         strollerLabel: "Jogging Stroller",
-        strollerDesc: "Discover our top-rated jogging stroller picks, rigorously evidence-based for all-terrain suspension, secure braking, and comfort on runs or daily walks.",
+        strollerDesc: "Discover our top-rated jogging stroller picks, compared on published specifications and public recall records for all-terrain suspension, secure braking, and comfort on runs or daily walks.",
         balanceLabel: "Balance Bike",
         balanceDesc: "Find the safest balance bike for your toddler. We evaluate frame weight, tire grip, and ergonomics to help 2-3 year olds start riding with confidence.",
         kidsBikeLabel: "Kids Bikes",
@@ -1217,7 +1217,7 @@ const PAGE_COPY: Record<Locale, PageCopy> = {
           strollerEn: "The {cleanBrand} stroller stands out for highly responsive handling and airplane-friendly folding geometry. Scoring {rating} overall, its multi-terrain suspension is ideal for active parents seeking travel strollers.",
           balanceEn: "Engineering a lightweight solid frame, the {cleanBrand} balance bike ensures stable low-COG ride control and safety steering. Earning a {rating} overall mark, it is perfect for early balance skills training.",
           bikeEn: "Earning a robust {rating} safety rating, this {cleanBrand} kids bicycle features highly consistent brakes and dynamic pedal support, serving as a dependable choice for young riders.",
-          defaultEn: "Rigorously validated for framework stiffness, tire grip, and weight capacity, this {cleanBrand} model secures an outstanding {rating} overall score under simulated road test conditions.",
+          defaultEn: "This {cleanBrand} model earns a {rating} overall score on our published-spec checklist, which weighs listed frame material, brake setup, and weight capacity as stated on the manufacturer's specification sheet.",
         },
         dynamicCta: {
           strollerZh: "阅读婴儿车深度审计报告 ➔",

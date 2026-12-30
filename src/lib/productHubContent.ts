@@ -400,6 +400,126 @@ export const CATEGORY_HUB_CONTENT: Record<string, HubContent> = {
       ],
     },
   },
+  "kids-wagons": {
+    intro: [
+      "Wagons split into two very different purchases. A stroll-and-pull wagon is a stroller substitute — a seat, a harness and a parent handle, often with a fold and a 30 lb-plus frame — while a small toy wagon is a 3-5 lb pull-along for the yard and the sidewalk. This directory currently lists both: a 31.3 lb Stroll 'N Wagon at $229.99 at one end, and 3.3-4.5 lb Radio Flyer and Green Toys wagons between roughly $28 and $30 at the other. Decide which one your week needs before comparing scores.",
+      "Our scoring here reads the published specification sheet: stated load limit, handle type (fixed, folding, or locking), seat and harness for the stroller-style models, and the folded footprint that decides whether it fits a car trunk or a hallway closet. Kids' wagons are rarely safety-certified as child restraints, so on any moving model check the listed weight capacity against your heaviest realistic outing — child, snacks, water and a second rider — rather than the headline age range.",
+    ],
+    faqs: [
+      {
+        q: "What is the difference between a stroll-and-pull wagon and a toy wagon?",
+        a: "A stroll-and-pull wagon carries seated children behind a parent handle and folds like a stroller; a toy wagon is a small open bed a child pulls or pushes with a short handle. If you need a stroller replacement for daily walks, you want the first; if you want a yard and sidewalk toy for a toddler, a 3-5 lb toy wagon costs a fraction of the price and is far easier to carry.",
+      },
+      {
+        q: "What load limit should I look for in a kids wagon?",
+        a: "Rate it by total load, not just the child: wagons fill up fast with bags, water bottles and a second sibling. Check the listed capacity against your heaviest realistic outing, and remember that capacity is stated per model — a full-size stroll-and-pull wagon and a toy wagon are not comparable numbers.",
+      },
+      {
+        q: "Do kids wagons need brakes or harnesses?",
+        a: "Toy wagons generally have neither — they are pulled at walking pace on level ground. Stroll-and-pull wagons should list a seat harness and a parent brake or wrist strap on the handle, because a loaded wagon on a slope is hard to hold back. If those fields are missing from a listing, treat it as a warning sign rather than a gap to fill in later.",
+      },
+    ],
+    zh: {
+      intro: [
+        "拖车其实是两种完全不同的购买。可躺可拉的推车式拖车是推车的替代品——有座椅、安全带和家长推把，通常还能折叠，车架往往超过 30 lb；而小玩具拖车是 3–5 lb 的拉行小车，用在院子和人行道上。这个目录目前两种都有：一端是 $229.99、31.3 lb 的 Stroll 'N Wagon，另一端是 $28 到 $30 左右、3.3–4.5 lb 的 Radio Flyer 和 Green Toys 拖车。对比得分之前，先想清楚你一周的出行更需要哪一种。",
+        "这里的评分读的是已公布的规格表：标称承重上限、把手类型（固定、可折叠或可锁定）、推车式车型的座椅与安全带，以及决定它能否放进后备厢或门厅柜子的折叠尺寸。儿童拖车很少按儿童约束装置做安全认证，所以任何可移动的车型都要把标称承重和你最重的一次实际出行对照——孩子、零食、水再加第二个乘坐的孩子——而不是只看醒目的年龄范围。",
+      ],
+      faqs: [
+        {
+          q: "推车式拖车和玩具拖车有什么区别？",
+          a: "推车式拖车让孩子坐在车里、由家长在后推把推行，能像推车一样折叠；玩具拖车是一个小车斗，孩子用短把手自己拉或推。如果你需要的是日常散步时替代推车，选前者；如果是给幼儿在院子或人行道上玩的玩具，3–5 lb 的玩具拖车价格只是零头，拎起来也轻得多。",
+        },
+        {
+          q: "儿童拖车该看多大的承重上限？",
+          a: "按总载重来定，而不只是孩子：拖车很快会被包、水壶和第二个孩子塞满。把标称承重和你最重的一次实际出行对照，并记住承重是按车型标注的——全尺寸推车式拖车和玩具拖车的数字不能直接比较。",
+        },
+        {
+          q: "儿童拖车需要刹车或安全带吗？",
+          a: "玩具拖车通常两样都没有——它们只是在平地上以步行速度被拉着走。推车式拖车则应标注座椅安全带以及推把上的家长刹车或腕带，因为满载的拖车在坡上很难拉住。如果商品页缺少这些字段，把它当作警示信号，而不是以后再补的空白。",
+        },
+      ],
+    },
+  },
+  "kids-playards": {
+    intro: [
+      "A playard is a portable enclosed space for a baby who cannot yet walk — a safe pen for a few minutes while you cook, answer the door, or pack the car. The models in this directory are nursery centres and lightweight travel playards: a bassinet insert, a full mesh side wall, and a fold that fits a carry bag. Because a playard is only as good as its mattress and mesh, our cards concentrate on those two plus the stated weight and height limits and the folded size.",
+      "Buy for the job you have. A nursery centre with a bassinet and changing table earns its footprint in the first six months at home; a 15 lb travel playard is the one that goes to grandparents and hotels. Whatever the format, check the listing: a firm, snug mattress that leaves no gap at the sides, mesh that a hand cannot pass through, and a floor and top rail that lock open before a child goes in.",
+    ],
+    faqs: [
+      {
+        q: "When can a baby sleep in a playard?",
+        a: "Only when the model lists a bassinet or sleep-approved insert for that age and the baby is within the stated weight and height limits. Not every playard is rated for overnight sleep; if the listing does not state a sleep rating with limits, treat it as a supervised play space rather than a bed.",
+      },
+      {
+        q: "Do I need a bassinet insert in a playard?",
+        a: "For a newborn, yes — a bassinet insert raises the sleeping surface to a reachable height and keeps the baby off the lower floor. Most models list a bassinet weight limit of around 15 lb, after which the insert comes out and the child uses the main floor. If you want the playard to cover the first year, look for a model whose insert is included rather than sold separately.",
+      },
+      {
+        q: "What should I check before buying a travel playard?",
+        a: "Three fields on the listing: the folded size and weight (carry-bag models usually run 15-20 lb), the weight and height limits for the floor level, and whether a mattress and carry bag are included. On arrival, set it up once before the trip: the top rails should lock open and the mattress should sit flat with no more than a finger-width gap at the edges.",
+      },
+    ],
+    zh: {
+      intro: [
+        "游戏床是给还不会走路的宝宝准备的便携围合空间——你做饭、开门或往车上装行李时，能把他安顿几分钟的安全小天地。这个目录里的型号是婴儿床中心和轻便旅行游戏床：带摇篮内垫、四面全网纱侧墙，折叠后能收进收纳袋。游戏床好不好，几乎全看床垫和网纱，所以我们的卡片集中在这两样，再加上标称的承重与身高上限和折叠后的尺寸。",
+        "按你实际要干的活来买。带摇篮和换尿布台的婴儿床中心在家里头六个月用得上它占的地方；15 lb 的旅行游戏床才是能带去爷爷奶奶家和酒店的那一只。不管哪种形态，都去核对商品页：床垫要硬挺贴合、侧边不留缝隙，网纱要连手都伸不过去，地板和顶部横杆要在把孩子放进去之前就锁成打开状态。",
+      ],
+      faqs: [
+        {
+          q: "宝宝什么时候可以在游戏床里睡觉？",
+          a: "只有在型号为相应年龄列出了摇篮或可睡眠内垫、并且宝宝在标称的承重和身高上限之内时才可以。并不是每种游戏床都允许过夜睡眠；如果商品页没有给出带上限的睡眠标注，就把它当作有人看护时的玩耍空间，而不是床。",
+        },
+        {
+          q: "游戏床需要摇篮内垫吗？",
+          a: "新生儿需要——摇篮内垫把睡面抬高到手能够到的高度，让宝宝离开底层床面。大多数型号的摇篮标称承重在 15 lb 左右，超过之后就要拆掉内垫、让孩子用主床面。如果你希望一张游戏床覆盖第一年，就看内垫是随附还是需要另购。",
+        },
+        {
+          q: "买旅行游戏床之前该核对什么？",
+          a: "商品页上的三个字段：折叠后的尺寸和重量（能装收纳袋的型号通常 15–20 lb）、底层床面的承重和身高上限，以及床垫和收纳袋是否随附。到手后出门前先撑开试一次：顶部横杆要锁成打开状态，床垫要平贴，边缘缝隙不超过一根手指宽。",
+        },
+      ],
+    },
+  },
+  "kids-ride-ons": {
+    intro: [
+      "Ride-on toys are the first machines a child sits on and moves with their own feet — a push car with a parent handle for the toddler who cannot steer yet, or a foot-to-floor trike or tractor for the child who can push along on their own. They bridge the gap between a stroller and a first balance bike: low to the ground, quiet, and small enough to live indoors. What separates one from another on the specification sheet is the seat height and footrest, the handle steering set-up, and the listed weight limit.",
+      "This directory currently lists three very different formats: a push car with a seat belt and horn at $75.05, a foot-to-floor tractor and cart for ages 1-5 at $51.99, and an up-and-down roller coaster toy at $139.99. Read the card specs for the format you are buying rather than comparing scores across them, and take the age range on any ride-on as a ceiling: a push car is for the child who still needs the parent handle, a foot-to-floor toy for the one who already walks steadily.",
+    ],
+    faqs: [
+      {
+        q: "Push car or foot-to-floor ride-on for a toddler?",
+        a: "A push car with a parent handle is for the child who cannot yet propel or steer themselves — the handle does the steering and the seat belt keeps them in. A foot-to-floor trike or tractor is for a walker who can push it along themselves; the handle, if there is one, is a safety grip rather than the steering. If you are unsure, start with the push car and hand over control as they grow.",
+      },
+      {
+        q: "What weight limit should a kids ride-on toy carry?",
+        a: "Check the listed limit against the child you are buying for today plus the next season, because a ride-on outgrown at 2 is an expensive toy. Most push cars and foot-to-floor models state a per-child weight limit and a seat height; if a listing omits both, take the stated age range only as a rough guide and look at a different model.",
+      },
+      {
+        q: "Should a ride-on toy have a seat belt and footrests?",
+        a: "For a push car, yes: a seat belt or harness keeps a toddler seated while the parent pushes, and footrests stop their feet dragging on the ground. Foot-to-floor models usually have neither, because the child's own feet are the propulsion and the brake. A seat belt on a foot-to-floor toy is a seat belt the child cannot undo safely — check what the model is actually designed to do.",
+      },
+    ],
+    zh: {
+      intro: [
+        "推行车是孩子第一辆能坐上去、用自己的脚带着走的座驾——还不会自己转向的幼儿适合带家长推把的推行小汽车，已经能自己推着走的则适合脚蹬地滑行的三轮车或小拖拉机。它们站在推车和第一辆平衡车之间：离地低、安静，小到能放在室内。在规格表上拉开差距的是座高和脚托、推把的转向方式，以及标称的承重上限。",
+        "这个目录目前列着三种完全不同的形态：$75.05、带安全带和喇叭的推行小汽车，$51.99、适合 1–5 岁的脚蹬拖拉机带拖斗，以及 $139.99 的上下起伏过山车玩具。读卡片规格时请按你真正要买的那个形态去看，而不是跨形态比较分数；任何推行车的年龄范围都当作上限来读：推行小汽车给还需要家长推把的孩子，脚蹬地玩具给已经走得很稳的孩子。",
+      ],
+      faqs: [
+        {
+          q: "幼儿选推行小汽车还是脚蹬地推行车？",
+          a: "带家长推把的推行小汽车是给还不能自己驱动、也不懂转向的孩子——推把负责转向，安全带负责把孩子固定在座位上。脚蹬地的三轮车或小拖拉机是给已经能自己推着走的学步儿；即便有把手，那也只是安全握把，而不是转向机构。拿不准时，先从推行小汽车开始，等孩子长大再把控制权交出去。",
+        },
+        {
+          q: "儿童推行玩具该看多大的承重上限？",
+          a: "把标称上限对照你今天要买给的孩子，再加上下一个季度，因为 2 岁就被淘汰的推行车是笔很贵的玩具。大多数推行小汽车和脚蹬地型号都会标出每个孩子的承重上限和座高；如果商品页两样都没写，就只把年龄范围当作粗略参考，去看别的型号。",
+        },
+        {
+          q: "推行玩具应该有安全带和脚托吗？",
+          a: "推行小汽车应该有：安全带或束缚带能在家长推行时让孩子坐稳，脚托则避免双脚拖到地面。脚蹬地型号通常两样都没有，因为孩子的双脚本身就是动力和刹车。给脚蹬地玩具配一根孩子无法安全解开的安全带，反而会带来问题——先弄清这个型号本来是为哪种玩法设计的。",
+        },
+      ],
+    },
+  },
 };
 
 /**

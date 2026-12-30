@@ -15,6 +15,7 @@ import { Product, CurrencyData } from "../types";
 import { translations, translateProduct } from "../lib/translate";
 import { SCRAPED_CATEGORY_CATALOG } from "../config/scrapedCategoryCatalog";
 import { resolveProductImages, FALLBACK_PRODUCT_IMAGE } from "../lib/productImages";
+import { responsiveImageFor } from "../lib/responsiveImages";
 import { getProductImageAlt, getProductSkuTitle, sanitizeScrapedSnippet, shortenCardTitle } from "../lib/productSeoText";
 import { productCategoryPath, productDetailPath, resolveProductDetailCategorySlug } from "../lib/productCategoryPaths";
 import { formatCurrencyFromUsd } from "../lib/currency";
@@ -174,6 +175,108 @@ function hasRealCustomersSay(product: Product, lang: "zh" | "en"): boolean {
   const customerSay = pickCustomersSay(product, lang);
   if (!customerSay || isRatingStatsSummary(customerSay)) return false;
   return true;
+}
+
+/**
+ * Flat lowercase text of a product record — every field that can carry a
+ * published brake/style spec (name, pros, structured attributes, localized
+ * copy). The coaster evidence sits in a different field per record, so shelf
+ * filters must read the whole record rather than one field.
+ */
+function productRecordText(product: Product): string {
+  const fields: unknown[] = [
+    product.name,
+    product.brand,
+    product.description,
+    (product as any).cardSummary,
+    (product as any).editorVerdict,
+    (product as any).pros,
+    (product as any).cons,
+    (product as any).features,
+    (product as any).Product_Description,
+    (product as any).Product_Specifications,
+    (product as any).Category_Attributes,
+    (product as any).Product_Display_Fields,
+    (product as any).en,
+    (product as any).zh,
+    (product as any).categoryId,
+    product.category,
+  ];
+  return fields
+    .map((value) => (typeof value === "string" ? value : JSON.stringify(value || "")))
+    .join(" ")
+    .toLowerCase();
+}
+
+/**
+ * True when the published record names a coaster (pedal-back) brake. The
+ * homepage FAQ policy discourages coaster brakes on kids bikes, so a model
+ * with coaster evidence cannot sit in "Best Kids Bikes" or the featured Kids
+ * Bikes card (2B consistency guard R-01).
+ */
+function hasCoasterBrakeSpec(product: Product): boolean {
+  return /\bcoaster\b|回踩刹车|倒刹/.test(productRecordText(product));
+}
+
+/**
+ * True when a product's cover image is one the static homepage can ship: a
+ * local path, the site's own media host, or a third-party URL the derivative
+ * pipeline has already mirrored to a local WebP (responsiveImages.generated).
+ * A brand-new arrival that still hotlinks a host with no mirror stays on its
+ * category hub, because build-static-home legitimately refuses to emit an
+ * <img> whose intrinsic size it cannot read.
+ */
+function hasMeasurableHomeImage(product: Product): boolean {
+  const cover = resolveProductImages(product).coverUrl || "";
+  if (!cover) return false;
+  if (cover.startsWith("/")) return true;
+  if (/^https?:\/\/(?:store\.)?balancebiketoddler\.com\//i.test(cover)) return true;
+  return Boolean(responsiveImageFor(cover));
+}
+
+/**
+ * Strict jogging-stroller predicate: stroller family, a jogging signal in the
+ * published name/category, and none of the blocked format words (travel
+ * system, wagon, car seat, …). Shared by the Best Jogging Stroller shelf and
+ * the Jogging Stroller featured card so a travel system can never front the
+ * jogging shelf (2B consistency guard C-01).
+ */
+function isStrictJoggingStroller(product: Product): boolean {
+  const normalizeCategory = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+  const normalizedCategoryId = normalizeCategory((product as any).categoryId || "");
+  const normalizedCategory = normalizeCategory(product.category || "");
+
+  const text = [
+    product.name,
+    product.brand,
+    product.description,
+    (product as any)?.zh?.description,
+    (product as any)?.en?.description,
+    product.category,
+    (product as any).categoryId,
+  ]
+    .map((item) => String(item || "").toLowerCase())
+    .join(" ");
+
+  const isStrollerFamily =
+    normalizedCategoryId === "jogger_stroller" ||
+    normalizedCategory === "jogger_stroller" ||
+    normalizedCategoryId.includes("stroller") ||
+    normalizedCategory.includes("stroller");
+
+  if (!isStrollerFamily) return false;
+
+  const hasJoggingSignal =
+    normalizedCategoryId === "jogger_stroller" ||
+    normalizedCategory === "jogger_stroller" ||
+    /(jogger|jogging|running stroller|all[-\s]?terrain|summit|expedition|fastaction\s+jogger|revolution\s+flex|alterrain|慢跑推车|越野推车)/i.test(text);
+
+  if (!hasJoggingSignal) return false;
+
+  const hasBlockedSignal =
+    /(ride\s*on|push\s*car|wagon|car\s*seat|tricycle|balance\s*bike|scooter|travel\s*system|compact\s*stroller|umbrella\s*stroller)/i.test(text);
+
+  return !hasBlockedSignal;
 }
 
 interface HomeSectionProps {
@@ -642,11 +745,24 @@ export default function HomeSection({
       const targetPageCatId = homepageToPageCatIdMap[entry.id] || entry.id;
       const candidates = homeVisualProducts.filter((product) => {
         const prodCatId = getProductPageCategoryId(product);
-        return prodCatId === targetPageCatId;
+        if (prodCatId !== targetPageCatId) return false;
+        if (targetPageCatId === "kids_bikes" && hasCoasterBrakeSpec(product)) return false;
+        return true;
       });
 
+      // The featured stroller card is labelled "Jogging Stroller", so it has to
+      // front a jogging model — a travel system under that label is the
+      // classification conflict the 2B guard C-01 reports. Prefer strict
+      // joggers and keep the full stroller set only as a fallback.
+      const shelfCandidates = targetPageCatId === "stroller"
+        ? (() => {
+            const joggers = candidates.filter((product) => isStrictJoggingStroller(product));
+            return joggers.length ? joggers : candidates;
+          })()
+        : candidates;
+
       // Sort exactly like the product category list page (by hasRealCustomersSay first, then by overallScore descending)
-      const sorted = [...candidates].sort((a, b) => {
+      const sorted = [...shelfCandidates].sort((a, b) => {
         const customerSayDelta = Number(hasRealCustomersSay(b, lang)) - Number(hasRealCustomersSay(a, lang));
         if (customerSayDelta !== 0) return customerSayDelta;
         return (b.overallScore || 0) - (a.overallScore || 0);
@@ -810,43 +926,6 @@ export default function HomeSection({
   }, [homeCopy.categoryCards, lang]);
 
   const strollerProducts = useMemo(() => {
-    const isStrictJoggingStroller = (product: Product) => {
-      const normalizedCategoryId = normalizeCategory((product as any).categoryId || "");
-      const normalizedCategory = normalizeCategory(product.category || "");
-
-      const text = [
-        product.name,
-        product.brand,
-        product.description,
-        (product as any)?.zh?.description,
-        (product as any)?.en?.description,
-        product.category,
-        (product as any).categoryId,
-      ]
-        .map((item) => String(item || "").toLowerCase())
-        .join(" ");
-
-      const isStrollerFamily =
-        normalizedCategoryId === "jogger_stroller" ||
-        normalizedCategory === "jogger_stroller" ||
-        normalizedCategoryId.includes("stroller") ||
-        normalizedCategory.includes("stroller");
-
-      if (!isStrollerFamily) return false;
-
-      const hasJoggingSignal =
-        normalizedCategoryId === "jogger_stroller" ||
-        normalizedCategory === "jogger_stroller" ||
-        /(jogger|jogging|running stroller|all[-\s]?terrain|summit|expedition|fastaction\s+jogger|revolution\s+flex|alterrain|慢跑推车|越野推车)/i.test(text);
-
-      if (!hasJoggingSignal) return false;
-
-      const hasBlockedSignal =
-        /(ride\s*on|push\s*car|wagon|car\s*seat|tricycle|balance\s*bike|scooter|travel\s*system|compact\s*stroller|umbrella\s*stroller)/i.test(text);
-
-      return !hasBlockedSignal;
-    };
-
     const strictJogging = homeVisualProducts.filter((product) => isStrictJoggingStroller(product));
 
     const merged = Array.from(
@@ -871,6 +950,19 @@ export default function HomeSection({
 
   const kidsBikeProducts = useMemo(() => {
     const bikes = homeVisualProducts.filter((product) => {
+      // The homepage FAQ strongly discourages pedal-back coaster brakes on
+      // kids bikes, so a model whose published record names a coaster brake
+      // is not shelved under Best Kids Bikes (2B guard R-01). The word lands
+      // in a different CMS field per record (name, pros, Category_Attributes),
+      // so the whole record is read. A cover the static build cannot measure
+      // (third-party hotlink on a brand-new arrival) is skipped too — the
+      // spec-clean bikes with mirrored media fill the four-card shelf.
+      if (hasCoasterBrakeSpec(product)) return false;
+      if (!hasMeasurableHomeImage(product)) return false;
+      // A shelf headed "Best Kids Bikes" shows a numeric score on every card;
+      // a brand-new arrival with no editorial score yet is kept on its hub
+      // until it has one.
+      if (!(Number(product.overallScore) > 0)) return false;
       const normalizedCategoryId = normalizeCategory(String((product as any).categoryId || ""));
       const normalizedCategory = normalizeCategory(String(product.category || ""));
       const searchable = normalizeCategory(`${normalizedCategory} ${normalizedCategoryId} ${product.name || ""}`);
@@ -1623,7 +1715,7 @@ export default function HomeSection({
             <p className="text-sm text-slate-500 font-medium mt-1">
               {lang === "zh"
                 ? "一页看懂同品类车型的公开规格自重、刹车形式与承重上限差异。"
-                : "See side-by-side test weights, brake types, and weight limits across each category's top picks."}
+                : "See side-by-side published weights, brake types, and weight limits across each category's top picks."}
             </p>
           </div>
           <div className="flex flex-wrap gap-3">

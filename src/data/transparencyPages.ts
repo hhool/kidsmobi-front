@@ -345,7 +345,7 @@ export const TRANSPARENCY_PAGES: LocalizedTransparencyPage[] = [
       primaryLink: {
         href: "/reviews",
         label: "Open standards-aware reviews",
-        text: "Read the review center to see where certification context meets hands-on category judgment.",
+        text: "Read the review center to see where certification context meets published-spec category judgment.",
       },
       secondaryLink: {
         href: "/products",

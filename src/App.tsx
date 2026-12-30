@@ -523,12 +523,20 @@ const PRODUCT_ROUTE_ALIASES: Record<string, string> = {
   jogger: "stroller",
   jogging: "stroller",
   others: "other",
+  // P0 secondary category hubs: their kebab slugs are the canonical URL of
+  // the /products/<slug>/ hub (PRODUCT_CATEGORY_URL_SLUGS) but were missing
+  // from the route table, so the second path segment was read as a product id
+  // and the hub hydrated to a soft-404 (title "Product Not Found", noindex).
+  "kids-ride-ons": "kids_push_ride_ons",
+  "kids-wagons": "kids_pull_along_wagons",
+  "kids-playards": "playard",
 };
+// Categories that are genuinely out of the public catalogue. The secondary
+// hubs (tricycles / ride-ons / wagons / playards) used to sit here too, which
+// folded them into "other" and emptied their own hub routes; they now keep
+// their real id (see resolveProductCategoryId) and are listed by their hub.
 const EXCLUDED_PRODUCT_CATEGORY_IDS = new Set([
-  "playard",
   "high_chair",
-  "kids_push_ride_ons",
-  "kids_pull_along_wagons",
   "baby_carrier",
 ]);
 
@@ -576,7 +584,12 @@ const resolveProductCategoryId = (product: Product) => {
   const raw = String((product as any)?.categoryId || product?.category || "").trim().toLowerCase();
   const normalized = PRODUCT_CATEGORY_ID_ALIASES[raw] || raw;
   const inferred = inferMisclassifiedCategoryId(product, normalized);
-  return PRIMARY_PRODUCT_CATEGORY_IDS.has(inferred) ? inferred : "other";
+  // Secondary hubs keep their own id so /products/kids-wagons/ (etc.) can
+  // filter to their own products and the detail links keep their physical
+  // directory; everything else unknown collapses to "other".
+  return PRIMARY_PRODUCT_CATEGORY_IDS.has(inferred) || ADMIN_ONLY_PRODUCT_CATEGORY_IDS.has(inferred)
+    ? inferred
+    : "other";
 };
 
 const resolveProductMergeKey = (product: Product) => {
@@ -3062,6 +3075,17 @@ export default function App() {
         // Until then leave the delivered head untouched: a failed/slow fetch must
         // never downgrade an indexable page to a soft 404.
         if (productsData.length === 0 && DELIVERED_PRODUCT_DETAIL) return;
+        // Fail-open beyond the catalogue-loading window: if the document we
+        // were served for THIS exact path already carried an indexable robots
+        // directive and a self-canonical, then the prerender published a real
+        // product page here. A settled-but-partial client catalogue (one
+        // filtered/paginated fetch, a stale snapshot) must never contradict
+        // that delivered head and turn an indexed URL into a soft 404.
+        const deliveredIndexable =
+          /^\s*index\b/i.test(DELIVERED_HEAD.robots) &&
+          DELIVERED_HEAD.routePath === DELIVERED_HEAD.canonicalPath &&
+          DELIVERED_HEAD.routePath === normalizePathname(currentPath);
+        if (deliveredIndexable) return;
         // Unknown product id under /products/<id>: self-canonical + noindex
         // so the empty detail view is not indexed as thin/duplicate content.
         const missingCanonicalOrigin =
@@ -4304,7 +4328,10 @@ export default function App() {
             "@type": "ListItem",
             position: index + 1,
             name: translateProduct(product, lang).name,
-            url: `${canonicalOrigin}/products/${detailCategory}/${product.id}`,
+            // productDetailPath maps secondary ids (playard, kids_pull_along_wagons, …)
+            // to their physical kebab directory; the raw id would emit
+            // /products/playard/<id>, which the prerender never wrote.
+            url: `${canonicalOrigin}${productDetailPath(detailCategory, product.id)}`,
           };
         });
       }
@@ -5198,14 +5225,19 @@ Would you like to compare brands like Woom, Specialized, or Decathlon, or should
             const hub = getHubContent(productCategoryUrlSlug(activeProductCategory), lang);
             if (hub.intro.length === 0) return null;
             const slug = productCategoryUrlSlug(activeProductCategory);
+            // Exactly the meta.label of each PRODUCT_CATEGORY_PAGES entry, so
+            // the hydrated hub heading reads the same as the static one.
             const hubLabels: Record<string, { en: string; zh: string }> = {
               strollers: { en: "Strollers", zh: "婴儿推车" },
               "balance-bikes": { en: "Balance Bikes", zh: "平衡车" },
               "kids-bikes": { en: "Kids Bikes", zh: "儿童自行车" },
               "kids-scooters": { en: "Kids Scooters", zh: "儿童滑板车" },
-              "electric-cars": { en: "Electric Cars", zh: "电动汽车" },
-              "safety-seats": { en: "Safety Seats", zh: "安全座椅" },
-              "kids-tricycles": { en: "Tricycles & Wagons", zh: "三轮车与拖车" },
+              "electric-cars": { en: "Kids Electric Cars", zh: "电动汽车" },
+              "safety-seats": { en: "Car Seats", zh: "安全座椅" },
+              "kids-tricycles": { en: "Kids Tricycles", zh: "儿童三轮车" },
+              "kids-wagons": { en: "Kids Wagons", zh: "儿童拖车" },
+              "kids-playards": { en: "Kids Playards", zh: "儿童游戏床" },
+              "kids-ride-ons": { en: "Kids Ride-On Toys", zh: "儿童推行车" },
             };
             const label = hubLabels[slug]?.[lang] || slug;
             return (
