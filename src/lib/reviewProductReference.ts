@@ -138,9 +138,15 @@ export function isCategoryConsistentReferenceProduct(product: {
 }
 
 /**
- * Resolve a review's product reference against a catalogue list: for each
- * candidate id, exact id match first, then tail-ASIN match (the historical
- * behaviour for bare-ASIN references), preserving list order for ties.
+ * Resolve a review's product reference against a catalogue list. Every
+ * candidate is tried for an exact id match first; only then for a tail-ASIN
+ * match (the historical behaviour for bare-ASIN references), preserving list
+ * order for ties. Exact-first matters when the list mixes CMS rows with the
+ * Worker v2 fallback, whose productId can be a bare ASIN: the retired prune
+ * duplicate `B08316HK9P` (lowercased `b08316hk9p`) used to win the tail match
+ * for candidate `stroller-b08316hk9p` before the prune survivor
+ * `stroller-b08316k3lg` was ever exact-matched, so the hydrated Evenflo
+ * review quoted the duplicate's $296.99 / 4.4 instead of the survivor.
  * Category-inconsistent records are skipped so both renderers agree.
  */
 export function resolveReviewReferenceProduct<
@@ -159,6 +165,8 @@ export function resolveReviewReferenceProduct<
   for (const candidate of candidates) {
     const exact = index.find((entry) => entry.id === candidate);
     if (exact) return exact.item;
+  }
+  for (const candidate of candidates) {
     const candidateTail = candidate.split("-").pop() || "";
     if (!candidateTail) continue;
     const tailMatch = index.find((entry) => (entry.id.split("-").pop() || "") === candidateTail);

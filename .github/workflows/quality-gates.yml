@@ -165,6 +165,9 @@ jobs:
       - name: Review-count ceiling
         run: npm run check:reviewcounts
 
+      - name: Review reference resolution
+        run: npm run check:reviewreference
+
       - name: SPA vs prerender titles
         run: npm run check:spatitles
 

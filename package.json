@@ -58,6 +58,7 @@
     "seo:category-links": "node scripts/seo/gen-category-links.mjs",
     "seo:category-links:check": "node scripts/seo/gen-category-links.mjs --selftest",
     "check:reviewcounts": "node scripts/check-review-counts.mjs",
+    "check:reviewreference": "node scripts/check-review-reference.mjs",
     "check:content": "node scripts/check-prerender-content.mjs",
     "check:links": "node scripts/check-internal-links.mjs",
     "check:livesitemap": "node scripts/check-live-sitemap-drift.mjs",
