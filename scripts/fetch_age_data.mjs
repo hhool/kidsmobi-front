@@ -19,6 +19,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { publishedProducts } from "./lib/publishedProducts.mjs";
+import { finalProductUrl } from "./lib/productUrlOverrides.mjs";
 
 const repoRoot = resolve(process.cwd());
 const exportPath = resolve(repoRoot, process.argv[2] || "doc/cms-export-1784286890682.json");
@@ -141,7 +142,7 @@ for (const p of balanceBikes) {
     priceUsd: parseNumber(ms["Price"], /\$([\d.,]+)/),
     rating: parseNumber(idt["Rating"], /([\d.]+)/),
     reviewCount: parseNumber(idt["Review Count"], /([\d,]+)/),
-    productUrl: `/products/${CATEGORY_SLUG[p.category] || p.category}/${p.id}`,
+    productUrl: finalProductUrl(p.id, `/products/${CATEGORY_SLUG[p.category] || p.category}/${p.id}`),
   };
 
   if (min == null || max == null) unnamed.push(row);

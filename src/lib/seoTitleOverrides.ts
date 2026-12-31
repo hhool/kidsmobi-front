@@ -78,7 +78,50 @@ export const CMS_SEO_TITLE_OVERRIDES: Record<string, { en?: string; zh?: string 
   "ev_1786174856901": {
     en: "Besrey Kick Scooter Review: Ages 3-10 | KidsTravelLab",
   },
+
+  /**
+   * 2026-12-31 audit (L8): the Chinese record of this news story stores the
+   * article's opening wire lede ("南达科他州拉皮德城（BRAIN）—— …") as its
+   * zh.title, so the tab title began with a dateline and a dash and read like
+   * a newswire fragment rather than a page name. The override is the story's
+   * own subject in Chinese, matching the English title's meaning ("Strider
+   * Bikes now selling Kellys juvenile models") without the dateline. The
+   * visible h1 keeps the CMS title so the page still quotes the source copy.
+   */
+  "news-B0CS2ZYKC4:image": {
+    zh: "Strider Bikes 在美国独家代理 Kellys 儿童自行车 | KidsTravelLab",
+  },
 };
+
+/**
+ * Editorial meta-description overrides for CMS records the repository owns.
+ *
+ * Same reason as the title map: a record whose stored description is a
+ * dateline fragment (or otherwise unusable as a snippet) cannot be repaired
+ * without the admin token. The value is the COMPLETE description.
+ */
+export const CMS_SEO_DESCRIPTION_OVERRIDES: Record<string, { en?: string; zh?: string }> = {
+  /**
+   * 2026-12-31 audit (L8): the stored zh.description is the article's wire
+   * lede. It answers "what happened" but not "who is this about and since
+   * when", which is what the snippet needs. This is written from the story's
+   * own first paragraphs (Kellys founded 1991 in Slovakia, Strider selling
+   * three Kellys kids models in the US) — no fact the article does not state.
+   */
+  "news-B0CS2ZYKC4:image": {
+    zh: "Strider Bikes 成为 Kellys 儿童自行车在美国的独家授权零售商，将销售三款 Kellys 童车；Kellys 1991 年创立于斯洛伐克，此前在美国很少见到。",
+  },
+};
+
+/** The description override for a CMS record, or undefined. */
+export function cmsSeoDescriptionOverride(
+  id: string | undefined | null,
+  lang: "en" | "zh",
+): string | undefined {
+  const entry = CMS_SEO_DESCRIPTION_OVERRIDES[String(id || "")];
+  if (!entry) return undefined;
+  return entry[lang];
+}
 
 /**
  * The override for a CMS record, or undefined when the record has none.

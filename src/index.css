@@ -254,4 +254,27 @@
     transform: translateY(0);
   }
 }
+
+/* Entrance for the sticky compare tray and back-to-top button (src/App.tsx).
+   Replaces the motion library on the entry critical path (audit H2). The
+   element keeps its own -translate-x-1/2 centering, so this animates only
+   opacity and a small offset via a wrapper-safe `translate` property. */
+@keyframes km-tray-in {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.km-tray-in {
+  animation: km-tray-in 0.22s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .km-tray-in {
+    animation: none;
+  }
+}
 @plugin "@tailwindcss/typography";

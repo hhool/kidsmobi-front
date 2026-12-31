@@ -223,7 +223,7 @@ export const SIZING_DATASET = {
       "priceUsd": 62.49,
       "rating": 4.6,
       "reviewCount": 447,
-      "productUrl": "/products/balance-bikes/balance_bike-b0d2ngj164"
+      "productUrl": "/products/balance-bikes/"
     }
   ]
 };

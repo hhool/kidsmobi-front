@@ -115,10 +115,22 @@ const HUB_FILES = new Set([
 const isGuidesListing = (file) =>
   /^guides\//.test(file) && (file.endsWith("/index.html") || file === "guides/index.html");
 
+/**
+ * Chinese category hubs: /zh/guides/<category>/index.html (M4, 2026-12-31).
+ * The same listing shape one language over. Without this they fall through to
+ * the catch-all `return true` below (their prefix is `zh/guides/`, not
+ * `guides/`), get classified as editorial leaves, and the guard compares five
+ * index pages against each other on the intro paragraph they deliberately
+ * share. Chinese article leaves at /zh/guides/<topic>/<slug>.html are plain
+ * .html files, not directory indexes, so they are untouched.
+ */
+const isZhGuidesListing = (file) => /^zh\/guides\/[^/]+\/index\.html$/.test(file);
+
 const isLeaf = (file) => {
   if (file.startsWith("products/")) return false;
   if (HUB_FILES.has(file)) return false;
   if (isGuidesListing(file)) return false;
+  if (isZhGuidesListing(file)) return false;
   const depth = file.split("/").length;
   if (/^(guides|news|reviews)\//.test(file)) return depth >= 3;
   return true;

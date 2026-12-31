@@ -1,0 +1,9 @@
+{
+  "_comment": "301-stale URLs still present in 04-build/site-build.json's published-page table. The category-hub link blocks are generated from that table, so a generated link can point at a URL the prerender itself 301s away (H6 audit 2026-12-31: 25 internal links to 301 targets across 16 pages). This map is the single override: 'to' rewrites the href to the 301's final 200 target, 'to': null drops the link entirely (the target is a withheld record that only 301s to a category hub, so no page-level link can carry the reader to a relevant detail page). Applied in scripts/seo/gen-category-links.mjs when blocks are generated AND in scripts/prerender-pages.ts at attach time so a stale JSON can never ship the rewrite again. Remove an entry once site-build.json no longer lists the old URL.",
+  "rewrites": {
+    "/reviews/single/graco-ultra-air-travel-stroller-reviews": "/reviews/single/graco-ready2jet-travel-stroller-review",
+    "/reviews/single/best-jogging-stroller-review-with-jeep-alterrain": "/reviews/single/jeep-cross-country-jogging-stroller-review",
+    "/reviews/single/chicco-bravo-trio-stroller-reviews-with-comprehensive": "/reviews/single/chicco-bravo-trio-travel-system-review",
+    "/products/kids-bikes/electric_vehicles-b07cjv1975": null
+  }
+}

@@ -134,7 +134,7 @@ export default function CategoryComparisonTable({ products, lang, onSelectProduc
                 <td className="py-3.5 px-3 text-center text-sm text-slate-600 font-semibold">{shortSeat(product, lang)}</td>
                 <td className="py-3.5 px-3 text-center">
                   <strong className="text-orange-500 font-black">{Number(product.overallScore).toFixed(1)}</strong>
-                  <span className="text-slate-300 text-xs font-bold"> /10</span>
+                  <span className="text-slate-500 text-xs font-bold"> /10</span>
                 </td>
                 <td className="py-3.5 px-3 text-center">
                   <button

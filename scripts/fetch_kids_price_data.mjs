@@ -13,6 +13,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { publishedProducts } from "./lib/publishedProducts.mjs";
+import { finalProductUrl } from "./lib/productUrlOverrides.mjs";
 
 const repoRoot = resolve(process.cwd());
 const exportPath = resolve(repoRoot, process.argv[2] || "doc/cms-export-1784286890682.json");
@@ -105,7 +106,7 @@ for (const p of kidsBikes) {
     quotedAgeRange: ageEvidence,
     rating: parseNumber(idt["Rating"], /([\d.]+)/),
     reviewCount: parseNumber(idt["Review Count"], /([\d,]+)/),
-    productUrl: `/products/kids-bikes/${p.id}`,
+    productUrl: finalProductUrl(p.id, `/products/kids-bikes/${p.id}`),
   });
 }
 

@@ -49,7 +49,7 @@ import { BUYER_FEEDBACK_PATH, buyerFeedbackSeo } from "../src/data/balanceBikeBu
 import { BUDGET_PATH, budgetSeo } from "../src/data/balanceBikeBudget";
 import { buildDocumentTitle, buildMetaDescription, SITE_TITLE_SUFFIX, TITLE_MAX_CHARS } from "../src/lib/documentTitle";
 import { sanitizeUnsupportedClaims } from "../src/lib/unsupportedClaims";
-import { resolveSectionRouteSeo, publishSectionTitle } from "../src/lib/cmsSectionSeo";
+import { resolveSectionRouteSeo, publishSectionTitle, publishSectionDescription } from "../src/lib/cmsSectionSeo";
 import { CATEGORY_TDK_MAP } from "../src/lib/pageKeywords";
 import { GUIDES_TOPIC_PAGES, GUIDES_TOPIC_PAGE_IDS } from "../src/lib/guidesTopicPages";
 import { GUIDE_CATEGORY_IDS, GUIDE_TOPIC_IDS, guideCategoryRouteSlug } from "../src/lib/guidesCategoryTopic";
@@ -237,6 +237,18 @@ for (const category of GUIDE_CATEGORY_IDS) {
     route: `/guides/${guideCategoryRouteSlug(category)}/`,
     title: publishSectionTitle(categoryCopy.fullTitle),
     description: buildMetaDescription(categoryCopy.description, sanitizeUnsupportedClaims),
+  });
+  // Chinese category hubs (M4, 2026-12-31): same shared module, lang="zh".
+  // The SPA's section-TDK branch runs publishSectionDescription(desc, {seoKey:
+  // "guides", lang}) on the way out, so a zh description shorter than 70 chars
+  // would be extended there and not here; the expectation goes through the
+  // same publisher for that reason. (At 76-77 chars it is a no-op today.)
+  const zhCategoryCopy = buildGuidesCategoryCopy(category, "zh");
+  expectations.push({
+    label: `guides category zh ${category}`,
+    route: `/zh/guides/${guideCategoryRouteSlug(category)}/`,
+    title: publishSectionTitle(zhCategoryCopy.fullTitle),
+    description: publishSectionDescription(zhCategoryCopy.description, { seoKey: "guides", lang: "zh" }),
   });
   for (const topic of GUIDE_TOPIC_IDS) {
     const copy = buildGuidesCompositeCopy(category, topic, "en");

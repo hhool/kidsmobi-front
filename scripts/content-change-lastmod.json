@@ -1,9 +1,10 @@
 [
   {
     "id": "reviews-faq-score-table-2026-12-21",
-    "lastmod": "2026-12-21",
+    "lastmod": "2026-12-31",
     "routes": [
       "/reviews/single/besrey-kick-scooter-reviews-for-kids-ages-3-10",
+      "/reviews/single/chicco-bravo-trio-travel-system-review",
       "/reviews/single/cubsala-12-14-16-18-inch-kids-bike-reviews-bmx-style",
       "/reviews/single/evenflo-pivot-nxt-travel-system-review-with-litemax-infant",
       "/reviews/single/first-ride-on-36v-2-seater-kids-ride-on-utv-review",
@@ -11,9 +12,11 @@
       "/reviews/single/glerc-rover-12-kids-bike-reviews",
       "/reviews/single/gotrax-baby-balance-bike-review-for-1-2-years-with-silent",
       "/reviews/single/gotrax-ks1-kids-kick-scooter-review-with-led-wheels",
+      "/reviews/single/graco-ready2jet-travel-stroller-review",
       "/reviews/single/graco-turbobooster-20-backless-booster-car-seat-review",
       "/reviews/single/ingenuity-3d-mini-convenience-stroller-review-with",
       "/reviews/single/jeep-classic-jogging-stroller-review-with-stability",
+      "/reviews/single/jeep-cross-country-jogging-stroller-review",
       "/reviews/single/joystar-kids-bike-review-with-bmx-style-for-ages-2-12",
       "/reviews/single/joystar-pluto-kids-bike-review-with-light-up-training-wheels",
       "/reviews/single/kriddo-toddler-balance-bike-review-with-stability-learning",
@@ -29,7 +32,7 @@
       "src/lib/reviewFaq.ts",
       "src/components/EvaluationsSection.tsx"
     ],
-    "why": "7ea495d added a Review scores table, a visible FAQ and FAQPage JSON-LD to every single-product review; the CMS evaluation rows were not re-saved, so their updatedAt (2026-09-27 to 2026-12-18) predates the rendered change. Sitemap lastmod must not regress below 2026-12-21."
+    "why": "7ea495d added a Review scores table, a visible FAQ and FAQPage JSON-LD to every single-product review; the CMS evaluation rows were not re-saved, so their updatedAt (2026-09-27 to 2026-12-18) predates the rendered change. Sitemap lastmod must not regress below 2026-12-21 On 2026-12-31 the review JSON-LD gained aggregateRating/reviewRating from the resolved product and the FAQ index moved after the schemas array (audit H5/M11); both touch these review pages (all 24 single reviews after the 3 that were outside the original group were included)."
   },
   {
     "id": "products-faq-age-weight-2026-12-21",

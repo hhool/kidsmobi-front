@@ -80,7 +80,7 @@ export function compositeDescriptionSource(
 export function categoryDescriptionSource(category: GuideCategoryId, lang: "en" | "zh"): string {
   const label = GUIDE_CATEGORY_LABELS[category][lang];
   return lang === "zh"
-    ? `按${label}分类的全部指南：尺寸与年龄适配、安全标准、预算分级、养护与风险核查，每篇都标注适用范围。`
+    ? `按${label}分类的全部中文指南：尺寸与年龄适配、安全标准、预算分级、养护与风险核查，每篇都标注适用范围，并写清数据来源，方便对照自家孩子的身高体重做决定。`
     : `Every ${label.toLowerCase()} guide in one place: sizing, age fit, safety standards, budget tiers, care and risk checks.`;
 }
 

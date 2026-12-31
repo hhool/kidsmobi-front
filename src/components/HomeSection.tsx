@@ -22,6 +22,7 @@ import { formatCurrencyFromUsd } from "../lib/currency";
 import { clearJsonLd, setCollectionPageJsonLd, setJsonLd } from "../lib/seoJsonLd";
 import { HERO_BG_IMAGES } from "../lib/heroImages";
 import { isStaticDocument, STATIC_SCENARIO_HREF, STATIC_WIZARD_HREF } from "../lib/staticDocument";
+import { isMergedProductId } from "../data/mergedReviewPages";
 import SeoKeywordPanel from "./common/SeoKeywordPanel";
 import Breadcrumbs from "./Breadcrumbs";
 import MatchingWizard from "./MatchingWizard";
@@ -646,6 +647,15 @@ export default function HomeSection({
 
   const homeEligibleProducts = useMemo(() => {
     return productsData.filter((product) => {
+      // Merged listings (src/data/mergedReviewPages.ts) no longer have a
+      // product page: their URL answers with a 301 to the surviving review.
+      // A home card for one is a link to a redirect hop (audit H6 2026-12-31:
+      // the Besrey scooter card was the only stale in-body link on the home
+      // page), and clicking it in the SPA navigates to a detail route that
+      // resolves to nothing. Filtering here drops the card in BOTH the static
+      // render and the hydrated view, and the next candidate by score takes
+      // the slot so the section keeps its four cards.
+      if (isMergedProductId(product.id)) return false;
       const helmetText = [
         product.name,
         product.brand,

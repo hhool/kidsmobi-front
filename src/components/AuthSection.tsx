@@ -17,14 +17,7 @@ import {
   Settings as SettingsIcon
 } from "lucide-react";
 import { Product, CurrencyData } from "../types";
-import { 
-  signInWithPopup,
-  GoogleAuthProvider, 
-  signOut,
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword
-} from "firebase/auth";
-import { auth } from "../lib/firebase";
+import { getFirebaseAuth } from "../lib/firebase";
 import { ensureUserProfileInFirestore } from "../lib/firestoreService";
 import { sendAuthEmailCode, verifyAuthEmailCode } from "../lib/cmsAuth";
 import { translateProduct } from "../lib/translate";
@@ -174,10 +167,16 @@ export default function AuthSection({
   const handleGoogleSignIn = async () => {
     setErrorMessage("");
     setSuccessMessage("");
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: "select_account" });
 
     try {
+      // Same on-demand load as the rest of the auth surface (audit H2): the
+      // SDK comes in the first time a sign-in action runs, not with the page.
+      const [auth, { signInWithPopup, GoogleAuthProvider }] = await Promise.all([
+        getFirebaseAuth(),
+        import("firebase/auth"),
+      ]);
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
       const result = await signInWithPopup(auth, provider);
       if (result.user) {
         await ensureUserProfileInFirestore(result.user.uid, result.user.email || "");
@@ -236,6 +235,10 @@ export default function AuthSection({
 
     setIsSubmitting(true);
     try {
+      const [auth, { signInWithEmailAndPassword }] = await Promise.all([
+        getFirebaseAuth(),
+        import("firebase/auth"),
+      ]);
       const result = await signInWithEmailAndPassword(auth, normalizedEmail, passwordInput);
       if (result.user) {
         await ensureUserProfileInFirestore(result.user.uid, result.user.email || "");
@@ -335,6 +338,10 @@ export default function AuthSection({
         return;
       }
 
+      const [auth, { createUserWithEmailAndPassword, signInWithEmailAndPassword }] = await Promise.all([
+        getFirebaseAuth(),
+        import("firebase/auth"),
+      ]);
       const result = await createUserWithEmailAndPassword(auth, normalizedEmail, passwordInput);
       if (result.user) {
         await ensureUserProfileInFirestore(result.user.uid, result.user.email || "");
@@ -361,7 +368,9 @@ export default function AuthSection({
         );
       } else if (authError.code === "auth/email-already-in-use") {
         try {
-          const loginResult = await signInWithEmailAndPassword(auth, normalizedEmail, passwordInput);
+          // `auth` above is scoped to the try block; re-resolve here (cached).
+          const [fallbackAuth, authFns] = await Promise.all([getFirebaseAuth(), import("firebase/auth")]);
+          const loginResult = await authFns.signInWithEmailAndPassword(fallbackAuth, normalizedEmail, passwordInput);
           if (loginResult.user) {
             await ensureUserProfileInFirestore(loginResult.user.uid, loginResult.user.email || "");
             setUserEmail(loginResult.user.email || "");
@@ -399,6 +408,7 @@ export default function AuthSection({
 
   const handleLogOut = async () => {
     try {
+      const [auth, { signOut }] = await Promise.all([getFirebaseAuth(), import("firebase/auth")]);
       await signOut(auth);
     } catch (err) {
       console.error("Firebase Signout error:", err);

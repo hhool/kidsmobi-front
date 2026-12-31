@@ -175,7 +175,7 @@ export const WEIGHT_DATASET = {
       "ageText": "Toddler",
       "rating": 4.6,
       "reviewCount": 447,
-      "productUrl": "/products/balance-bikes/balance_bike-b0d2ngj164"
+      "productUrl": "/products/balance-bikes/"
     },
     {
       "id": "balance_bike-b0dg8vrzbz",

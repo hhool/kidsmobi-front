@@ -254,7 +254,7 @@ export const STABILITY_DATASET = {
       "rating": null,
       "reviewCount": null,
       "ageText": null,
-      "productUrl": "/products/balance-bikes/balance_bike-b0d2ngj164",
+      "productUrl": "/products/balance-bikes/",
       "quotedEvidence": null
     },
     {

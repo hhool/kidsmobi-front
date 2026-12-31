@@ -54,21 +54,25 @@ export function withZhPrefix(pathname: string): string {
  * as a client-side switch.
  *
  * "Has a Chinese counterpart" is a per-PAGE fact, not a per-family one. The
- * prerender builds a /zh edition for exactly two things: the two Chinese hubs
- * (/zh/guides, /zh/news) and, for each record that carries a translated title
- * + body, the translated article. It builds NO /zh edition of
+ * prerender builds a /zh edition for exactly three things: the two Chinese hubs
+ * (/zh/guides, /zh/news), the five Chinese guides category hubs
+ * (/zh/guides/<category>/ — added 2026-12-31), and, for each record that
+ * carries a translated title + body, the translated article. It builds NO /zh
+ * edition of
  *
  *   - a topic channel page (/zh/guides/beginner) — those never existed,
  *   - a news channel page (/zh/news/industry),
- *   - a guides category page (/zh/guides/stroller/),
- *   - any composite page (/zh/guides/<category>/<topic>/).
+ *   - a composite page (/zh/guides/<category>/<topic>/).
  *
  * Testing only the first segment claimed all of them did. That is measured, not
  * assumed: of the 87 English-prefixed guides/news pages in a 2026-11-24 build,
  * 76 carry en/zh/x-default and every one of those 76 has a real /zh file, while
  * the 11 that carry none (the 6 topic channel pages, 4 news channel pages, and
  * /guides/risk/balance-bike-recall-record, whose record is not in the CMS) have
- * no /zh file either. The two sides agree exactly.
+ * no /zh file either. The two sides agree exactly. The history above is kept
+ * because it is the reason the rule is generated rather than guessed: the 2026-12-31
+ * build added five zh category hubs to that manifest, and nothing here changed
+ * to consume them — hasZhVariant() reads the same generated list either way.
  *
  * So the rule below reconstructs the prerender's own condition. Anything it
  * cannot prove has a translation returns false, which is the safe direction:

@@ -99,10 +99,12 @@ const normalizeRoute = (path: string): string => (String(path || "").replace(/\\
 /**
  * True when the site ships a Chinese edition of this exact path.
  *
- * Only two shapes qualify: the two Chinese hubs, and an article whose CMS
- * record carries a translated title + body. A topic channel page
- * (/zh/guides/beginner), a news channel page (/zh/news/industry), and anything
- * on the guides category axis have no Chinese edition and return false.
+ * Only three shapes qualify: the two Chinese hubs, the five Chinese guides
+ * category hubs (/zh/guides/<category>/, added 2026-12-31), and an article
+ * whose CMS record carries a translated title + body. A topic channel page
+ * (/zh/guides/beginner), a news channel page (/zh/news/industry), and a
+ * composite page (/zh/guides/<category>/<topic>/) have no Chinese edition and
+ * return false.
  */
 export function hasGeneratedZhRoute(pathname: string): boolean {
   return ZH_ROUTE_SET.has(normalizeRoute(pathname));

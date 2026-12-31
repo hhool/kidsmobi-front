@@ -711,9 +711,14 @@ const checks = [
       // rule-exists check above plus the workerparity list comparison).
       const AXIS_SLUGS = ['stroller', 'balance-bike', 'kids-bikes', 'kids-scooter', 'kids-electric-car'];
       const TOPICS = ['beginner', 'budget', 'special', 'best', 'scenario', 'risk', 'maintenance'];
-      const axisPaths = (distNoCmsPaths || []).filter((p) =>
-        AXIS_SLUGS.some((s) => p === `/guides/${s}/` || TOPICS.some((t) => p === `/guides/${s}/${t}/`)),
-      );
+      const axisPaths = (distNoCmsPaths || []).filter((p) => {
+        // Chinese category hubs (M4, 2026-12-31) are the same shape under /zh.
+        // The Worker's guidesAxisLastmod strips /zh before matching, so this
+        // guard must strip it the same way or those five paths escape the
+        // "front dates what the Worker can date" assertion entirely.
+        const tier = p.startsWith('/zh/') ? p.slice(3) : p;
+        return AXIS_SLUGS.some((s) => tier === `/guides/${s}/` || TOPICS.some((t) => tier === `/guides/${s}/${t}/`));
+      });
       const undated = axisPaths.filter((p) => !dated.has(p));
       if (undated.length) {
         return fail(

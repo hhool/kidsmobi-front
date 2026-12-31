@@ -201,19 +201,31 @@ const TOPIC_ID_SET: ReadonlySet<string> = new Set<string>(GUIDE_TOPIC_IDS);
  * Minimum published articles for a composite page to be indexable.
  *
  * A composite page lists the intersection of one category and one topic, and
- * the live library is very uneven: stroller×scenario holds 9 articles while
- * 19 of the 35 combinations hold exactly one. Publishing all 35 × 2 languages
- * as indexable URLs would add 70 thin pages to a site whose stroller guides
- * are still only ~20% indexed (GSC, 2026-11-24), spending crawl budget on
- * documents that cannot rank. Below the threshold the page still EXISTS — the
- * address is shareable and the back button works — but it self-canonicalises
- * to its parent topic page and carries robots noindex, so it never competes
- * with the pages that do have depth.
+ * the live library is very uneven. As of the 2026-12-31 snapshot (117
+ * published guides) the 35 combinations look like this: stroller 3/9/3/3/3/3/5,
+ * balance 6/4/3/3/3/3/3, and bicycle / scooter / electric_car are seven 3s
+ * each. 31 of the 35 combinations hold exactly three articles whose pages
+ * render ~250-300 words of body copy — too thin to rank, and publishing all of
+ * them as indexable URLs would add 31 thin pages to a site whose stroller
+ * guides are still only ~20% indexed (GSC, 2026-11-24), spending crawl budget
+ * on documents that cannot compete with the pages that do have depth.
+ *
+ * Below the threshold the page still EXISTS and still renders its articles —
+ * the address is shareable and the back button works — but it keeps a
+ * SELF-canonical and carries robots noindex,follow, so it never joins the
+ * index while its article links stay followable. (An earlier shape pointed the
+ * canonical at the parent topic page; Google's guidance is that noindex plus a
+ * canonical to a different URL sends contradictory signals, and it also broke
+ * SPA hydration — see the comment on the composite loop in
+ * scripts/prerender-pages.ts.)
  *
  * Promote a combination by adding articles; the flag is derived at build time
- * from the live record counts, never hand-maintained.
+ * from the live record counts, never hand-maintained. Raised from 3 to 4 after
+ * the 2026-12-31 audit flagged the 35 indexable thin composite pages (M2);
+ * at 4 only four combinations remain indexable (stroller x scenario 9,
+ * balance x beginner 6, stroller x best 5, balance x scenario 4).
  */
-export const COMPOSITE_INDEX_THRESHOLD = 3;
+export const COMPOSITE_INDEX_THRESHOLD = 4;
 
 /** True when the string is one of the guide category ids. */
 export function isGuideCategoryId(value: unknown): value is GuideCategoryId {

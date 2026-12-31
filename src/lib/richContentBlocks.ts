@@ -154,3 +154,20 @@ export function classifyRichLine(rawLine: string): RichLine | null {
   if (ordered) return { kind: "ol", text: ordered[1] };
   return { kind: "p", text: line };
 }
+
+/**
+ * Intrinsic size embedded in a local media filename (`foo-1200x675.webp`).
+ *
+ * Rich-content figures are static files under /images/guides/ with the pixel
+ * dimensions baked into the name, so the renderers can emit width/height
+ * without a lookup table. Returns null for URLs that do not follow the
+ * convention (fixtures, remote images), which simply keep no attributes.
+ */
+export function mediaUrlDimensions(url: string): [number, number] | null {
+  const match = /-(\d{2,5})x(\d{2,5})\.webp(?:\?.*)?$/i.exec(String(url || ""));
+  if (!match) return null;
+  const width = Number(match[1]);
+  const height = Number(match[2]);
+  if (!width || !height) return null;
+  return [width, height];
+}

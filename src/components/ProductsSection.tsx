@@ -2054,6 +2054,7 @@ export default function ProductsSection({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={productsCopy.searchPlaceholder}
+                  aria-label={productsCopy.searchLabel}
                   className="w-full bg-slate-50 border border-slate-150 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-slate-900 font-bold placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:bg-white transition-all uppercase tracking-tight"
                 />
               </div>

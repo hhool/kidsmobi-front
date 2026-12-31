@@ -149,6 +149,29 @@ for (const fam of FAMILIES) {
   }
 }
 
+// SearchAction has to point at a real, parameterised search endpoint.
+// Audit M13: the SPA's buildWebsiteSchema() appended a WebSite SearchAction
+// targeting /products?search={search_term_string}, but the products view
+// only reads age/type/size/power — the URL was decorative, and the sitelinks
+// search box it advertises does not exist. The action was removed; this guard
+// keeps it from coming back on either side until a ?q= consumer is wired.
+let searchActionHits = 0;
+for (const file of walk(DIST)) {
+  const html = readFileSync(file, "utf8");
+  if (/"@type"\s*:\s*"SearchAction"/.test(html)) {
+    searchActionHits += 1;
+    fail(rel(file), "declares a SearchAction, but the site has no parameterised search endpoint (audit M13)");
+  }
+}
+for (const asset of existsSync(join(DIST, "assets")) ? readdirSync(join(DIST, "assets")) : []) {
+  if (!/^index-.*\.js$/.test(asset)) continue;
+  const bundle = readFileSync(join(DIST, "assets", asset), "utf8");
+  if (/"SearchAction"/.test(bundle)) {
+    searchActionHits += 1;
+    fail(`assets/${asset}`, "SPA bundle still emits a SearchAction without a real search endpoint (audit M13)");
+  }
+}
+
 // Organization.sameAs has to point at profiles, and every X reference has to
 // use the ONE handle declared in src/lib/socialShare.ts. On 2026-11-03 the
 // prerender copy-pasted the sameAs array into six renderers while the SPA read
@@ -347,6 +370,7 @@ console.log(
       entityId: CANONICAL_ORG_ID,
       datasetNodes,
       datasetLicensed,
+      searchActionHits,
       families: FAMILIES.map((f) => f.url),
       sameAs: [...sameAsSeen].sort(),
       officialX,

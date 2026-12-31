@@ -36,6 +36,8 @@ import { cleanVisibleSourceText } from "../lib/visibleText";
 import { resolveProductImages, FALLBACK_PRODUCT_IMAGE, normalizeMediaUrl } from "../lib/productImages";
 import { renderRichContent } from "../lib/richContent";
 import { renderGuideCategoryIndexHtml } from "../lib/guideCategoryIndexHtml";
+import { renderZhGuideCategoryNavHtml } from "../lib/zhGuideCategoryNavHtml";
+import { hasZhVariant } from "../lib/languageRoutes";
 import { containsCjk, sanitizeGuideTextForZh, sanitizeGuideTitleForZh } from "../lib/guideTextSanitize";
 import { buildArticleSeoTitle, buildCardExcerpt, resolveCardImage, type ArticleSeoMeta } from "../lib/articleSeo";
 import { buildArticleMetaDescription } from "../lib/articleDescription";
@@ -67,6 +69,29 @@ import SectionFaq from "./SectionFaq";
  */
 const localizedGuidesPath = (lang: "zh" | "en", path: string): string =>
   lang === "zh" && path !== "/" ? `/zh${path}` : path;
+
+/**
+ * Chinese-safe jump target for a guides filter anchor.
+ *
+ * /zh ships no topic channel page (/zh/guides/<topic>/ does not exist) and no
+ * Chinese composite page (/zh/guides/<cat>/<topic>/), so the localized href
+ * for a topic tile or a chip-with-topic would be a 404 — the SPA's hasZhVariant
+ * check marks it not-found and the reader lands on the 404 document. Only the
+ * hubs (/zh/guides), the five zh category hubs (/zh/guides/<cat>/) and the zh
+ * articles are real. When the localized target is not one of those, the anchor
+ * falls back to the zh hub the reader is already on (the current category hub
+ * or /zh/guides), which is a real page; the click handler in turn filters the
+ * visible list in place rather than navigating. See handleCategoryClick.
+ */
+const localizedGuidesHref = (
+  lang: "zh" | "en",
+  path: string,
+  zhFallbackPath: string,
+): string => {
+  const localized = localizedGuidesPath(lang, path);
+  if (lang === "zh" && !hasZhVariant(localized)) return localizedGuidesPath(lang, zhFallbackPath);
+  return localized;
+};
 import { guidesArticleKeywords } from "../lib/pageKeywords";
 import { cmsSeoTitleOverride } from "../lib/seoTitleOverrides";
 
@@ -804,6 +829,20 @@ export default function GuidesSection({
   }, [activeProductCategory]);
 
   const handleCategoryClick = (catId: string) => {
+    // Chinese edition: only the two hubs, the five zh category hubs and the zh
+    // articles exist. A topic tile on a zh page therefore has no address to
+    // push — filter the visible list in place (setSelectedCategory) instead of
+    // navigating to a /zh/guides/<topic>/ that would 404. Mirrors the href
+    // fallback in localizedGuidesHref so the anchor and the click agree.
+    const zhTargetEn = guidesFilterPath(
+      (activeProductCategory || "") as GuideProductCategoryId | "",
+      (catId === "all" ? "" : catId) as GuidesTopicPageId | "",
+    );
+    if (lang === "zh" && !hasZhVariant(localizedGuidesPath(lang, zhTargetEn))) {
+      setSelectedCategory(catId);
+      onPageChange?.(1);
+      return;
+    }
     if (onCategoryChange) {
       onCategoryChange(catId);
     } else {
@@ -817,6 +856,15 @@ export default function GuidesSection({
    * the route on the next render — one source of truth instead of two.
    */
   const handleProductCategoryClick = (catId: string) => {
+    const zhTargetEn = guidesFilterPath(
+      (catId === "all" ? "" : catId) as GuideProductCategoryId | "",
+      (activeCategory && activeCategory !== "all" ? activeCategory : "") as GuidesTopicPageId | "",
+    );
+    if (lang === "zh" && !hasZhVariant(localizedGuidesPath(lang, zhTargetEn))) {
+      setWizardCategory(catId);
+      onPageChange?.(1);
+      return;
+    }
     if (onProductCategoryChange) {
       onProductCategoryChange(catId);
     } else {
@@ -1900,12 +1948,16 @@ export default function GuidesSection({
                 ].map((cat) => (
                   <a
                     key={cat.id}
-                    href={localizedGuidesPath(
+                    href={localizedGuidesHref(
                       lang,
                       guidesFilterPath(
                         (cat.id === "all" ? "" : cat.id) as GuideProductCategoryId | "",
                         (activeCategory && activeCategory !== "all" ? activeCategory : "") as GuidesTopicPageId | "",
                       ),
+                      // fallback (zh only): the current category hub, or the zh
+                      // hub itself when no category is active. Both are real
+                      // /zh pages the manifest lists.
+                      guidesFilterPath((activeProductCategory || "") as GuideProductCategoryId | "", ""),
                     )}
                     onClick={(event) => {
                       // Let modified clicks (middle/ctrl/cmd) fall through to
@@ -2081,14 +2133,36 @@ export default function GuidesSection({
           its destinations regrouped here. This uses the SAME html string as
           scripts/prerender-pages.ts -> renderGuidesPage(), so the crawler
           document and the hydrated view cannot drift. English /guides only:
-          /zh/guides has no Chinese-language category hubs and check:zh-english
-          forbids English UI strings there. */}
+          /zh/guides has no Chinese-language version of THIS index (it is built
+          from English category-tier data and check:zh-english forbids English
+          UI strings there); the Chinese pages use the shared zh category nav
+          directly below instead. */}
       {lang === "en" && !selectedGuideState && !topicPage && !compositeCopy && (
         <section
           className="rounded-[32px] border border-slate-100 bg-white p-6 sm:p-8 shadow-sm"
           aria-label="Buying guides by category"
         >
           <div dangerouslySetInnerHTML={{ __html: renderGuideCategoryIndexHtml() }} />
+        </section>
+      )}
+
+      {/* Chinese category navigation (M4, 2026-12-31 audit). The SAME string
+          the prerender emits: renderZhHub() on /zh/guides and
+          renderZhGuideCategoryPages() on each /zh/guides/<category>/ page, so
+          the static document and the hydrated DOM cannot disagree about the
+          five hub links. Rendered on the zh hub and the zh category hubs, and
+          suppressed while an article is open — the nav is hub chrome, not part
+          of a guide. On a category hub the current category is passed in as a
+          non-link chip (aria-current), same as the prerender does. */}
+      {lang === "zh" && !selectedGuideState && !activeArticleId && !topicPage && (
+        <section className="rounded-[32px] border border-slate-100 bg-white p-6 sm:p-8 shadow-sm">
+          <div
+            dangerouslySetInnerHTML={{
+              __html: renderZhGuideCategoryNavHtml(
+                isGuideCategoryId(activeProductCategory) ? (activeProductCategory as GuideProductCategoryId) : "",
+              ),
+            }}
+          />
         </section>
       )}
 
@@ -2111,7 +2185,7 @@ export default function GuidesSection({
             "What is listed here?", "Common questions" and "Explore more". The
             generic library explainer is guides-hub copy, so it is skipped on
             those routes instead of being prefixed to the list. */}
-        {!selectedGuideState && !topicPage && !compositeCopy && (
+        {!selectedGuideState && !topicPage && !compositeCopy && lang === "en" && (
           <>
             {/* Topic indexes. The hub is the only page that hands a crawler a
                 link to /guides/<topic>; without this row the six topic pages
@@ -2120,7 +2194,15 @@ export default function GuidesSection({
                 block lives inside #root, so anything the prerender emits and
                 the app does not mirror is gone the moment React takes over.
                 Derived from the same module the topic pages are built from, so
-                adding a seventh topic cannot leave the hub behind. */}
+                adding a seventh topic cannot leave the hub behind.
+
+                English only (2026-12-31, M4): the six topic channel pages
+                exist only in English. On a zh page the hydrated DOM used to
+                grow a row of /guides/<topic> links that the prerendered zh hub
+                never had — those targets are English pages, and the zh hub's
+                own navigation is the category nav rendered above. Gating the
+                row to en makes the hydrated zh hub match its static document
+                and stops it handing a Chinese reader English destinations. */}
             <div className="flex flex-wrap items-center gap-2 pt-6">
               <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">
                 {lang === "en" ? "Browse by topic:" : "按主题浏览："}
@@ -2200,7 +2282,7 @@ export default function GuidesSection({
                   {guide.title}
                 </h1>
 
-                <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400 font-bold">
+                <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 font-bold">
                   <span className="flex items-center gap-1.5">
                     <Briefcase className="w-4 h-4 text-orange-500" />
                     {guide.author}
@@ -2514,12 +2596,13 @@ export default function GuidesSection({
                           // anchors now — the click pushes /guides/<cat>/<topic>/
                           // (or /guides/<topic>/ when no category is active),
                           // which also makes them crawlable.
-                          href={localizedGuidesPath(
+                          href={localizedGuidesHref(
                             lang,
                             guidesFilterPath(
                               (activeProductCategory || "") as GuideProductCategoryId | "",
                               (c.id === "all" ? "" : c.id) as GuidesTopicPageId | "",
                             ),
+                            guidesFilterPath((activeProductCategory || "") as GuideProductCategoryId | "", ""),
                           )}
                           onClick={(event) => {
                             if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
@@ -2636,8 +2719,8 @@ export default function GuidesSection({
                       <div className="space-y-5">
                         <div className="flex flex-wrap items-center gap-3 text-[10px] font-black uppercase tracking-widest">
                           <span className="bg-orange-50 text-orange-600 px-3 py-1 rounded-full border border-orange-100">{pagedGuides[0].categoryLabel}</span>
-                          <span className="text-slate-400">{pagedGuides[0].publishDate}</span>
-                          <span className="text-slate-400 flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{pagedGuides[0].readTime}</span>
+                          <span className="text-slate-600">{pagedGuides[0].publishDate}</span>
+                          <span className="text-slate-600 flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{pagedGuides[0].readTime}</span>
                         </div>
                         <h3 className="km-card-title text-slate-950 group-hover:text-orange-500 transition-colors">
                           {pagedGuides[0].title}

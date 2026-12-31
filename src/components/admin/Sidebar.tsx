@@ -13,7 +13,7 @@ import {
   Image as ImageIcon,
   X 
 } from "lucide-react";
-import { auth } from "../../lib/firebase";
+import { getCurrentFirebaseUser } from "../../lib/firebase";
 
 interface SidebarProps {
   activeMenu: string;
@@ -119,7 +119,7 @@ export default function Sidebar({ activeMenu, setActiveMenu, lang, onClose }: Si
 
       <div className="p-6 border-t border-slate-100 flex flex-col gap-1">
         <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Operator</div>
-        <div className="text-xs font-black text-slate-600 truncate">{auth.currentUser?.email}</div>
+        <div className="text-xs font-black text-slate-600 truncate">{getCurrentFirebaseUser()?.email}</div>
       </div>
     </aside>
   );

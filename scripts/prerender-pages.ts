@@ -6,12 +6,13 @@ import { guideArticles } from "../src/data/guidesData";
 import { newsArticles } from "../src/data/newsData";
 import { TRANSPARENCY_PAGES } from "../src/data/transparencyPages";
 import { credibleReviewCount, MAX_PLAUSIBLE_REVIEW_COUNT } from "../src/lib/reviewSignal";
-import { applyResponsiveImagesToHtml } from "../src/lib/responsiveImages";
+import { applyResponsiveImagesToHtml, responsiveImageFor, RESPONSIVE_SIZES } from "../src/lib/responsiveImages";
 import { applyFirstPaintToHtml } from "../src/lib/firstPaint";
 import { applyEntityGraphToHtml, SITE_SAME_AS, CONTACT_EMAIL } from "../src/lib/entityGraph";
 import { rewriteSiteOrigin } from "./siteOriginRewrite.mjs";
 import { languageModifiedStamp } from "./lib/langFreshness.mjs";
 import { renderGuideCategoryIndexHtml } from "../src/lib/guideCategoryIndexHtml";
+import { renderZhGuideCategoryNavHtml, zhGuideCategoryHref } from "../src/lib/zhGuideCategoryNavHtml";
 import { HERO_BG_IMAGES } from "../src/lib/heroImages";
 import {
   amazonAffiliateUrl,
@@ -212,6 +213,7 @@ import { renderKidsStrollerPages as renderKidsStrollerPageBodies } from "./kidsS
 import { renderCategoryGuidePages as renderCategoryGuidePageBodies } from "./categoryGuidePages";
 import { RETIRED_CATEGORY_GUIDE_REDIRECTS } from "../src/data/categoryGuides";
 import {
+  MERGED_PRODUCTS,
   MERGED_PRODUCT_REVIEW_REDIRECTS,
   isMergedProductId,
   mergedProductFallbackHref,
@@ -270,7 +272,7 @@ import {
 } from "../src/lib/documentTitle";
 import { sanitizeUnsupportedClaims } from "../src/lib/unsupportedClaims";
 import { resolveSectionRouteSeo } from "../src/lib/cmsSectionSeo";
-import { cmsSeoTitleOverride } from "../src/lib/seoTitleOverrides";
+import { cmsSeoTitleOverride, cmsSeoDescriptionOverride } from "../src/lib/seoTitleOverrides";
 import { productPageOverride } from "../src/lib/productPageOverrides";
 import { buildArticleMetaDescription } from "../src/lib/articleDescription";
 import { ZH_HUB_INTRO } from "../src/lib/zhHubCopy";
@@ -312,11 +314,49 @@ const CATEGORY_HUB_BLOCKS: Record<string, string> = JSON.parse(
   ),
 ).blocks as Record<string, string>;
 
+/**
+ * 301-stale hrefs that can survive in the generated hub blocks.
+ *
+ * The generator reads the 442-page build table and cannot know which of those
+ * URLs the prerender itself retires with a 301 (merged listings, renamed
+ * reviews, withheld catalogue rows). The 2026-12-31 audit found 25 in-body
+ * links on 16 pages landing on 301s for that reason. The rewrite map lives
+ * beside the generated JSON, is applied by the generator AND here at attach
+ * time, so neither a regenerated table nor a stale one can ship a link that
+ * depends on a redirect hop. `null` drops the link: the target is a withheld
+ * record whose only destination is a category hub, which the nav block
+ * already links.
+ */
+const CATEGORY_HUB_LINK_REWRITES: Record<string, string | null> = (
+  JSON.parse(
+    readFileSync(
+      path.join(process.cwd(), "scripts", "seo", "category-hub-link-rewrites.json"),
+      "utf8",
+    ),
+  ) as { rewrites: Record<string, string | null> }
+).rewrites;
+
+function normalizeCategoryHubBlock(block: string): string {
+  let out = block;
+  for (const [from, to] of Object.entries(CATEGORY_HUB_LINK_REWRITES)) {
+    const escaped = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (to === null) {
+      out = out.replace(
+        new RegExp(`<li[^>]*><a href="${escaped}"[^>]*>[\\s\\S]*?</a></li>\\n?`, "g"),
+        "",
+      );
+    } else {
+      out = out.split(`href="${from}"`).join(`href="${to}"`);
+    }
+  }
+  return out;
+}
+
 function attachCategoryHubLinks(html: string, route: string): string {
   if (route.startsWith("/zh/")) return html;
   const block = CATEGORY_HUB_BLOCKS[route];
   if (!block) return html;
-  return html.replace(/<footer\b/i, () => `${block}\n      <footer`);
+  return html.replace(/<footer\b/i, () => `${normalizeCategoryHubBlock(block)}\n      <footer`);
 }
 
 /**
@@ -775,7 +815,7 @@ function breadcrumbTrail(crumbs: Crumb[]): string {
 
 function renderStaticPage(page: RoutePage): string {
   return `
-    <article style="max-width: 980px; margin: 0 auto; padding: 40px 20px; color: #0f172a; font-family: Arial, sans-serif; line-height: 1.7;">
+    <article style="box-sizing: border-box; max-width: 980px; margin: 0 auto; padding: 40px 20px; color: #0f172a; font-family: Arial, sans-serif; line-height: 1.7;">
       <header style="padding-bottom: 24px; border-bottom: 1px solid #e2e8f0; margin-bottom: 24px;">
         <p style="margin: 0 0 10px; font-size: 0.72rem; letter-spacing: 0.2em; text-transform: uppercase; color: #c2410c; font-weight: 900;">BalanceBikeToddler</p>
         ${page.skipTitleH1 ? "" : `<h1 style="margin: 0 0 12px; font-size: clamp(2rem, 4vw, 3.15rem); line-height: 1.12;">${escapeHtml(page.h1 || page.h1En || page.title)}</h1>`}
@@ -1157,6 +1197,20 @@ function renderDocument(page: RoutePage, appAssets: AppAssets): string {
     ? toAbsoluteMediaUrl(page.image)
     : `${PUBLIC_SITE_BASE}/images/og-site-icon.png`;
   const ogType = page.ogType === "article" ? "article" : "website";
+  // Hero preload. A page that names a cover gets its above-the-fold picture
+  // discovered in the initial HTML instead of after hydration. When the cover
+  // has a first-party derivative in the generated map, the preload points at
+  // that derivative and carries the same srcset/sizes the <img> will use, so
+  // the browser starts the exact file it ends up painting (and picks the
+  // 400w candidate on small screens). A cover that only maps to the shared
+  // placeholder, or has no derivative at all, keeps the plain tag — preloading
+  // a dead URL would spend bandwidth on an image that is never displayed.
+  const preloadRecord = page.preloadImage ? responsiveImageFor(page.preloadImage) : null;
+  const preloadTag = page.preloadImage
+    ? preloadRecord && preloadRecord.fallback && !preloadRecord.src.includes("placeholder")
+      ? `    <link rel="preload" as="image" href="${escapeHtml(preloadRecord.src)}" imagesrcset="${escapeHtml(preloadRecord.srcset)}" imagesizes="${RESPONSIVE_SIZES}" fetchpriority="high" />\n`
+      : `    <link rel="preload" as="image" href="${escapeHtml(page.preloadImage)}" fetchpriority="high" />\n`
+    : "";
   return `<!doctype html>
 <html lang="${pageLang}">
   <head>
@@ -1181,7 +1235,7 @@ ${ogImage ? `    <meta property="og:image" content="${escapeHtml(ogImage)}" />
     <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
 ` : "    <meta name=\"twitter:card\" content=\"summary\" />\n"}    <link rel="canonical" href="${escapeHtml(canonical)}" />
 ${(page.alternates || []).map((alt) => `    <link rel="alternate" hreflang="${escapeHtml(alt.hreflang)}" href="${escapeHtml(alt.href)}" />\n`).join("")}
-${(page.preconnectOrigins || []).map((origin) => `    <link rel="preconnect" href="${escapeHtml(origin)}" />\n`).join("")}${page.preloadImage ? `    <link rel="preload" as="image" href="${escapeHtml(page.preloadImage)}" fetchpriority="high" />\n` : ""}    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+${(page.preconnectOrigins || []).map((origin) => `    <link rel="preconnect" href="${escapeHtml(origin)}" />\n`).join("")}${preloadTag}    <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
     <link rel="icon" type="image/png" sizes="144x144" href="/favicon-144x144.png" />
@@ -1507,6 +1561,11 @@ type CmsProductLite = {
   // typecheck has been red since); the union is the honest shape.
   price?: number | string;
   overallScore?: number;
+  /** Marketplace rating + count, passed through from the full CMS record so a
+   *  review's itemReviewed Product publishes the same aggregateRating as the
+   *  product's own page (gated by credibleReviewCount). */
+  rating?: { value?: number } | number | null;
+  reviewCount?: unknown;
   /** Carried through from the full record so brand/age resolvers, which read
    *  the listing's own attributes, can run on a reference reached via
    *  productMap (e.g. a review's itemReviewed). CMS payloads pass these through
@@ -1754,6 +1813,7 @@ function renderZhHub(
         <p style="margin: 0 0 14px; font-size: 1.05rem; color: #334155;">${escapeHtml(intro)}</p>
         <p style="margin: 0 0 14px; font-size: 0.88rem; color: #475569; font-weight: 600;">${escapeHtml(countLabel)} 英文版见 <a href="${escapeHtml(enRoute)}">${isGuides ? "英文指南库" : "英文资讯"}</a>。</p>
       </section>
+      ${isGuides ? renderZhGuideCategoryNavHtml() : ""}
       <section style="padding: 6px 0 18px; border-top: 1px solid #e2e8f0;">
         ${cards}
       </section>
@@ -2472,6 +2532,10 @@ function renderGuideDetailPage(
     }),
     skipLeadDescription: introRepeatsBody,
     image: image || undefined,
+    // Discover the cover in the initial HTML: it is the above-the-fold LCP
+    // element of the article, and the hero currently waits for the parser to
+    // reach the <img> after the (large) inline head.
+    preloadImage: image || undefined,
     ogType: "article",
     alternates: languageAlternates(enRoute),
     body: `
@@ -2486,7 +2550,7 @@ function renderGuideDetailPage(
         </p>
         ${summaryIntroHtml}
       </section>
-      ${image ? `<div style="padding: 0 0 18px;"><div class="article-hero" style="margin-left: auto; margin-right: auto; width: 100%; max-width: 560px; background: #ffffff; border-radius: 24px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px 0 rgb(15 23 42 / 0.05); overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 16px;"><img src="${escapeHtml(image)}" alt="${escapeHtml(title)}"${imageSize ? ` width="${imageSize[0]}" height="${imageSize[1]}"` : ""} loading="eager" decoding="async" style="max-width: 100%; max-height: 100%; height: auto; object-fit: contain; display: block;" /></div></div>` : ""}
+      ${image ? `<div style="padding: 0 0 18px;"><div class="article-hero" style="margin-left: auto; margin-right: auto; width: 100%; max-width: 560px; background: #ffffff; border-radius: 24px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px 0 rgb(15 23 42 / 0.05); overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 16px;"><img src="${escapeHtml(image)}" alt="${escapeHtml(title)}"${imageSize ? ` width="${imageSize[0]}" height="${imageSize[1]}"` : ""} loading="eager" fetchpriority="high" decoding="async" style="max-width: 100%; max-height: 100%; height: auto; object-fit: contain; display: block;" /></div></div>` : ""}
       <section style="padding: 6px 0; border-top: 1px solid #e2e8f0;">
         ${renderRichContentHtml(content) || `<p style="margin: 0;">${escapeHtml(summary)}</p>`}
       </section>
@@ -2620,15 +2684,22 @@ function renderNewsDetailPage(
   return {
     route,
     title,
+    // Repo-owned <title> override for CMS records whose stored title is a
+    // poor tab/search title (e.g. a Chinese record whose title is the whole
+    // lede paragraph). The visible <h1> stays the CMS title.
+    fullTitle: cmsSeoTitleOverride(item.id, zh ? "zh" : "en"),
     description: summary,
-    metaDescription: buildArticleMetaDescription({
-      summary,
-      content,
-      lang: zh ? "zh" : "en",
-      kind: "news",
-    }),
+    metaDescription:
+      cmsSeoDescriptionOverride(item.id, zh ? "zh" : "en") ||
+      buildArticleMetaDescription({
+        summary,
+        content,
+        lang: zh ? "zh" : "en",
+        kind: "news",
+      }),
     skipLeadDescription: newsIntroRepeatsBody,
     image: image || undefined,
+    preloadImage: image || undefined,
     ogType: "article",
     alternates: languageAlternates(enRoute),
     body: `
@@ -2638,7 +2709,7 @@ function renderNewsDetailPage(
         { name: title },
       ])}
       ${image ? `<figure class="article-hero" style="margin: 0 0 18px; margin-left: auto; margin-right: auto; width: 100%; max-width: 560px; background: #ffffff; border-radius: 24px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px 0 rgb(15 23 42 / 0.05); overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 16px;">
-        <img src="${escapeHtml(image)}" alt="${escapeHtml(title)}"${imageSize ? ` width="${imageSize[0]}" height="${imageSize[1]}"` : ""} loading="eager" decoding="async" style="max-width: 100%; max-height: 100%; height: auto; object-fit: contain; display: block;" />
+        <img src="${escapeHtml(image)}" alt="${escapeHtml(title)}"${imageSize ? ` width="${imageSize[0]}" height="${imageSize[1]}"` : ""} loading="eager" fetchpriority="high" decoding="async" style="max-width: 100%; max-height: 100%; height: auto; object-fit: contain; display: block;" />
       </figure>` : ""}
       <section style="padding: 4px 0 18px;">
         <p style="margin: 0 0 10px; font-size: 0.86rem; color: #475569; font-weight: 600;">
@@ -2709,86 +2780,6 @@ function renderEvaluationDetailPage(
     ? `<ul>${cons.map((con) => `<li>${escapeHtml(String(con))}</li>`).join("")}</ul>`
     : "";
 
-  const schemas: Array<Record<string, unknown>> = [
-    {
-      "@context": "https://schema.org",
-      "@type": "Organization",
-      name: "BalanceBikeToddler",
-      url: `${PUBLIC_SITE_BASE}/`,
-      logo: `${PUBLIC_SITE_BASE}/favicon-512x512.png`,
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Reviews", item: `${PUBLIC_SITE_BASE}/reviews` },
-        { "@type": "ListItem", position: 2, name: reviewTypeLabel, item: `${PUBLIC_SITE_BASE}/reviews/${isCompare ? "compare" : "single"}` },
-        { "@type": "ListItem", position: 3, name: title, item: url },
-      ],
-    },
-    isCompare
-      ? {
-          "@context": "https://schema.org",
-          "@type": "ItemList",
-          name: title,
-          numberOfItems: item.productIds?.length || 0,
-          mainEntityOfPage: url,
-          url,
-        }
-      : {
-          "@context": "https://schema.org",
-          "@type": "Review",
-          name: title,
-          reviewBody: verdict || title,
-          inLanguage: "en",
-          datePublished: published,
-          dateModified: pickText(item.updatedAt, item.publishedAt).slice(0, 10) || published,
-          ...(image ? { image: [image] } : {}),
-          author: { "@type": "Organization", name: "BalanceBikeToddler Editorial Team" },
-          mainEntityOfPage: url,
-          url,
-          itemReviewed: (() => {
-            const product = resolvePrerenderProduct(item.productId, productMap);
-            const productImage = product ? toAbsoluteMediaUrl(pickText(product.imageUrl)) : "";
-            // Same shared brand resolver as the product page, so a review's
-            // structured data names the brand the product page names. Reading
-            // `product.brand` directly shipped "Radio" here while the product
-            // page correctly said "Radio Flyer".
-            const brandName = product
-              ? resolveProductBrand(
-                  product as Parameters<typeof resolveProductBrand>[0],
-                  pickText(product.en?.brandText, product.brand),
-                )
-              : "";
-            const reviewedName = String(product?.name || "").trim() || title;
-            return {
-              "@type": "Product",
-              name: reviewedName,
-              ...(brandName ? { brand: { "@type": "Brand", name: brandName } } : {}),
-              ...(productImage ? { image: [productImage] } : {}),
-              // A merged product's detail URL 301s to this review. Pointing
-              // itemReviewed at it would publish a self-referential 301 in
-              // structured data, so keep the canonical review URL here.
-              url: product && !isMergedProductId(String(product.id))
-                ? `${PUBLIC_SITE_BASE}/products/${resolveProductDetailCategorySlug(product as Record<string, unknown>)}/${product.id}`
-                : url,
-            };
-          })(),
-          reviewRating: (() => {
-            const product = resolvePrerenderProduct(item.productId, productMap);
-            const score = Number(product?.overallScore);
-            return score > 0
-              ? {
-                  "@type": "Rating",
-                  ratingValue: Math.round(score * 10) / 10,
-                  bestRating: 10,
-                  worstRating: 1,
-                }
-              : undefined;
-          })(),
-        },
-  ];
-
   const testedProducts = (
     isCompare
       ? (item.productIds || []).map((rawId) => resolvePrerenderProduct(String(rawId), productMap))
@@ -2829,9 +2820,143 @@ function renderEvaluationDetailPage(
         evaluation: item,
         product: reviewSubjectProduct,
       });
+
+  const schemas: Array<Record<string, unknown>> = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: "BalanceBikeToddler",
+      url: `${PUBLIC_SITE_BASE}/`,
+      logo: `${PUBLIC_SITE_BASE}/favicon-512x512.png`,
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Reviews", item: `${PUBLIC_SITE_BASE}/reviews` },
+        { "@type": "ListItem", position: 2, name: reviewTypeLabel, item: `${PUBLIC_SITE_BASE}/reviews/${isCompare ? "compare" : "single"}` },
+        { "@type": "ListItem", position: 3, name: title, item: url },
+      ],
+    },
+    isCompare
+      ? {
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          name: title,
+          numberOfItems: item.productIds?.length || 0,
+          mainEntityOfPage: url,
+          url,
+        }
+      : {
+          "@context": "https://schema.org",
+          "@type": "Review",
+          name: title,
+          reviewBody: verdict || title,
+          inLanguage: "en",
+          datePublished: published,
+          dateModified: pickText(item.updatedAt, item.publishedAt).slice(0, 10) || published,
+          ...(image ? { image: [image] } : {}),
+          author: { "@type": "Organization", name: "BalanceBikeToddler Editorial Team" },
+          mainEntityOfPage: url,
+          url,
+          itemReviewed: (() => {
+            const product = resolvePrerenderProduct(item.productId, productMap);
+            // Image: the catalogue record's own image travels through the same
+            // responsive rewrite every page image gets. When the evaluation
+            // references no resolvable catalogue row (5 reviews: the two
+            // car-seat/UTV reviews, Mompush Lithe V2, WEIZE helmet, Evenflo
+            // Pivot NXT — audit H5), the Review's own hero image is the honest
+            // fallback: it is the image the page visibly shows, and the Product
+            // node otherwise ships without one at all.
+            const productImageRaw =
+              (product ? toAbsoluteMediaUrl(pickText(product.imageUrl)) : "") ||
+              image ||
+              "";
+            // First-party derivative: same rule as the product page's
+            // schemaImage — the catalogue imageUrl still lives on the legacy
+            // store host, and the static build already ships an 800px WebP of
+            // it under /images/derived/. Pointing itemReviewed at that
+            // derivative drops the schema's dependency on the old brand domain
+            // (audit H5/M12). Dead inventory URLs map to a placeholder
+            // derivative and keep the original instead of advertising one.
+            const productImageRecord = responsiveImageFor(productImageRaw);
+            const productImage =
+              productImageRecord && productImageRecord.fallback && !productImageRecord.src.includes("placeholder")
+                ? `${PUBLIC_SITE_BASE}${productImageRecord.src}`
+                : productImageRaw;
+            // Same shared brand resolver as the product page, so a review's
+            // structured data names the brand the product page names. Reading
+            // `product.brand` directly shipped "Radio" here while the product
+            // page correctly said "Radio Flyer".
+            const brandName = product
+              ? resolveProductBrand(
+                  product as Parameters<typeof resolveProductBrand>[0],
+                  pickText(product.en?.brandText, product.brand),
+                )
+              : "";
+            const reviewedName = String(product?.name || "").trim() || title;
+            // Marketplace rating: only when the resolved record carries a
+            // rating AND a review count that survives the plausibility gate —
+            // the identical rule the product page uses (productRatingValue +
+            // credibleReviewCount). A review page whose itemReviewed is the
+            // product it tests should show the same star data as that
+            // product's page; where the count is missing or implausible (audit
+            // H3 13 rows, 36 no-score rows) we emit nothing rather than a
+            // fabricated ratingCount.
+            const ratingRaw = product?.rating;
+            const ratingValue =
+              ratingRaw && typeof ratingRaw === "object" && typeof ratingRaw.value === "number"
+                ? ratingRaw.value
+                : typeof ratingRaw === "number"
+                  ? ratingRaw
+                  : null;
+            const ratingCount = product ? credibleReviewCount(product.reviewCount) : null;
+            return {
+              "@type": "Product",
+              name: reviewedName,
+              ...(brandName ? { brand: { "@type": "Brand", name: brandName } } : {}),
+              ...(productImage ? { image: [productImage] } : {}),
+              ...(ratingValue && ratingCount
+                ? {
+                    aggregateRating: {
+                      "@type": "AggregateRating",
+                      ratingValue: Number(ratingValue.toFixed(2)),
+                      bestRating: 5,
+                      worstRating: 1,
+                      ratingCount,
+                    },
+                  }
+                : {}),
+              // A merged product's detail URL 301s to this review. Pointing
+              // itemReviewed at it would publish a self-referential 301 in
+              // structured data, so keep the canonical review URL here.
+              url: product && !isMergedProductId(String(product.id))
+                ? `${PUBLIC_SITE_BASE}/products/${resolveProductDetailCategorySlug(product as Record<string, unknown>)}/${product.id}`
+                : url,
+            };
+          })(),
+          // Rating: the product's stored overall score when there is one, else
+          // the mean of the review's own published dimension scores (the same
+          // `reviewOverall` the visible "Overall" row prints). Reading only the
+          // stored score dropped reviewRating on 5 review pages that visibly
+          // publish 8.4 / 7.5 / 8.8 / 8.1 / 8.2 — audit H5.
+          reviewRating: (() => {
+            const score = reviewOverall;
+            return typeof score === "number" && score > 0
+              ? {
+                  "@type": "Rating",
+                  ratingValue: Math.round(score * 10) / 10,
+                  bestRating: 10,
+                  worstRating: 1,
+                }
+              : undefined;
+          })(),
+        },
+  ];
   if (reviewFaqs.length >= FAQ_MIN_QUESTIONS) {
     schemas.push(faqPageSchema(reviewFaqs));
   }
+
   const reviewScoresHtml = reviewScores.length
     ? `<section style="padding: 18px 0; border-top: 1px solid #e2e8f0;">
         <h2 style="margin: 0 0 10px; font-size: 1.2rem;">Review scores</h2>
@@ -4038,17 +4163,19 @@ function renderFilterListPage(config: FilterPageConfig): RoutePage {
  *
  * INDEXABILITY — the whole point of the threshold.
  *
- * The live library is 68 published guides over 7 topics x 5 categories = 35
- * combinations, and it is very uneven: stroller x scenario holds 9 while 19 of
- * the 35 hold exactly one. Publishing every combination as an indexable URL
- * would add ~55 thin pages (x2 languages) to a site whose stroller guides are
- * only ~20% indexed (GSC, 2026-11-24) — crawl budget spent on documents that
- * cannot rank, competing with the pages that can.
+ * The live library is 117 published guides (2026-12-31 snapshot) over 7 topics
+ * x 5 categories = 35 combinations, and it is very uneven: stroller x scenario
+ * holds 9 while 31 of the 35 hold exactly three, each rendering ~250-300 words.
+ * Publishing every combination as an indexable URL would add 31 thin pages to
+ * a site whose stroller guides are only ~20% indexed (GSC, 2026-11-24) — crawl
+ * budget spent on documents that cannot rank, competing with the pages that
+ * can.
  *
- * So a combination below COMPOSITE_INDEX_THRESHOLD still EXISTS and still
- * renders its articles (the address is shareable, the back button works, no
- * reader hits a dead end) but it self-canonicalises to the narrowest real
- * parent and carries robots noindex, so it never joins the index.
+ * So a combination below COMPOSITE_INDEX_THRESHOLD (4 since the 2026-12-31
+ * audit, M2) still EXISTS and still renders its articles (the address is
+ * shareable, the back button works, no reader hits a dead end) but it keeps a
+ * SELF-canonical and carries robots noindex,follow, so it never joins the
+ * index while its article links stay followable.
  *
  * The threshold is applied to the COUNT OF ARTICLES, computed from the records
  * at build time — never hand-listed. Add articles and the page promotes itself.
@@ -4121,12 +4248,12 @@ function renderGuidesCategoryPages(cmsGuides: CmsGuide[] = []): RoutePage[] {
       description: categoryCopy.description,
       h1: categoryCopy.h1,
       skipLeadDescription: true,
-      // NO hreflang. /guides/<category>/ has no Chinese edition: the topic
-      // channel pages (/guides/<topic>) never got one either, and /zh/guides is
-      // the single Chinese hub that lists every translated article. Emitting an
-      // alternate pair here would point Google at a URL that does not exist
-      // (check:hreflang would fail it, and a live hreflang to a 404 is worse
-      // than none). Add the pairs when the Chinese channel pages ship.
+      // hreflang pair (2026-12-31, M4): the Chinese category hub
+      // /zh/guides/<category>/ now exists and lists the same product category,
+      // so this page declares en + zh + x-default against it. The composite
+      // pages below still have NO Chinese edition and stay with no alternates —
+      // /zh/guides/<category>/ is a category index, not a topic-filtered one.
+      alternates: languageAlternates(`/guides/${guideCategoryRouteSlug(category)}/`),
       body: `
       ${renderProductBreadcrumb([
         { name: "Home", href: "/" },
@@ -4244,6 +4371,182 @@ function renderGuidesCategoryPages(cmsGuides: CmsGuide[] = []): RoutePage[] {
         ).filter((node) => (node as { "@type"?: string })["@type"] !== "FAQPage"),
       });
     }
+  }
+
+  return pages;
+}
+
+/**
+ * Chinese guides category hubs: /zh/guides/<category>/ (M4, 2026-12-31 audit).
+ *
+ * Until this shipped the Chinese corpus had exactly two listing pages —
+ * /zh/guides (one flat list of 116 articles) and /zh/news — so every Chinese
+ * guide sat at depth 4 under a single hub and a reader who wanted "推车指南"
+ * had to scroll past strollers, balance bikes, bicycles and scooters alike.
+ * These five pages are the Chinese mirror of /guides/<category>/: same
+ * category filter, Chinese card copy (zh.title + seo.zh.description, because
+ * zh.summary is empty on every published record), Chinese-only chrome.
+ *
+ * Why a separate builder rather than a parameter on renderGuidesCategoryPages:
+ * that function also emits 35 composite pages (/guides/<category>/<topic>/)
+ * that have no Chinese edition, and its card text + JSON-LD are hard-wired to
+ * English (meta label, inLanguage, breadcrumb labels). Threading a `lang`
+ * through it would mean touching every string twice; the zh page is ~120 lines
+ * and shares the same helpers (filterCardGrid, guideRoutePath,
+ * buildGuidesCategoryCopy with lang="zh").
+ *
+ * NOT composite pages: a zh topic-filtered index would be 35 more thin pages
+ * for a corpus whose zh guides are 116 and mostly 3-9 per combination. The
+ * zh hub's shared nav ("按品类浏览中文指南") carries the category axis, and a
+ * topic filter stays on the hub itself.
+ *
+ * Indexability: all five carry enough articles (21-29 each, 2026-12-31
+ * snapshot) to be indexable on their own; no noindex branch is needed. They
+ * are also in the sitemap (see staticNoCmsPaths) and in the zh route manifest
+ * (see zhRoutePaths) so the SPA's hasZhVariant() recognises them.
+ */
+function renderZhGuideCategoryPages(cmsGuides: CmsGuide[] = []): RoutePage[] {
+  const pages: RoutePage[] = [];
+
+  const hasZhBody = (record: { zh?: { title?: string; content?: string } }): boolean =>
+    Boolean(String(record?.zh?.title || "").trim() && String(record?.zh?.content || "").trim());
+
+  // Chinese card text. zh.summary is empty on all 116 published records
+  // (verified 2026-12-31), so the fallback to seo.zh.description is the
+  // normal path, not an edge case; the empty string is a last resort that
+  // filterCardGrid tolerates but which should never be hit for a published
+  // zh guide. The meta line uses the same topic vocabulary as /zh/guides so a
+  // card reads identically on the hub and on its category page.
+  const zhCardsByCategory = new Map<string, FilterCard[]>();
+  for (const guide of cmsGuides) {
+    const route = guideRoutePath(guide);
+    if (!route || !hasZhBody(guide)) continue;
+    const category = guideProductCategory(guide);
+    if (!(GUIDE_CATEGORY_IDS as readonly string[]).includes(category)) continue;
+    const title = pickText(guide.zh?.title, "");
+    if (!title) continue;
+    const topic = guideTopicCategory(guide);
+    const card: FilterCard = {
+      title,
+      summary: pickText(guide.zh?.summary, guide.seo?.zh?.description, ""),
+      meta: `${ZH_ARTICLE_LABELS.topicLabels[topic] || "选购指南"} · ${isoDay(guide.publishedAt) || isoDay(guide.updatedAt) || FALLBACK_PAGE_DATE}`,
+      mod: isoDay(languageModifiedStamp(guide, true)) || isoDay(guide.publishedAt) || FALLBACK_PAGE_DATE,
+      path: zhRoutePath(route),
+      image: toPublicImageUrl(pickText(guide.imageUrl)),
+      fit: "contain" as const,
+    };
+    const list = zhCardsByCategory.get(category);
+    if (list) list.push(card);
+    else zhCardsByCategory.set(category, [card]);
+  }
+
+  const sortCards = (cards: FilterCard[]): FilterCard[] =>
+    [...cards].sort((a, b) => String(b.mod || "").localeCompare(String(a.mod || "")));
+
+  for (const category of GUIDE_CATEGORY_IDS) {
+    const labelZh = GUIDE_CATEGORY_LABELS[category].zh;
+    const slug = guideCategoryRouteSlug(category);
+    const route = `/zh/guides/${slug}/`;
+    const zhCopy = buildGuidesCategoryCopy(category, "zh");
+    const cards = sortCards(zhCardsByCategory.get(category) || []);
+    const canonical = `${PUBLIC_SITE_BASE}${route}`;
+
+    // Same date derivation as filterListSchemas: datePublished is the oldest
+    // publication a card prints, dateModified the newest write a card carries.
+    // A page whose dates move when the underlying articles do not is a lie the
+    // sitemap then repeats (see the guidesAxisLastmod note in the Worker).
+    const cardDates = cards
+      .flatMap((card) => String(card.meta || "").match(/\d{4}-\d{2}-\d{2}/g) || [])
+      .sort();
+    const modDates = cards
+      .map(
+        (card) =>
+          (String(card.mod || "").match(/\d{4}-\d{2}-\d{2}/) || [])[0] ||
+          (String(card.meta || "").match(/\d{4}-\d{2}-\d{2}/g) || []).slice(-1)[0],
+      )
+      .filter((stamp): stamp is string => Boolean(stamp))
+      .sort();
+    const pageDates = cardDates.length
+      ? {
+          published: cardDates[0],
+          modified: modDates.length ? modDates[modDates.length - 1] : cardDates[cardDates.length - 1],
+        }
+      : { published: FALLBACK_PAGE_DATE, modified: FALLBACK_PAGE_DATE };
+
+    pages.push({
+      route,
+      title: zhCopy.h1,
+      fullTitle: zhCopy.fullTitle,
+      description: zhCopy.description,
+      h1: zhCopy.h1,
+      skipLeadDescription: true,
+      // zh <-> en pair: both self-canonical, x-default on the English URL,
+      // matching the hub pair languageAlternates already emits.
+      alternates: languageAlternates(`/guides/${slug}/`),
+      body: `
+      ${breadcrumbTrail([
+        { name: "首页", href: "/" },
+        { name: ZH_ARTICLE_LABELS.guidesHub, href: "/zh/guides" },
+        { name: labelZh, href: route },
+      ])}
+      <section style="padding: 22px 0;">
+        <p style="margin: 0 0 14px; font-size: 1.05rem; color: #334155;">${escapeHtml(zhCopy.intro)}</p>
+        <p style="margin: 0 0 14px; font-size: 0.88rem; color: #475569; font-weight: 600;">共 ${cards.length} 篇中文指南。</p>
+      </section>
+      <section style="padding: 22px 0; border-top: 1px solid #e2e8f0;">
+        <h2 style="margin: 0 0 14px; font-size: 1.5rem;">${escapeHtml(zhCopy.h1)}</h2>
+        ${filterCardGrid(cards, `暂无${labelZh}中文指南，敬请期待。`)}
+      </section>
+      ${renderZhGuideCategoryNavHtml(category)}
+      <section style="padding: 22px 0; border-top: 1px solid #e2e8f0;">
+        <h2 style="margin: 0 0 12px; font-size: 1.5rem;">其他品类</h2>
+        <ul style="margin: 0; padding-left: 1.2rem;">
+          ${GUIDE_CATEGORY_IDS.filter((other) => other !== category)
+            .map((other) => `<li style="margin-bottom: 6px;"><a href="${escapeHtml(zhGuideCategoryHref(other))}">${escapeHtml(GUIDE_CATEGORY_LABELS[other].zh)}选购指南</a></li>`)
+            .join("")}
+          <li style="margin-bottom: 6px;"><a href="/zh/guides">全部中文指南</a></li>
+          <li style="margin-bottom: 6px;"><a href="/products/${guideCategoryProductSlug(category)}/">${escapeHtml(labelZh)}产品页</a></li>
+        </ul>
+      </section>
+    `,
+      // Hand-built rather than filterListSchemas: that helper hardcodes
+      // inLanguage "en" and English breadcrumb names ("Home", "Guides"), and
+      // check:zh-english / check:jsonld both read those strings on a zh page.
+      // Shape mirrors renderZhHub so the entity-graph pass rewrites the author
+      // into the editorial desk node (#editorial-desk) exactly once.
+      jsonLd: [
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "首页", item: `${PUBLIC_SITE_BASE}/` },
+            { "@type": "ListItem", position: 2, name: ZH_ARTICLE_LABELS.guidesHub, item: `${PUBLIC_SITE_BASE}/zh/guides` },
+            { "@type": "ListItem", position: 3, name: labelZh, item: canonical },
+          ],
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          name: zhCopy.h1,
+          url: canonical,
+          description: zhCopy.description,
+          inLanguage: "zh-CN",
+          author: { "@type": "Organization", name: "BalanceBikeToddler Editorial Team" },
+          datePublished: pageDates.published,
+          dateModified: pageDates.modified,
+          mainEntity: {
+            "@type": "ItemList",
+            numberOfItems: cards.length,
+            itemListElement: cards.map((card, index) => ({
+              "@type": "ListItem",
+              position: index + 1,
+              name: card.title,
+              url: `${PUBLIC_SITE_BASE}${card.path}`,
+            })),
+          },
+        },
+      ],
+    });
   }
 
   return pages;
@@ -6407,14 +6710,27 @@ function renderKidsBuyerFeedbackPage(): RoutePage[] {
     )
     .join("");
 
+  // Merged listings (audit H6): the product URL 301s to the single review that
+  // absorbed it, so link the survivor directly. Read from MERGED_PRODUCTS here
+  // instead of adding a helper to src/data/mergedReviewPages.ts — that module is
+  // a declared lastmod source for 137 product / scooter pages, so touching it
+  // would drag all their sitemap dates forward for a change only this page shows.
+  const mergedReviewHref = new Map(
+    MERGED_PRODUCTS.map((entry) => [entry.productId.toLowerCase(), entry.reviewRoute]),
+  );
   const listingRows = d.listings
-    .map(
-      (listing) => `
+    .map((listing) => {
+      // A merged listing's product URL 301s to the review that absorbed it
+      // (audit H6); link the surviving review straight away.
+      const href =
+        mergedReviewHref.get(String(listing.id || "").trim().toLowerCase()) ||
+        `/products/kids-bikes/${listing.id}`;
+      return `
       <tr style="border-bottom:1px solid #f1f5f9;">
-        <td style="padding:10px 12px 10px 0;font-size:0.8rem;color:#334155;"><a href="/products/kids-bikes/${escapeHtml(listing.id)}" style="color:#334155;text-decoration:none;">${escapeHtml(listing.name)}</a></td>
+        <td style="padding:10px 12px 10px 0;font-size:0.8rem;color:#334155;"><a href="${escapeHtml(href)}" style="color:#334155;text-decoration:none;">${escapeHtml(listing.name)}</a></td>
         <td style="padding:10px 0;font-size:0.72rem;color:#64748b;white-space:nowrap;">${listing.chars}</td>
-      </tr>`,
-    )
+      </tr>`;
+    })
     .join("");
 
   const body = `
@@ -9162,6 +9478,18 @@ function renderProductDetailPage(
     ? `${DESC_MODEL_PREFIX}${capSeoText(descSource, 158 - DESC_MODEL_PREFIX.length)}`
     : baseDescription;
   const image = toAbsoluteMediaUrl(product.imageUrl);
+  // Product structured-data image: point at the first-party WebP derivative
+  // when the generated map has a real one. The CMS imageUrl still lives on the
+  // legacy store host, and Google's image crawler keeping a 203-URL dependency
+  // on a domain that is scheduled for migration is exactly the brand residue
+  // this audit flagged. The derivative is a static file on our own origin with
+  // a stable hashed name; the dead inventory URLs (placeholder records) keep
+  // the original URL so schema never advertises the placeholder.
+  const imageRecord = responsiveImageFor(image);
+  const schemaImage =
+    imageRecord && imageRecord.fallback && !imageRecord.src.includes("placeholder")
+      ? `${PUBLIC_SITE_BASE}${imageRecord.src}`
+      : image;
   const editorialScore = Number(product.overallScore);
   const ratingValue = productRatingValue(product);
   const reviewCount = credibleReviewCount(product.reviewCount);
@@ -9425,7 +9753,7 @@ function renderProductDetailPage(
     "@type": "Product",
     name,
     url: `${PUBLIC_SITE_BASE}${route}`,
-    ...(image ? { image: [image] } : {}),
+    ...(schemaImage ? { image: [schemaImage] } : {}),
     ...(paragraphs.length || summary ? { description: pickText(summary, paragraphs.join(" ").slice(0, 300)) } : {}),
     brand: { "@type": "Brand", name: productBrandName(product) || "Unknown" },
     sku: id,
@@ -9901,6 +10229,13 @@ async function main() {
   // Listed there, the 12 indexable routes would vanish from the live sitemap
   // while the dist one kept advertising them.
   const guidesCategoryPages = renderGuidesCategoryPages(cmsGuides);
+  // Chinese category hubs (/zh/guides/<category>/, M4 2026-12-31): the zh
+  // mirror of the five EN category pages above, built from the same records so
+  // the two axes cannot disagree about which guide belongs where. Same sitemap
+  // reasoning: no CMS row describes them, so they stay out of
+  // workerPublishedRoutes and flow into staticNoCmsPaths, and they join the zh
+  // route manifest so the SPA's hasZhVariant() recognises them.
+  const zhGuidesCategoryPages = renderZhGuideCategoryPages(cmsGuides);
   const retitledReviews = resolveDuplicateTitles(productDetailPages, evaluationDetailPages);
   if (retitledReviews) {
     console.log(`[prerender] ${retitledReviews} CMS review page(s) retitled to stop sharing a <title> with a product page.`);
@@ -9925,6 +10260,7 @@ async function main() {
     renderReviewsPage(cmsEvaluations, productMap),
     ...filterPages,
     ...guidesCategoryPages,
+    ...zhGuidesCategoryPages,
     renderAboutPage(),
     ...renderTransparencyPages(),
     ...renderSafetyRecallPage(),
@@ -10548,6 +10884,11 @@ const ABOUT_PAGE_LASTMOD = "2026-09-18T00:00:00.000Z";
   const zhRoutePaths = [
     "/zh/guides",
     "/zh/news",
+    // The five category hubs (M4, 2026-12-31) are listing pages, not CMS
+    // records, so they are not in zhGuideDetailPages; without them here the
+    // SPA's hasZhVariant() would treat a live /zh/guides/stroller/ as a
+    // soft-404 and rewrite its head to the not-found document on hydration.
+    ...zhGuidesCategoryPages.map((page) => page.route),
     ...zhGuideDetailPages.map((page) => page.route),
     ...zhNewsDetailPages.map((page) => page.route),
   ].sort();

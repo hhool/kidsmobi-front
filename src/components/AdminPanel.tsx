@@ -10,7 +10,7 @@ import {
   ShieldAlert
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { auth } from "../lib/firebase";
+import { getCurrentFirebaseUser } from "../lib/firebase";
 import Sidebar from "./admin/Sidebar";
 import Dashboard from "./admin/Dashboard";
 import ProductManager from "./admin/ProductManager";
@@ -202,7 +202,7 @@ export default function AdminPanel({
     </div>
   );
   
-  if (!auth.currentUser && !isAdminProp) return (
+  if (!getCurrentFirebaseUser() && !isAdminProp) return (
     <div className="fixed inset-0 bg-white z-[100] flex flex-col items-center justify-center p-8 text-center text-slate-950">
       <Globe className="w-16 h-16 text-orange-500 mb-4 animate-pulse" />
       <h2 className="text-2xl font-black mb-2 uppercase">{lang === "zh" ? "需要管理员登录" : "Admin Login Required"}</h2>
@@ -421,11 +421,11 @@ export default function AdminPanel({
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 flex items-center justify-between group">
                       <div className="overflow-hidden mr-2 md:mr-4">
                         <div className="text-[10px] text-slate-400 font-bold uppercase">{lang === "zh" ? "管理员邮箱" : "Signed-in Email"}</div>
-                        <div className="font-mono text-xs text-slate-700 truncate">{auth.currentUser?.email || "Anonymous/Not Authenticated"}</div>
+                        <div className="font-mono text-xs text-slate-700 truncate">{getCurrentFirebaseUser()?.email || "Anonymous/Not Authenticated"}</div>
                       </div>
-                      {auth.currentUser?.email && (
+                      {getCurrentFirebaseUser()?.email && (
                         <button
-                          onClick={() => handleCopy(auth.currentUser?.email || "", "email")}
+                          onClick={() => handleCopy(getCurrentFirebaseUser()?.email || "", "email")}
                           className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-600 cursor-pointer transition flex-shrink-0"
                         >
                           {copiedField === "email" ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -436,11 +436,11 @@ export default function AdminPanel({
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 flex items-center justify-between group">
                       <div className="overflow-hidden mr-2 md:mr-4">
                         <div className="text-[10px] text-slate-400 font-bold uppercase">{lang === "zh" ? "用户标识 (Auth UID)" : "Authentication UID"}</div>
-                        <div className="font-mono text-xs text-slate-700 truncate">{auth.currentUser?.uid || "N/A"}</div>
+                        <div className="font-mono text-xs text-slate-700 truncate">{getCurrentFirebaseUser()?.uid || "N/A"}</div>
                       </div>
-                      {auth.currentUser?.uid && (
+                      {getCurrentFirebaseUser()?.uid && (
                         <button
-                          onClick={() => handleCopy(auth.currentUser?.uid || "", "uid")}
+                          onClick={() => handleCopy(getCurrentFirebaseUser()?.uid || "", "uid")}
                           className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-600 cursor-pointer transition flex-shrink-0"
                         >
                           {copiedField === "uid" ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -467,7 +467,7 @@ export default function AdminPanel({
 - CLOUDFLARE_API_TOKEN
 
 Then sign in with Google admin email:
-${auth.currentUser?.email || "your-email@gmail.com"}`,
+${getCurrentFirebaseUser()?.email || "your-email@gmail.com"}`,
 "rules-code")}
                         className="text-slate-500 hover:text-slate-300 flex items-center gap-1 transition cursor-pointer"
                       >
@@ -487,7 +487,7 @@ ${auth.currentUser?.email || "your-email@gmail.com"}`,
 - CLOUDFLARE_D1_DATABASE_ID
 - CLOUDFLARE_API_TOKEN
 
-Signed-in admin: ${auth.currentUser?.email || "your-email@gmail.com"}`}
+Signed-in admin: ${getCurrentFirebaseUser()?.email || "your-email@gmail.com"}`}
                       </pre>
                     </div>
                   </div>

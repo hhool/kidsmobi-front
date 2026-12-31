@@ -38,6 +38,28 @@ function decodeAttr(value: string): string {
 
 const IMG_TAG = /<img\b([^>]*)>/gi;
 const SRC_ATTR = /\bsrc="([^"]*)"/i;
+const WIDTH_ATTR = /\s+\bwidth="[^"]*"/i;
+const HEIGHT_ATTR = /\s+\bheight="[^"]*"/i;
+const DIMENSION_ATTRS = /\s+\b(?:width|height)="[^"]*"/gi;
+
+/**
+ * Give an <img> the intrinsic pixel size of the derivative it will actually
+ * serve. The templates often emit the CMS original's dimensions (1500×1189)
+ * or none at all while `src` is rewritten to an 800-wide derivative; an
+ * explicit width/height matching the decoded file is what lets the browser
+ * reserve the right box before the bytes arrive (CLS).
+ *
+ * Layout does not move: every caller pins its box through inline styles
+ * (`aspect-ratio: 1 / 1`, `height: 160px; object-fit: cover`, or the
+ * `.article-hero` frame with `height: auto`), so these attributes describe
+ * the file's intrinsic size rather than overriding the rendered frame.
+ */
+function applyDimensions(attrs: string, record: ResponsiveImage): string {
+  const width = Number.isFinite(record.width) && record.width > 0 ? record.width : 0;
+  const height = Number.isFinite(record.height) && record.height > 0 ? record.height : 0;
+  if (!width || !height) return attrs;
+  return `${attrs.replace(DIMENSION_ATTRS, "")} width="${width}" height="${height}"`;
+}
 
 /**
  * Rewrite every published <img> in a rendered document. Applied once, at the
@@ -60,6 +82,7 @@ export function applyResponsiveImagesToHtml(html: string): string {
     // so drop that slash and close the tag explicitly.
     const body = attrs.replace(/\s*\/\s*$/, "");
     let next = body.replace(SRC_ATTR, `src="${escapeAttr(record.src)}"`);
+    next = applyDimensions(next, record);
     next += ` srcset="${escapeAttr(record.srcset)}" sizes="${RESPONSIVE_SIZES}"`;
     if (record.fallback) {
       next += ` data-fallback="${escapeAttr(record.fallback)}"`;
@@ -79,6 +102,10 @@ export function upgradeDomImage(img: HTMLImageElement): void {
   if (!record) return;
   img.setAttribute("srcset", record.srcset);
   img.setAttribute("sizes", RESPONSIVE_SIZES);
+  if (Number.isFinite(record.width) && record.width > 0 && Number.isFinite(record.height) && record.height > 0) {
+    img.setAttribute("width", String(record.width));
+    img.setAttribute("height", String(record.height));
+  }
   if (record.fallback) img.dataset.fallback = record.fallback;
   img.src = record.src;
 }

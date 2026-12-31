@@ -1,5 +1,5 @@
-import { User } from "firebase/auth";
-import { auth } from "./firebase";
+import type { User } from "firebase/auth";
+import { getCurrentFirebaseUser } from "./firebase";
 import { requestJson } from "./cmsD1Service";
 
 function getAllowedAdminEmails(): string[] {
@@ -13,7 +13,7 @@ function getAllowedAdminEmails(): string[] {
 }
 
 export async function checkIsAdmin(_uid: string, user?: User | null): Promise<boolean> {
-  const targetUser = user || auth.currentUser;
+  const targetUser = user || getCurrentFirebaseUser();
   const email = String(targetUser?.email || "").trim().toLowerCase();
   if (!email) return false;
   return getAllowedAdminEmails().includes(email);

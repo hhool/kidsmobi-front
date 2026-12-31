@@ -10,6 +10,7 @@
 //         (or: node scripts/fetch_weight_data.mjs [export.json] [out.ts])
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { publishedProducts } from "./lib/publishedProducts.mjs";
+import { finalProductUrl } from "./lib/productUrlOverrides.mjs";
 import { dirname, resolve } from "node:path";
 
 const repoRoot = resolve(process.cwd());
@@ -132,7 +133,7 @@ async function main() {
           ageText: isEmpty(F(p)["Age Range"]) ? null : String(F(p)["Age Range"]).split("|").pop().trim(),
           rating: isEmpty(D(p)["Rating"]) ? null : parseFloat(D(p)["Rating"]),
           reviewCount: isEmpty(D(p)["Review Count"]) ? null : parseInt(String(D(p)["Review Count"]).replace(/[^0-9]/g, ""), 10),
-          productUrl: `/products/${CATEGORY_SLUG[key]}/${p.id}`,
+          productUrl: finalProductUrl(p.id, `/products/${CATEGORY_SLUG[key]}/${p.id}`),
         });
       }
     }

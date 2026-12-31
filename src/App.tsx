@@ -3,7 +3,6 @@ import { lazySection } from "./lib/lazySection";
 import { isStaticDocument, STATIC_LANG_HREF } from "./lib/staticDocument";
 import BrandMark from "./components/BrandMark";
 import StaticHeaderNav from "./components/StaticHeaderNav";
-import { motion, AnimatePresence } from "motion/react";
 import {
   Baby,
   ShieldCheck,
@@ -38,6 +37,7 @@ import { ChildProfile, Product, ChatMessage, CMSSettings, Evaluation, CMSPageCon
 import { translations, translateProduct, translateNewsArticle, translateGuideArticle, getCurrencyData } from "./lib/translate";
 import { formatWeight, formatHeight } from "./lib/units";
 import { resolveProductImages, normalizeMediaUrl } from "./lib/productImages";
+import { responsiveImageFor } from "./lib/responsiveImages";
 import { getProductDisplayTitle, getProductImageAlt, getProductsPageSeoTitle } from "./lib/productSeoText";
 import { productPageOverride } from "./lib/productPageOverrides";
 import { productCategoryPath, productDetailPath, productCategoryUrlSlug, productDetailUrlSlug } from "./lib/productCategoryPaths";
@@ -142,7 +142,7 @@ const BalanceBikeBuyerFeedback = lazySection("./components/BalanceBikeBuyerFeedb
 const BalanceBikeBudget = lazySection("./components/BalanceBikeBudget", () => import("./components/BalanceBikeBudget"));
 const ComparisonDashboard = lazySection("./components/ComparisonDashboard", () => import("./components/ComparisonDashboard"));
 
-import { auth } from "./lib/firebase";
+import { getCurrentFirebaseUser, getFirebaseAuth, hasFirebaseSessionHint } from "./lib/firebase";
 import {
   addBookmarkToFirestore,
   getBookmarksFromFirestore,
@@ -2213,7 +2213,7 @@ export default function App() {
     setChildProfileState(prev => {
       const newProfile = typeof profileOrUpdater === 'function' ? profileOrUpdater(prev) : profileOrUpdater;
       
-      const currentUser = auth.currentUser;
+      const currentUser = getCurrentFirebaseUser();
       const isBypass = isDevAdminBypassEnabled();
       if (currentUser && !isBypass) {
         void saveChildProfileToFirestore(currentUser.uid, newProfile);
@@ -2562,7 +2562,7 @@ export default function App() {
   // Synchronize bookmarked products whenever productsData or login state changes
   useEffect(() => {
     const syncBookmarks = async () => {
-      const currentUser = auth.currentUser;
+      const currentUser = getCurrentFirebaseUser();
       if (currentUser && productsData.length > 0) {
         try {
           const bookmarkedIds = await getBookmarksFromFirestore(currentUser.uid);
@@ -2581,7 +2581,20 @@ export default function App() {
     syncBookmarks();
   }, [productsData, userEmail]);
 
-  // Listen to Firebase Auth state
+  // Listen to Firebase Auth state — ONLY on the surfaces that can use it.
+  //
+  // Audit H2 (2026-12-31): this effect used to subscribe unconditionally, which
+  // made the Firebase auth SDK (and the ~96 KB __/auth/iframe.js frame it
+  // fetches) part of every page load, guide pages included. The SDK now loads
+  // on demand (src/lib/firebase.ts) and this subscription is created only
+  // when the reader can possibly be signing in, or already is:
+  //   - /auth (the sign-in page) and /search, which share its noindex surface;
+  //   - the admin panel (activeTab "admin", hash #cms);
+  //   - a browser that already carries a Firebase session
+  //     (localStorage `firebase:authUser:*`), so a returning signed-in reader
+  //     is still restored on whatever page they land on.
+  // Everywhere else authLoading is released immediately and nothing is fetched;
+  // navigating to /auth later re-runs this effect through its deps.
   useEffect(() => {
     const isBypass = isDevAdminBypassEnabled();
     if (isBypass) {
@@ -2591,41 +2604,65 @@ export default function App() {
       return;
     }
 
-    const unsubscribe = auth.onAuthStateChanged(async (user) => {
-      setAuthLoading(true);
-      if (user) {
-        setUserEmail(user.email || "");
-
-        // Admin verification logic
-        try {
-          const adminStatus = await checkIsAdmin(user.uid, user);
-          setIsAdmin(adminStatus);
-        } catch (error) {
-          console.error("Admin check failed:", error);
-          setIsAdmin(false);
-        }
-
-        // Fetch user's child profile
-        try {
-          const profile = await getChildProfileFromFirestore(user.uid);
-          if (profile) {
-            setChildProfileState(profile); // Bypass the save logic since we just fetched it
-          }
-        } catch (err) {
-          console.error("Failed to load child profile:", err);
-        }
-      } else {
-        setUserEmail("");
-        setIsAdmin(false);
-      }
+    const needsAuth =
+      activeTab === "auth" ||
+      activeTab === "admin" ||
+      isSearchOrAuthPath(currentPath) ||
+      hasFirebaseSessionHint();
+    if (!needsAuth) {
       setAuthLoading(false);
-    });
-    return () => unsubscribe();
-  }, []);
+      return;
+    }
+
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    setAuthLoading(true);
+    void getFirebaseAuth()
+      .then((auth) => {
+        if (cancelled) return;
+        unsubscribe = auth.onAuthStateChanged(async (user) => {
+          if (cancelled) return;
+          if (user) {
+            setUserEmail(user.email || "");
+
+            // Admin verification logic
+            try {
+              const adminStatus = await checkIsAdmin(user.uid, user);
+              if (!cancelled) setIsAdmin(adminStatus);
+            } catch (error) {
+              console.error("Admin check failed:", error);
+              if (!cancelled) setIsAdmin(false);
+            }
+
+            // Fetch user's child profile
+            try {
+              const profile = await getChildProfileFromFirestore(user.uid);
+              if (profile && !cancelled) {
+                setChildProfileState(profile); // Bypass the save logic since we just fetched it
+              }
+            } catch (err) {
+              console.error("Failed to load child profile:", err);
+            }
+          } else {
+            setUserEmail("");
+            setIsAdmin(false);
+          }
+          if (!cancelled) setAuthLoading(false);
+        });
+      })
+      .catch((error) => {
+        console.error("Firebase auth init failed:", error);
+        if (!cancelled) setAuthLoading(false);
+      });
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
+  }, [activeTab, currentPath]);
 
   // Interceptor wrapper to synchronize bookmark additions/removals with Firebase
   const updateSavedProductsAndFirestore = async (newProducts: Product[]) => {
-    const currentUser = auth.currentUser;
+    const currentUser = getCurrentFirebaseUser();
     if (currentUser) {
       const currentIds = savedProducts.map(p => p.id);
       const newIds = newProducts.map(p => p.id);
@@ -2831,14 +2868,10 @@ export default function App() {
         "https://x.com/bbtreviews"
       ],
     },
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: `${origin}/products?search={search_term_string}`,
-      },
-      "query-input": "required name=search_term_string",
-    },
+    // No potentialAction: the /products?search= URL is not a parameterised
+    // search endpoint (ProductsSection reads only age/type/size/power), so a
+    // SearchAction here would advertise a sitelinks search box the site cannot
+    // serve — audit M13. Add it back only together with a real ?q= consumer.
   });
 
   useEffect(() => {
@@ -2851,10 +2884,19 @@ export default function App() {
     if (hasZhVariant(currentPath)) {
       const enPath = stripZhPrefix(currentPath);
       const zhPath = withZhPrefix(currentPath);
+      // Hub-style routes (the EN + zh guides category pages, /guides/<cat>/
+      // and /zh/guides/<cat>/) are directory indexes and keep their trailing
+      // slash in the canonical URL. normalizeCanonicalPath strips it, so the
+      // hydrated alternates used to publish /guides/stroller while the
+      // prerendered tags — and the <link rel="canonical"> — said
+      // /guides/stroller/. Same-slash on both sides is what makes hreflang
+      // targets identical to the self-canonical URL, which is the condition
+      // Google checks before honouring the pair.
+      const canonicalFor = (p: string) => guidesCategoryCanonicalPath(p) ?? normalizeCanonicalPath(p);
       updateHreflangLinks([
-        { hreflang: "en", href: `${canonicalOrigin}${normalizeCanonicalPath(enPath)}` },
-        { hreflang: "zh", href: `${canonicalOrigin}${normalizeCanonicalPath(zhPath)}` },
-        { hreflang: "x-default", href: `${canonicalOrigin}${normalizeCanonicalPath(enPath)}` },
+        { hreflang: "en", href: `${canonicalOrigin}${canonicalFor(enPath)}` },
+        { hreflang: "zh", href: `${canonicalOrigin}${canonicalFor(zhPath)}` },
+        { hreflang: "x-default", href: `${canonicalOrigin}${canonicalFor(enPath)}` },
       ]);
       return;
     }
@@ -2950,6 +2992,16 @@ export default function App() {
         // Product images live on the store media host; resolve to an absolute
         // URL so og:image / JSON-LD do not emit site-relative "scrape_store/" paths.
         const productCoverUrl = normalizeMediaUrl(selectedProduct.imageUrl);
+        // JSON-LD image and social cover point at the first-party WebP
+        // derivative when the generated map has a real one (same rule as the
+        // prerender): a static file on our own origin instead of the legacy
+        // store host. Dead inventory URLs keep the original URL.
+        const productCoverRecord = responsiveImageFor(productCoverUrl);
+        const productCoverDerived =
+          productCoverRecord && productCoverRecord.fallback && !productCoverRecord.src.includes("placeholder")
+            ? `${canonicalOrigin}${productCoverRecord.src}`
+            : "";
+        const productSchemaImage = productCoverDerived || productCoverUrl;
 
         const productSchema: Record<string, unknown> = {
           "@context": "https://schema.org",
@@ -2965,7 +3017,7 @@ export default function App() {
               String(selectedProduct.brand || "").trim(),
             ) || dedupedDisplayTitle,
           },
-          ...(productCoverUrl ? { image: [productCoverUrl] } : {}),
+          ...(productSchemaImage ? { image: [productSchemaImage] } : {}),
           url: canonicalUrl,
           description: desc,
         };
@@ -3061,7 +3113,7 @@ export default function App() {
         updateSocialMeta(
           title,
           desc,
-          productCoverUrl || DEFAULT_OG_IMAGE_PATH,
+          productSchemaImage || DEFAULT_OG_IMAGE_PATH,
           "article",
         );
       } else {
@@ -4662,7 +4714,7 @@ Would you like to compare brands like Woom, Specialized, or Decathlon, or should
   };
 
   const clearSavedBookmarks = async () => {
-    const currentUser = auth.currentUser;
+    const currentUser = getCurrentFirebaseUser();
     if (currentUser) {
       try {
         for (const item of savedProducts) {
@@ -4781,6 +4833,7 @@ Would you like to compare brands like Woom, Specialized, or Decathlon, or should
                   </a>
                   <a
                     href="/auth"
+                    rel="nofollow"
                     className="flex items-center gap-1 px-2.5 py-2 rounded-xl text-slate-500 border border-slate-200 hover:text-slate-900 bg-white font-bold transition-all text-xs"
                     title={lang === "zh" ? "登录" : "Sign In"}
                     aria-label={lang === "zh" ? "登录" : "Sign In"}
@@ -5020,6 +5073,7 @@ Would you like to compare brands like Woom, Specialized, or Decathlon, or should
                   </a>
                   <a
                     href="/auth"
+                    rel="nofollow"
                     className="flex items-center gap-1 px-3 py-2 rounded-xl text-slate-500 border border-slate-200 hover:text-slate-900 bg-white font-bold transition-all text-xs"
                     title={lang === "zh" ? "登录" : "Sign In"}
                     aria-label={lang === "zh" ? "登录" : "Sign In"}
@@ -5035,6 +5089,7 @@ Would you like to compare brands like Woom, Specialized, or Decathlon, or should
                 <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors z-10 pointer-events-none ${isSearchFocused ? "text-orange-500" : "text-slate-400"}`} />
                 <input 
                   type="text" 
+                  aria-label={lang === "zh" ? "搜索产品、评测与指南" : "Search products, reviews and guides"}
                   value={globalSearchTerm}
                   onChange={(e) => setGlobalSearchTerm(e.target.value)}
                   placeholder={isSearchFocused ? (lang === "zh" ? "搜索" : "Search") : ""}
@@ -6371,14 +6426,14 @@ Would you like to compare brands like Woom, Specialized, or Decathlon, or should
       {/* Sticky comparison tray: surfaces the compare selection anywhere on
           the site so the ⚖️ card toggle leads somewhere actionable instead of
           leaving users to discover /compare on their own. Hidden on the
-          compare page itself and when the tray is empty. */}
-      <AnimatePresence>
-        {compareList.length > 0 && activeTab !== "compare" && (
-          <motion.div
-            initial={{ opacity: 0, y: 60 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 60 }}
-            className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[min(640px,calc(100vw-2rem))] rounded-3xl border border-slate-200 bg-white/95 shadow-2xl backdrop-blur px-5 py-3 flex items-center justify-between gap-4"
+          compare page itself and when the tray is empty.
+          Plain CSS entrance (km-tray-in) instead of the motion library: audit
+          H2 found motion-vendor (44 KB / 39 KB wasted) loaded on the critical
+          path only because of this tray and the back-to-top button — both are
+          simple two-property transitions that never needed an animation runtime. */}
+      {compareList.length > 0 && activeTab !== "compare" && (
+          <div
+            className="km-tray-in fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[min(640px,calc(100vw-2rem))] rounded-3xl border border-slate-200 bg-white/95 shadow-2xl backdrop-blur px-5 py-3 flex items-center justify-between gap-4"
             role="region"
             aria-label={lang === "zh" ? "对比托盘" : "Comparison tray"}
           >
@@ -6415,26 +6470,20 @@ Would you like to compare brands like Woom, Specialized, or Decathlon, or should
                 {lang === "zh" ? "开始对比" : "Compare Now"}
               </button>
             </div>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
 
       {/* Back to Top Button */}
-      <AnimatePresence>
-        {showBackToTop && (
-          <motion.button
-            initial={{ opacity: 0, scale: 0.5, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.5, y: 20 }}
+      {showBackToTop && (
+          <button
             onClick={scrollToTop}
-            className="fixed bottom-24 right-8 z-40 p-4 bg-orange-500 text-white rounded-2xl shadow-2xl shadow-orange-500/20 border border-orange-400 hover:bg-orange-600 transition-colors focus:outline-none focus:ring-4 focus:ring-orange-500/20 active:scale-95"
+            className="km-tray-in fixed bottom-24 right-8 z-40 p-4 bg-orange-500 text-white rounded-2xl shadow-2xl shadow-orange-500/20 border border-orange-400 hover:bg-orange-600 transition-colors focus:outline-none focus:ring-4 focus:ring-orange-500/20 active:scale-95"
             aria-label={lang === "zh" ? "返回顶部" : "Back to top"}
             title={lang === "zh" ? "返回顶部" : "Back to top"}
           >
             <ArrowUp className="w-7 h-7" />
-          </motion.button>
+          </button>
         )}
-      </AnimatePresence>
 
       {showCookieConsent && (
         <CookieConsentModal

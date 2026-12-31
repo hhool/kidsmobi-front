@@ -298,7 +298,7 @@ export const KIDS_PRICE_DATASET = {
       "quotedAgeRange": "2-10 Years",
       "rating": 4.6,
       "reviewCount": 737,
-      "productUrl": "/products/kids-bikes/kids_bikes-b0c772bkg2"
+      "productUrl": "/reviews/single/cubsala-12-14-16-18-inch-kids-bike-reviews-bmx-style"
     },
     {
       "id": "kids_bikes-b0fcycs2f9",

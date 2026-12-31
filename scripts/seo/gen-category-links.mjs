@@ -101,6 +101,17 @@ const eligible = build.pages.filter((p) => {
 });
 const tokensOf = (term) => term.split(/[^a-z0-9]+/).filter((x) => x && !STOP.has(x));
 
+// ---- 301-stale URL overrides ---- //
+// The published-page table (04-build/site-build.json) can still list a URL the
+// prerender 301s away. A navigation block must never point a reader at a
+// redirect hop, so every href is resolved through this map before it is
+// rendered: a string rewrites to the 301's final target, null drops the link.
+// Same map is re-applied by scripts/prerender-pages.ts at attach time, so the
+// two cannot disagree even if this generator is not re-run.
+const REWRITES_PATH = join(HERE, "category-hub-link-rewrites.json");
+const LINK_REWRITES = JSON.parse(readFileSync(REWRITES_PATH, "utf8")).rewrites || {};
+const applyRewrite = (href) => (Object.prototype.hasOwnProperty.call(LINK_REWRITES, href) ? LINK_REWRITES[href] : href);
+
 function linksForTerm(term, selfPath, hubPath, hubGrams) {
   const tokens = tokensOf(term);
   const matches = eligible.filter((p) => {
@@ -112,9 +123,17 @@ function linksForTerm(term, selfPath, hubPath, hubGrams) {
     .filter((p) => !excluded.has(norm(p.path)))
     .sort((a, b) => a.path.localeCompare(b.path))
     .filter((p) => sharedOf(hubGrams, gramsOf(String(p.primary_term))) === 0);
+  const links = [];
+  for (const p of filtered) {
+    const href = applyRewrite(p.path);
+    if (href === null) continue;
+    if (links.some((l) => l.href === href)) continue;
+    links.push({ href, label: String(p.primary_term) });
+    if (links.length >= LINKS_PER_TERM) break;
+  }
   return {
     term,
-    links: filtered.slice(0, LINKS_PER_TERM).map((p) => ({ href: p.path, label: String(p.primary_term) })),
+    links,
     candidates: matches.length,
     skipped_as_hub_text: matches.length - filtered.length,
   };

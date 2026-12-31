@@ -40,6 +40,7 @@ import {
   COMPOSITE_DESCRIPTION_MAX as COMPOSITE_CAP,
 } from "../src/lib/guidesCompositePage";
 import { GUIDE_CATEGORY_ROUTE_SLUGS } from "../src/lib/guidesCategoryTopic";
+import { cmsSeoDescriptionOverride } from "../src/lib/seoTitleOverrides";
 
 /**
  * S4 (2026-11-13) retired /guides/scenario/balance-bike-stability and 301'd it
@@ -355,8 +356,16 @@ function main() {
       for (const lang of ["en", "zh"] as const) {
         const prerender = prerenderCopy(record, lang);
         const spa = spaCopy(record, lang, kind);
-        const fromPrerender = buildArticleMetaDescription({ ...prerender, lang, kind });
-        const fromSpa = buildArticleMetaDescription({ ...spa, lang, kind });
+        // Repo-owned description overrides (L8, 2026-12-31) are applied by BOTH
+        // renderers before buildArticleMetaDescription: prerender-pages.ts
+        // renderNewsDetailPage and NewsSection both read
+        // cmsSeoDescriptionOverride(id, lang) first. Mirror that here, or the
+        // parity pass keeps demanding the raw CMS lede for a record whose
+        // published snippet is deliberately the override — the exact drift this
+        // rule exists to catch, inverted.
+        const override = cmsSeoDescriptionOverride(record.id, lang);
+        const fromPrerender = override || buildArticleMetaDescription({ ...prerender, lang, kind });
+        const fromSpa = override || buildArticleMetaDescription({ ...spa, lang, kind });
         checkedRecords += 1;
         if (fromPrerender !== fromSpa) {
           findings.push(

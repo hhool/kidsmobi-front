@@ -8,6 +8,7 @@ import type { Product } from "../types";
 import { clearJsonLd, setCollectionPageJsonLd, setJsonLd } from "../lib/seoJsonLd";
 import { buildArticleSeoTitle, buildCardExcerpt, resolveCardImage, type ArticleSeoMeta } from "../lib/articleSeo";
 import { buildArticleMetaDescription } from "../lib/articleDescription";
+import { cmsSeoDescriptionOverride, cmsSeoTitleOverride } from "../lib/seoTitleOverrides";
 import { newsChannelKeywords } from "../lib/pageKeywords";
 import { normalizeMediaUrl } from "../lib/productImages";
 
@@ -222,13 +223,17 @@ export default function NewsSection({
         // meta on hydration, and the prerender itself fell back to the home
         // block for every /news route until the pageKeywords branch landed.
         onActiveArticleMetaRef.current?.({
-          title: buildArticleSeoTitle(found.title),
-          description: buildArticleMetaDescription({
-            summary: found.summary || "",
-            content: found.content || "",
-            lang,
-            kind: "news",
-          }),
+          title:
+            cmsSeoTitleOverride(found.id, lang) ||
+            buildArticleSeoTitle(found.title),
+          description:
+            cmsSeoDescriptionOverride(found.id, lang) ||
+            buildArticleMetaDescription({
+              summary: found.summary || "",
+              content: found.content || "",
+              lang,
+              kind: "news",
+            }),
           image: normalizeMediaUrl(resolveCardImage(found.imageUrl, found.content)) || undefined,
           canonicalPath: typeof window !== "undefined" ? window.location.pathname : "",
           keywords: newsChannelKeywords(found.category, lang),

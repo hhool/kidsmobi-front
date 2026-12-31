@@ -11,7 +11,7 @@
  * build if the two ever emit a different tag sequence again.
  */
 
-import { classifyRichLine, readRichTable, STANDALONE_IMAGE, type RichTable } from "./richContentBlocks";
+import { classifyRichLine, mediaUrlDimensions, readRichTable, STANDALONE_IMAGE, type RichTable } from "./richContentBlocks";
 
 function escapeHtml(value: string): string {
   return String(value ?? "")
@@ -79,7 +79,9 @@ function renderTable(table: RichTable): string {
 function renderFigure(alt: string, url: string): string {
   const src = escapeHtml(url);
   const label = renderInline(alt);
-  return `<figure style="margin: 0 0 18px;"><img src="${src}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async" style="width: 100%; height: auto; border-radius: 12px; border: 1px solid #e2e8f0; display: block;" />${
+  const dims = mediaUrlDimensions(url);
+  const sizeAttrs = dims ? ` width="${dims[0]}" height="${dims[1]}"` : "";
+  return `<figure style="margin: 0 0 18px;"><img src="${src}"${sizeAttrs} alt="${escapeHtml(alt)}" loading="lazy" decoding="async" style="width: 100%; height: auto; border-radius: 12px; border: 1px solid #e2e8f0; display: block;" />${
     alt ? `<figcaption style="margin-top: 8px; font-size: 0.82rem; color: #475569; text-align: center;">${label}</figcaption>` : ""
   }</figure>`;
 }

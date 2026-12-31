@@ -41,7 +41,12 @@ const pageUrl = (file) => {
   return `/${url}`.replace(/\/+$/, "") || "/";
 };
 
-const files = walk(ZH_GUIDES);
+// /zh/guides/ also holds the five category hub directories (index.html,
+// M4 2026-12-31). Those are listing pages, not articles: they carry no
+// related-guides block by design, and they are the hub/category layer, not an
+// orphaned detail page. Excluding them here is what keeps the detail-page
+// counts (pages, blocks, orphans) about the corpus the guard was written for.
+const files = walk(ZH_GUIDES).filter((file) => !file.endsWith("/index.html"));
 if (!files.length) {
   console.error(JSON.stringify({ ok: false, failed: ["no /zh guide pages in dist — run npm run build first"] }, null, 2));
   process.exit(1);

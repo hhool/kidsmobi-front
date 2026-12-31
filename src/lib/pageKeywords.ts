@@ -230,20 +230,22 @@ export const CATEGORY_TDK_MAP: Record<
       keywords: ["安全座椅", "儿童安全提篮", "成长型安全座椅", "侧向防护座椅", "BalanceBikeToddler"],
     },
   },
-  // Legacy "other" bucket re-homed (P0-2): tricycles + push ride-ons +
-  // pull-along wagons live under /products/kids-tricycles/. The SPA resolves
-  // this key for activeProductCategory === "kids_tricycles"; the prerender
-  // keeps its internal categoryId "other_tricycles" for detail-page grouping.
+  // Legacy "other" bucket re-homed (P0-2): /products/kids-tricycles/ now lists
+  // tricycles (including push-handle convertibles) only; ride-ons and pull-along
+  // wagons have their own directories and must not be named in this hub's meta
+  // (audit M3). The SPA resolves this key for activeProductCategory ===
+  // "kids_tricycles"; the prerender keeps its internal categoryId
+  // "other_tricycles" for detail-page grouping.
   kids_tricycles: {
     en: {
       title: "Best Kids Tricycles & Push Ride-On Toys | BalanceBikeToddler",
-      description: "Browse evidence-based kids tricycles, push ride-on cars, and pull-along wagons with stability scores, weight limits, and age-fit guidance for toddlers.",
-      keywords: ["kids tricycle", "ride on toys", "pull along wagon", "tricycle for toddlers"],
+      description: "Evidence-based kids tricycles and push-handle trikes with stability scores, weight limits, and age-fit guidance for toddlers.",
+      keywords: ["kids tricycle", "tricycle for toddlers", "push handle trike", "ride on toys"],
     },
     zh: {
       title: "儿童三轮车与滑行玩具 2026 精选 | BalanceBikeToddler",
-      description: "浏览已覆盖的儿童三轮车、滑行汽车与拉货车，包含稳定性评分、承重上限与适龄建议。",
-      keywords: ["儿童三轮车", "儿童骑乘玩具", "拉货车", "三轮车"],
+      description: "已覆盖的儿童三轮车与带推把三轮车，包含稳定性评分、承重上限与适龄建议。",
+      keywords: ["儿童三轮车", "带推把三轮车", "幼儿三轮车", "儿童骑乘玩具"],
     },
   },
   // New physical directories split from the legacy "other" bucket (P0-2).

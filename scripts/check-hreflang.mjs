@@ -153,10 +153,19 @@ for (const [route, file] of en) {
     }
   }
   // The values must point at the two editions of THIS route.
+  //
+  // Compared with trailing slashes normalised (2026-12-31, M4): `routes()`
+  // keys a directory-route by its path without the slash (/guides/stroller),
+  // while the canonical/hreflang URL for a hub-style route carries it
+  // (/guides/stroller/). endsWith() rejected the correct pair as soon as the
+  // zh category hubs shipped, because ".../guides/stroller/" does not end
+  // with "/guides/stroller". Bare equality keeps the real assertion — the
+  // URL must be this route — without dictating slash style.
+  const bareUrl = (u) => String(u || "").replace(/\/+$/, "");
   const enUrl = enAlts.get("en");
   const zhUrl = enAlts.get("zh");
-  if (enUrl && !enUrl.endsWith(route)) fail(rel, `hreflang="en" points at "${enUrl}", not this route`);
-  if (zhUrl && !zhUrl.endsWith(zhRoute)) fail(rel, `hreflang="zh" points at "${zhUrl}", not the Chinese edition`);
+  if (enUrl && bareUrl(enUrl) !== bareUrl(`${SITE}${route}`)) fail(rel, `hreflang="en" points at "${enUrl}", not this route`);
+  if (zhUrl && bareUrl(zhUrl) !== bareUrl(`${SITE}${zhRoute}`)) fail(rel, `hreflang="zh" points at "${zhUrl}", not the Chinese edition`);
 }
 
 // Duplicate declarations: a route may list each hreflang once.

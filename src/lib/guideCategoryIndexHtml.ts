@@ -16,10 +16,14 @@
  * structures it. Output is pure <section>/<details>/<a> with inline styles,
  * so it renders identically in a static document and inside the SPA.
  *
- * English edition only. The Chinese /zh/guides hub has no Chinese-language
- * category hubs (all 20 hub pages are English-only) and check:zh-english
- * forbids English UI strings on /zh pages, so neither renderer emits this
- * index when lang === "zh". All 68 Chinese articles remain listed there.
+ * English edition only. This index is assembled from English category-tier
+ * data (CMS en.title, CategoryGuide.h1) and check:zh-english forbids English
+ * UI strings on /zh pages, so neither renderer emits it when lang === "zh".
+ * Since 2026-12-31 (audit M4) the Chinese pages have their own navigation:
+ * src/lib/zhGuideCategoryNavHtml.ts renders 按品类浏览中文指南, shared by
+ * renderZhHub() (static /zh/guides), renderZhGuideCategoryPages() (the five
+ * /zh/guides/<category>/ hubs) and GuidesSection (hydrated). This file stays
+ * the English-only index and must not be repurposed for zh.
  *
  * Zero authored prose: article labels are verbatim CMS en.title, hub labels
  * are verbatim CategoryGuide.h1, family labels are the owner-supplied keywords.

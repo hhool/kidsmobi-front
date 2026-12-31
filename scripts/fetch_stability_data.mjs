@@ -16,6 +16,7 @@
 //         (or: node scripts/fetch_stability_data.mjs [export.json] [out.ts])
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { publishedProducts } from "./lib/publishedProducts.mjs";
+import { finalProductUrl } from "./lib/productUrlOverrides.mjs";
 import { dirname, resolve } from "node:path";
 
 const repoRoot = resolve(process.cwd());
@@ -292,7 +293,7 @@ async function main() {
         ? null
         : parseInt(String(D(p)["Review Count"]).replace(/[^0-9]/g, ""), 10) || null,
       ageText: isEmpty(F(p)["Age Range"]) ? null : String(F(p)["Age Range"]).split("|").pop().trim(),
-      productUrl: `/products/${CATEGORY_SLUG[p.category] || "balance-bikes"}/${p.id}`,
+      productUrl: finalProductUrl(p.id, `/products/${CATEGORY_SLUG[p.category] || "balance-bikes"}/${p.id}`),
       quotedEvidence,
     });
   }

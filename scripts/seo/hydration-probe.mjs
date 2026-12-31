@@ -155,35 +155,45 @@ const ROUTES = [
   // ALL invisible to the static guards and visible only here. Sampling one
   // hub, one indexable composite, one thin composite and one ZH composite
   // keeps the probe representative without fetching 40 pages per run:
-  //   - /guides/stroller/ : category hub, 1327 words, must keep its own TDK
-  //   - /guides/balance-bike/best/ : composite that flipped to index,follow when
-  //     batch 2 took the combination to 3 — the noindex->index transition is
-  //     decided by a build-time count, so the hydrated DOM must agree
-  //   - /guides/kids-scooter/scenario/ : still below COMPOSITE_INDEX_THRESHOLD, so the
+  // The 2026-11-24 sample said 1327 words; the hub has grown since with the
+  // category navigation blocks. The point is only that the hub keeps its own
+  // TDK, not that the count is pinned.
+  //   - /guides/balance-bike/scenario/ : composite sitting EXACTLY ON the
+  //     threshold (4 articles since the 2026-12-31 audit raised
+  //     COMPOSITE_INDEX_THRESHOLD from 3 to 4), so it is index,follow — the
+  //     boundary case, where an off-by-one in the threshold comparison shows.
+  //   - /guides/kids-scooter/scenario/ : still below the threshold (3), so the
   //     hydrated page must KEEP noindex,follow with a SELF canonical.
   //     This entry used to point at /guides/kids-scooter/beginner/, which was
   //     thin until batch 4 took scooter beginner to 3 and flipped it to
   //     index,follow — the assertion then described the opposite of the truth.
+  //     At threshold 4 every scooter composite is back to noindex.
 //     That is the hazard of pinning a build-time count: the number moves with
 //     content, so the sample must be chosen to stay thin, not chosen once.
-//     scenario/budget/maintenance are scooter's remaining three at 1 article
-//     each (batch 4 spent the whole cover budget on the other three
-//     combinations), so they stay below COMPOSITE_INDEX_THRESHOLD=3.
+//     2026-12-31 audit M2: 117 published guides, 31 of 35 combinations hold
+//     exactly 3 articles and are now noindex,follow (the page still exists,
+//     self-canonical, dropped from the sitemap). Only four combinations reach
+//     the threshold: stroller/scenario (9), balance-bike/beginner (6),
+//     stroller/best (5), balance-bike/scenario (4).
   //   - /zh/guides/best/best-balance-bike-for-2-year-olds : a Chinese article
-  //     from batch 2. NOTE: the category axis was never built for /zh (R47
-  //     deliberately shipped EN-only, so /zh keeps the topic axis:
-  //     /zh/guides/<topic>/<slug>). There is no /zh/guides/<cat>/<topic>/ page,
-  //     which is exactly the kind of assumption this list must not encode —
-  //     the first draft of this entry pointed at a 404.
+  //     from batch 2. NOTE: the category axis is EN + (since the 2026-12-31
+  //     audit M4) the five zh category hubs at /zh/guides/<cat>/ — the zh
+  //     topic axis /zh/guides/<topic>/<slug> is unchanged and there is still
+  //     no /zh/guides/<cat>/<topic>/ composite page.
   '/guides/stroller/',
+  '/guides/balance-bike/scenario/',
+  //   - /guides/balance-bike/best/ : 3 articles, below threshold 4 => noindex.
+  //     It flipped to index when batch 2 took it to 3 at threshold 3; the
+  //     audit's threshold raise flipped it back. Kept as a thin sample.
   '/guides/balance-bike/best/',
-  //   - /guides/kids-electric-car/beginner/ : the same transition in the other
-  //     direction. It sat at 1 article (noindex) until batch 4 took it to 3, so
-  //     the hydrated DOM has to agree with a build that just promoted it. Proven
-  //     alongside the thin sample above: one page that must now say index, one
-  //     that must still say noindex, from the same code path.
+  //   - /guides/kids-electric-car/beginner/ : the other thin sample (3).
   '/guides/kids-electric-car/beginner/',
   '/guides/kids-scooter/scenario/',
+  // 2026-12-31 audit M4: the five Chinese category hubs. Sampled two: one with
+  // a full deck (stroller, 9 zh articles at /zh/guides/<topic>/<slug>) and one
+  // whose zh cards all exist but whose EN composite is thin (balance-bike).
+  '/zh/guides/stroller/',
+  '/zh/guides/balance-bike/',
   '/zh/guides/best/best-balance-bike-for-2-year-olds',
   // Batch 4 articles — the newest prerendered detail pages, one per category,
   // each carrying a Chinese edition and a cover from the tight scooter budget.
@@ -211,8 +221,10 @@ const ROUTES = [
 
 // ROBOTS: THE INVARIANT IS EQUALITY WITH THE PRERENDER, NOT A PINNED VALUE.
 //
-// Composite pages are noindex below COMPOSITE_INDEX_THRESHOLD=3 and indexable
-// at or above it. That count lives in the CMS and is applied at BUILD time, so
+// Composite pages are noindex below COMPOSITE_INDEX_THRESHOLD (4 since the
+// 2026-12-31 audit raised it from 3; 3 of the 35 combinations it would have
+// promoted hold 3 articles each) and indexable at or above it. That count
+// lives in src/lib/guidesCategoryTopic.ts and is applied at BUILD time, so
 // the hydrated page inherits a decision it cannot recompute — it must keep
 // whatever the prerender wrote, and the probe's job is to catch a hydration
 // that overwrites robots with a default.
@@ -416,8 +428,10 @@ console.log(`[browser] launched with ${launchedWith}`);
 
 const failures = [];
 // Every static robots value the run actually compared against. The coverage
-// assertion below needs to see BOTH sides of COMPOSITE_INDEX_THRESHOLD; a run
-// that only ever visited indexable pages would make the equality rule vacuous.
+// assertion below needs to see BOTH sides of COMPOSITE_INDEX_THRESHOLD (both
+// are non-empty in dist/ since the 2026-12-31 audit: 4 combinations indexable,
+// 31 noindex); a run that only ever visited indexable pages would make the
+// equality rule vacuous.
 const sawRobots = [];
 // Local runs assert the opposite thing (every route must be noindex), so they
 // collect into their own bag and the coverage check follows the target.
@@ -738,17 +752,19 @@ if (isLoopback) {
   //
   // This used to fail the run whenever the probed set contained no noindex
   // page, on the premise that the probe always carries a thin composite. That
-  // premise expired: COMPOSITE_INDEX_THRESHOLD=3 and all 35 combinations now
-  // hold exactly 3 published articles, so the build marks ZERO composites
-  // noindex and the only noindex pages left in dist/ are /404.html and
-  // /auth.html (utility documents, not content). The probe then failed on every
-  // run with advice to add a page that cannot exist — the "permanently red
-  // guard is an ignored guard" failure.
+  // premise expired at threshold 3 (all 35 combinations held exactly 3
+  // articles, so the build marked ZERO composites noindex and the only noindex
+  // pages left in dist/ were /404.html and /auth.html). It came BACK at
+  // threshold 4 with the 2026-12-31 audit: 31 of 35 combinations are below it
+  // again, so dist/ now has noindex composites and the branch below requires
+  // the probed set to include one.
   //
-  // Measured 2026-12-04: 35 composite pages, article counts 3..12, none below
-  // the threshold. So the noindex side is now DERIVED from the build being
-  // probed instead of assumed: if dist/ holds a composite marked noindex, the
-  // probed set must contain one, so the equality rule is exercised on both
+  // Measured 2026-12-04 (threshold 3): 35 composite pages, counts 3..12.
+  // Measured 2026-12-31 (threshold 4): counts 3..9, 31 below threshold, 4 at or
+  // above (stroller/scenario 9, balance-bike/beginner 6, stroller/best 5,
+  // balance-bike/scenario 4). The noindex side stays DERIVED from the build
+  // being probed instead of assumed: if dist/ holds a composite marked noindex,
+  // the probed set must contain one, so the equality rule is exercised on both
   // values. If it holds none, the probe says so out loud instead of failing —
   // and it still requires the indexable side, which is the half that could go
   // vacuously true if a future batch noindexed every route.

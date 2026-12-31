@@ -7,6 +7,7 @@ import {
 } from "../data/kidsBuyerFeedback";
 import ReferenceClusterNav from "./ReferenceClusterNav";
 import { PRUNED_PRODUCTS } from "../data/prunedProducts.generated";
+import { MERGED_PRODUCTS } from "../data/mergedReviewPages";
 
 type Props = { lang?: "zh" | "en" };
 
@@ -26,7 +27,23 @@ type Props = { lang?: "zh" | "en" };
  */
 const MERGED_INTO = (PRUNED_PRODUCTS as { duplicateOf?: Record<string, string> }).duplicateOf || {};
 
-const productHref = (id: string) => `/products/kids-bikes/${MERGED_INTO[id] || id}`;
+/**
+ * Merged listings (audit H6, 2026-12-31): the product URL 301s to the single
+ * review that absorbed it, so a table that still shows the listing (this one
+ * renders from the un-pruned dataset) has to link there instead of at a URL
+ * that no longer exists. Read from MERGED_PRODUCTS directly rather than adding
+ * a helper to src/data/mergedReviewPages.ts: that module is the declared
+ * lastmod source for 137 product / scooter pages, so touching it would drag
+ * all their sitemap dates to today for a change that only this page renders.
+ */
+const MERGED_REVIEW_HREF = new Map(
+  MERGED_PRODUCTS.map((entry) => [entry.productId.toLowerCase(), entry.reviewRoute]),
+);
+const mergedReviewHref = (id: string) =>
+  MERGED_REVIEW_HREF.get(String(id || "").trim().toLowerCase()) || null;
+
+const productHref = (id: string) =>
+  mergedReviewHref(id) || `/products/kids-bikes/${MERGED_INTO[id] || id}`;
 
 const d = KIDS_REVIEW_DATASET;
 const total = d.kidsBikeSummaries;

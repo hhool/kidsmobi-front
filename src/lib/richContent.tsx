@@ -1,5 +1,5 @@
 import React from "react";
-import { classifyRichLine, readRichTable, STANDALONE_IMAGE, type RichTable } from "./richContentBlocks";
+import { classifyRichLine, mediaUrlDimensions, readRichTable, STANDALONE_IMAGE, type RichTable } from "./richContentBlocks";
 
 /**
  * Shared lightweight rich-content renderer.
@@ -107,10 +107,12 @@ export function renderInlineMarkdown(text: string, keyPrefix: string): React.Rea
             {token.text}
           </a>
         );
-      case "image":
+      case "image": {
+        const dims = mediaUrlDimensions(token.url);
         return (
-          <img key={key} src={token.url} alt={token.alt} loading="lazy" className="inline-block max-w-full rounded-xl align-middle border border-slate-100 shadow-sm" />
+          <img key={key} src={token.url} alt={token.alt} width={dims?.[0]} height={dims?.[1]} loading="lazy" className="inline-block max-w-full rounded-xl align-middle border border-slate-100 shadow-sm" />
         );
+      }
       case "video":
         return (
           <video key={key} src={token.url} controls preload="metadata" className="inline-block w-full rounded-xl align-middle" />
@@ -299,7 +301,10 @@ export function renderRichContent(
         if (media.kind === "image") {
           nodes.push(
             <figure key={currentKey} className={theme.figure}>
-              <img src={media.url} alt={media.alt} loading="lazy" className={theme.img} />
+              {(() => {
+                const dims = mediaUrlDimensions(media.url);
+                return <img src={media.url} alt={media.alt} width={dims?.[0]} height={dims?.[1]} loading="lazy" className={theme.img} />;
+              })()}
               {media.alt ? <figcaption className={theme.figcaption}>{media.alt}</figcaption> : null}
             </figure>,
           );

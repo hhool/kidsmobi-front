@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { publishedProducts } from "./lib/publishedProducts.mjs";
+import { finalProductUrl } from "./lib/productUrlOverrides.mjs";
 
 const repoRoot = resolve(process.cwd());
 const exportPath = resolve(repoRoot, process.argv[2] || "doc/cms-export-1784286890682.json");
@@ -121,7 +122,7 @@ for (const p of products) {
     priceUsd: price,
     rating,
     reviewCount: reviews,
-    productUrl: `/products/${slug}/${p.id}`,
+    productUrl: finalProductUrl(p.id, `/products/${slug}/${p.id}`),
   });
 }
 

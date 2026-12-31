@@ -1,3 +1,9 @@
+# Content-Signal: search=yes, ai-input=yes, ai-train=yes
+# The line above states the site's policy in the emerging Content-Signal
+# vocabulary (Cloudflare's robots.txt convention) as a comment: robots.txt
+# parsers ignore it unless a provider reads signals, and it documents that the
+# same opt-in already expressed by the explicit AI-crawler groups below
+# applies site-wide. Kept as a comment so no parser can misread it as a rule.
 User-agent: *
 Allow: /
 Disallow: /*?*sort=

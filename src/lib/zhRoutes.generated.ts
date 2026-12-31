@@ -15,11 +15,12 @@
  * scripts/check-hreflang.mjs compares this list against the delivered dist
  * route by route, so drift fails the build rather than shipping silently.
  *
- * 127 route(s).
+ * 132 route(s).
  */
 
 export const ZH_ROUTE_PATHS: readonly string[] = [
   "/zh/guides",
+  "/zh/guides/balance-bike/",
   "/zh/guides/beginner/balance-bike-by-age",
   "/zh/guides/beginner/balance-bike-size-chart",
   "/zh/guides/beginner/balance-bike-vs-training-wheels",
@@ -70,6 +71,9 @@ export const ZH_ROUTE_PATHS: readonly string[] = [
   "/zh/guides/budget/stroller-price-tiers-what-you-pay-for",
   "/zh/guides/budget/stroller-under-200",
   "/zh/guides/budget/stroller-what-cheap-models-skip",
+  "/zh/guides/kids-bikes/",
+  "/zh/guides/kids-electric-car/",
+  "/zh/guides/kids-scooter/",
   "/zh/guides/maintenance/balance-bike-frame-and-fastener-checks",
   "/zh/guides/maintenance/balance-bike-maintenance",
   "/zh/guides/maintenance/balance-bike-tyre-and-wheel-care",
@@ -136,6 +140,7 @@ export const ZH_ROUTE_PATHS: readonly string[] = [
   "/zh/guides/special/stroller-for-tall-parents-and-children",
   "/zh/guides/special/stroller-travel-system",
   "/zh/guides/special/stroller-umbrella-vs-full",
+  "/zh/guides/stroller/",
   "/zh/news",
   "/zh/news/brand_news/balance-bike-brand-news-october-2026",
   "/zh/news/brand_news/foldable-electric-scooter-brands-worldwide",
@@ -156,10 +161,12 @@ const normalizeRoute = (path: string): string => (String(path || "").replace(/\/
 /**
  * True when the site ships a Chinese edition of this exact path.
  *
- * Only two shapes qualify: the two Chinese hubs, and an article whose CMS
- * record carries a translated title + body. A topic channel page
- * (/zh/guides/beginner), a news channel page (/zh/news/industry), and anything
- * on the guides category axis have no Chinese edition and return false.
+ * Only three shapes qualify: the two Chinese hubs, the five Chinese guides
+ * category hubs (/zh/guides/<category>/, added 2026-12-31), and an article
+ * whose CMS record carries a translated title + body. A topic channel page
+ * (/zh/guides/beginner), a news channel page (/zh/news/industry), and a
+ * composite page (/zh/guides/<category>/<topic>/) have no Chinese edition and
+ * return false.
  */
 export function hasGeneratedZhRoute(pathname: string): boolean {
   return ZH_ROUTE_SET.has(normalizeRoute(pathname));

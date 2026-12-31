@@ -6,13 +6,29 @@
   Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  # Clickjacking: frame-ancestors is the CSP directive that still works in
-  # modern browsers; X-Frame-Options is the legacy fallback for the ones that
-  # never implemented it. Only frame-ancestors is set here — a full CSP would
-  # have to allow the inline JSON-LD and the CMS-driven inline styles, and a
-  # half-written policy that blocks them is worse than none.
-  Content-Security-Policy: frame-ancestors 'self'
+  # Cross-origin isolation: pages are same-origin and do not embed third-party
+  # popups as browsing contexts; same-origin-allow-popups keeps the Firebase
+  # sign-in popup on /auth able to talk back to its opener while still
+  # isolating this origin from cross-origin openers.
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  # CSP: frame-ancestors, object-src and base-uri are all enforceable without
+  # a nonce infrastructure. script-src is deliberately NOT set: the document
+  # carries inline first-paint/boot scripts, JSON-LD and inline event
+  # handlers (the img onerror fallback), so a script-src without hashes would
+  # block the page's own code; a hash-based policy needs a build step that
+  # rewrites every inline block. Report-Only roll-out tracked as a follow-up.
+  Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'
   X-Frame-Options: SAMEORIGIN
+
+# Hashed build output (every filename carries a content hash): safe to cache
+# for a year. Anything unhashed under /assets keeps the default revalidation.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Generated WebP derivatives have content-addressed hashed names too (the
+# hash is in the filename), so a re-derived file always lands at a new URL.
+/images/derived/*
+  Cache-Control: public, max-age=31536000, immutable
 
 # Cloudflare Pages caches static files for ~4h by default. That is fine for
 # hashed assets, but it made sitemap.xml serve a stale copy after every deploy

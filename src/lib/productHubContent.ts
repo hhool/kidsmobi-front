@@ -362,8 +362,8 @@ export const CATEGORY_HUB_CONTENT: Record<string, HubContent> = {
   },
   "kids-tricycles": {
     intro: [
-      "This directory gathers the in-between machines of early riding: tricycles that teach pedaling before balance, push-handle converts that let parents steer the toddler years, ride-on coupes that make indoors and patio their kingdom, and pull-along wagons that haul the whole outing. What they share is a stability-first geometry — three or four contact points instead of two — which is why they are usually the first independent ride a child masters, often before age two.",
-      "Because the formats vary so much, our cards emphasize the conversion path and the exit age: how many stages a 4-in-1 trike actually converts through, the push-handle's height range for the adult doing the steering, weight limits on the wagon bed, and the footprint that decides whether it fits a balcony or a trunk. The goal is buying once: a machine that starts as a parent-pushed stroller substitute and ends as the child's own pedals, instead of three purchases chasing the same two years.",
+      "This directory gathers the in-between machines of early riding: tricycles that teach pedaling before balance, push-handle converts that let parents steer the toddler years, and 4-in-1 trikes that stretch one purchase across several stages. What they share is a stability-first geometry — three or four contact points instead of two — which is why they are usually the first independent ride a child masters, often before age two.",
+      "Because the formats vary so much, our cards emphasize the conversion path and the exit age: how many stages a 4-in-1 trike actually converts through, the push-handle's height range for the adult doing the steering, the stated rider weight and wheel size that decide how long the trike fits, and the footprint that decides whether it fits a balcony or a trunk. The goal is buying once: a machine that starts as a parent-pushed stroller substitute and ends as the child's own pedals, instead of three purchases chasing the same two years.",
     ],
     faqs: [
       {
@@ -375,14 +375,14 @@ export const CATEGORY_HUB_CONTENT: Record<string, HubContent> = {
         a: "If the trike will double as your stroller for park loops, yes: the parent handle with steering override turns the same purchase into eighteen months of daily use, then removes for the child's independent stage. For a child who already pedals confidently, the plain trike is cheaper and lighter — the handle would just be dead weight by the second summer.",
       },
       {
-        q: "What weight limit should I look for in a pull-along wagon?",
-        a: "Rate it by total load, not just the child: most wagons carry 50-150 lb including cargo, and family use loads fast with bags, water, and a second sibling. Check the listed capacity against your heaviest realistic outing, and note whether the handle folds — storage footprint is the spec wagon owners complain about most.",
+        q: "What weight limit and age range should I check on a tricycle?",
+        a: "Read the stated rider weight limit, not the headline age range: most toddler trikes are rated around 40-50 lb (roughly 18-25 kg), and a trike outgrown by weight will buckle at the rear axle before the child looks too tall for it. Then check seat-to-pedal reach and wheel size (10-12 inch wheels are the common toddler size) so the child can actually turn the cranks, and confirm the push-handle height adjusts for the adult who steers. A 4-in-1 that converts to a balance bike or a two-wheel pedal stage stretches the same purchase across more years.",
       },
     ],
     zh: {
       intro: [
-        "这个目录汇集的是早期骑行的过渡机器：在平衡之前先教踩踏的三轮车、让父母在幼儿期掌握方向的可推把手转换款、把室内和露台变成领地的乘坐小汽车，以及能拉上全家出行的拖车。它们的共同点是稳定优先的几何——三个或四个接触点而不是两个——这也是为什么它们通常是孩子最早独立掌握的座驾，往往在两岁之前。",
-        "因为形态差异很大，我们的卡片强调转换路径和退出年龄：一辆 4 合 1 三轮车实际能转换几个阶段、负责推行的成人所用推把的高度范围、拖车车斗的承重上限，以及决定它能否放进阳台或后备厢的尺寸。目标是只买一次：一台从父母推行的推车替代品开始，最后变成孩子自己踩踏的机器，而不是在同样的两年里追着买三件。",
+        "这个目录汇集的是早期骑行的过渡机器：在平衡之前先教踩踏的三轮车、让父母在幼儿期掌握方向的可推把手转换款，以及把同一次购买拉长到多个阶段的 4 合 1 三轮车。它们的共同点是稳定优先的几何——三个或四个接触点而不是两个——这也是为什么它们通常是孩子最早独立掌握的座驾，往往在两岁之前。",
+        "因为形态差异很大，我们的卡片强调转换路径和退出年龄：一辆 4 合 1 三轮车实际能转换几个阶段、负责推行的成人所用推把的高度范围、决定它能用多久的标称承重与车轮尺寸，以及决定它能否放进阳台或后备厢的占地。目标是只买一次：一台从父母推行的推车替代品开始，最后变成孩子自己踩踏的机器，而不是在同样的两年里追着买三件。",
       ],
       faqs: [
         {
@@ -394,8 +394,8 @@ export const CATEGORY_HUB_CONTENT: Record<string, HubContent> = {
           a: "如果这辆三轮车还要兼任你去公园遛弯的推车，那就值：带转向接管的家长推把让同一次购买变成十八个月的日常使用，然后等孩子能独立时再拆掉。如果孩子已经能自信地踩踏，普通三轮车更便宜也更轻——推把到第二个夏天就只是多余的重量。",
         },
         {
-          q: "拉行拖车该看多大的承重上限？",
-          a: "按总载重来定，而不只是孩子：大多数拖车含货物能载 50–150 lb，而家庭出行很快就会被包、水和一个弟弟妹妹塞满。把标注的承重和你最重的一次实际出行对照，并注意把手能否折叠——收纳占地是拖车车主抱怨最多的规格。",
+          q: "三轮车该看多大的承重上限和适用年龄？",
+          a: "看标称的骑乘承重，而不是醒目的年龄范围：多数幼儿三轮车标称约 40–50 lb（约 18–25 kg），而一辆按承重已经超限的三轮车，在后轴出问题的时候孩子看上去还没“太高”。再看座垫到脚踏的距离与车轮尺寸（10–12 英寸是常见的幼儿尺寸），确认孩子真的踩得动曲柄，并确认推把高度能为负责转向的成人调节。如果一辆 4 合 1 能转换成平衡车或两轮脚踏阶段，同一次购买就能跨过更多年头。",
         },
       ],
     },

@@ -11,12 +11,13 @@ import {
 } from "recharts";
 import { Product, Evaluation, ChildProfile, CMSSettings } from "../types";
 import { translateProduct } from "../lib/translate";
-import { resolveProductImages } from "../lib/productImages";
+import { resolveProductImages, normalizeMediaUrl } from "../lib/productImages";
 import { getProductImageAlt, getProductsPageSeoTitle } from "../lib/productSeoText";
 import { resolveProductBrand } from "../lib/productBrand";
 import SmartImage from "./common/SmartImage";
 import Breadcrumbs from "./Breadcrumbs";
 import { SITE_BRAND } from "../lib/entityGraph";
+import { responsiveImageFor } from "../lib/responsiveImages";
 import SectionFaq from "./SectionFaq";
 import { getPageCopy } from "../config/pageCopy";
 import MultiCompareView from "./MultiCompareView";
@@ -1369,6 +1370,37 @@ export default function EvaluationsSection({
 
     if (isSingle) {
       const reviewedProduct = resolveProductByReference(selectedEvaluation.productId);
+      // Mirror of the prerender's review schema (scripts/prerender-pages.ts):
+      //   - reviewRating falls back to the mean of the published dimension
+      //     scores when the record has no stored overallScore (audit H5: 5
+      //     reviews visibly printed 8.4 / 7.5 / 8.8 / 8.1 / 8.2 with no
+      //     reviewRating in the node);
+      //   - itemReviewed carries the product image (the hero image when the
+      //     reference does not resolve) and the plausibility-gated
+      //     aggregateRating the product page publishes for the same record.
+      const singleScores = reviewScoreRows(selectedEvaluation.scores);
+      const singleOverall = reviewOverallScore(singleScores, reviewedProduct as unknown as ReviewFaqProduct | null);
+      const reviewedRatingValue = Number((reviewedProduct as { rating?: { value?: number } } | null)?.rating?.value);
+      const reviewedRatingCount = credibleReviewCount((reviewedProduct as { reviewCount?: unknown } | null)?.reviewCount);
+      const reviewedImageRaw =
+        normalizeMediaUrl((reviewedProduct as { imageUrl?: string } | null)?.imageUrl) ||
+        normalizeMediaUrl(selectedEvaluation.imageUrl) ||
+        "";
+      // Same first-party derivative rule as the prerender's itemReviewed
+      // image (audit H5/M12): the CMS imageUrl is on the legacy store host,
+      // the static build publishes a local WebP under /images/derived/.
+      const reviewedImageRecord = responsiveImageFor(reviewedImageRaw);
+      const reviewedOrigin = (() => {
+        try {
+          return new URL(canonicalUrl).origin;
+        } catch {
+          return "";
+        }
+      })();
+      const reviewedImage =
+        reviewedImageRecord && reviewedImageRecord.fallback && !reviewedImageRecord.src.includes("placeholder")
+          ? `${reviewedOrigin}${reviewedImageRecord.src}`
+          : reviewedImageRaw;
       const reviewSchema = {
         "@context": "https://schema.org",
         "@type": "Review",
@@ -1380,14 +1412,26 @@ export default function EvaluationsSection({
               "@type": "Product",
               name: translateProduct(reviewedProduct, lang).name,
               brand: translateProduct(reviewedProduct, lang).brand,
+              ...(reviewedImage ? { image: [reviewedImage] } : {}),
+              ...(reviewedRatingValue > 0 && reviewedRatingCount != null
+                ? {
+                    aggregateRating: {
+                      "@type": "AggregateRating",
+                      ratingValue: Number(reviewedRatingValue.toFixed(2)),
+                      bestRating: 5,
+                      worstRating: 1,
+                      ratingCount: reviewedRatingCount,
+                    },
+                  }
+                : {}),
               url: canonicalUrl,
             }
           : undefined,
-        ...(Number(reviewedProduct?.overallScore) > 0
+        ...(typeof singleOverall === "number" && singleOverall > 0
           ? {
               reviewRating: {
                 "@type": "Rating",
-                ratingValue: Math.round(Number(reviewedProduct!.overallScore) * 10) / 10,
+                ratingValue: Math.round(singleOverall * 10) / 10,
                 bestRating: 10,
                 worstRating: 1,
               },
