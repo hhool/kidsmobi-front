@@ -43,6 +43,20 @@ const ROUTES = [
   '/news',
   '/guides',
   '/reviews',
+  // 2026-12-31: review detail pages whose catalogue reference resolves to a
+  // prune survivor / explicit alias (Evenflo, First Ride UTV, Mompush) and
+  // the two whose reference resolves to nothing (Graco TurboBooster, WEIZE
+  // helmet). The SPA once dropped a published-but-unresolvable review from
+  // its visible list, so the hydrated detail route silently fell back to the
+  // hub while the prerendered page showed the review. These routes keep the
+  // hydrated detail view, its FAQ and its JSON-LD honest for both classes.
+  '/reviews/single/mompush-lithe-v2-lightweight-travel-stroller-snack-tray',
+  '/reviews/single/graco-turbobooster-20-backless-booster-car-seat-review',
+  '/reviews/single/first-ride-on-36v-2-seater-kids-ride-on-utv-review',
+  '/reviews/single/weize-kids-bikes-helmet-review',
+  '/reviews/single/evenflo-pivot-nxt-travel-system-review-with-litemax-infant',
+  '/reviews/single/radio-flyer-mini-classic-wagon-review-for-kids',
+  '/products/kids-tricycles/kids_tricycles-b0cpscbgh4',
   '/balance-bike-size-chart/',
   '/kids-bike-size-chart/',
   '/balance-bike-safety-standards/',
@@ -494,7 +508,28 @@ for (const route of ROUTES) {
       // timeout there is an environment problem, not a broken route - a
       // genuinely broken page fails deterministically on both attempts.
       res = await page.goto(base + route, { waitUntil: 'load', timeout: 90000 });
-      await page.waitForTimeout(3000); // let hydration + the SEO effect settle
+      // Hydration data arrives through a sequential fetch chain on review and
+      // product routes (settings → products → content bundle → evaluations).
+      // A fixed 3 s settle sampled the page mid-load whenever the last response
+      // landed after 3 s (observed at 2.6–5.2 s against a local mock API on
+      // 2027-01-01: the Evenflo review URL still showed the /reviews hub h1 and
+      // failed the FAQ assertion with correct static HTML). Wait for the
+      // network to go idle first — bounded so a hung request cannot stall the
+      // probe — then give the SEO effect time to write its JSON-LD.
+      await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+      // Review detail routes set <html data-review-detail="<evaluation id>">
+      // once the detail view actually mounts (EvaluationsSection). Waiting on
+      // that marker is deterministic; without it, a slow machine can sample
+      // the page while it still shows the /reviews hub — observed on the
+      // Evenflo and WEIZE routes against a local mock API (2.4–8.0 s to
+      // detail after `load`). The wait is bounded: a review route that never
+      // opens its detail still fails the FAQ/h1 assertions below.
+      if (/^\/reviews\/(single|compare)\/[^/]+/.test(route)) {
+        await page
+          .waitForSelector('html[data-review-detail]', { timeout: 15000, state: 'attached' })
+          .catch(() => {});
+      }
+      await page.waitForTimeout(1500); // let hydration + the SEO effect settle
       probe = await page.evaluate(() => {
         const body = document.body?.innerText || '';
         return {

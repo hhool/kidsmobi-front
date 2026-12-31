@@ -31,7 +31,13 @@
  *      company), and the resolver deliberately keeps those. What must never
  *      happen is a renderer reading `product.brand` directly and disagreeing
  *      with the resolver — that shipped "Radio" in review structured data while
- *      the product page said "Radio Flyer".
+ *      the product page said "Radio Flyer";
+ *   5. every Product node carries at least one of `review` / `aggregateRating`.
+ *      Google's Product snippet rule requires one of offers / review /
+ *      aggregateRating; `offers` is forbidden site-wide (check 1), so a bare
+ *      Product node is an invalid item. Search Console reported four review
+ *      pages (and one tricycle product page) with exactly this error on
+ *      2026-12-28: an itemReviewed Product with neither field.
  *
  * Run: npm run check:product-schema   (after `npm run build`)
  * Self-test: npm run check:product-schema:selftest
@@ -48,6 +54,24 @@ const INSTOCK_MARKERS = ["InStock", "https://schema.org/InStock", "https://schem
 
 const problems = [];
 const fail = (where, msg) => problems.push(`${where} — ${msg}`);
+
+/**
+ * Google Product snippet rule: a Product node must carry at least one of
+ * review / aggregateRating (offers are forbidden here). Returns a problem
+ * string or "".
+ */
+const missingRichResultField = (product) => {
+  const hasReview =
+    product.review &&
+    (Array.isArray(product.review) ? product.review.length > 0 : typeof product.review === "object");
+  const hasAggregate =
+    product.aggregateRating &&
+    typeof product.aggregateRating === "object" &&
+    Number(product.aggregateRating.ratingValue) > 0;
+  return hasReview || hasAggregate
+    ? ""
+    : 'Product carries none of review/aggregateRating — invalid Google Product snippet item (offers are forbidden site-wide)';
+};
 
 function walk(dir) {
   const out = [];
@@ -155,6 +179,8 @@ function selfTest() {
       if (review && review.reviewRating && !review.reviewBody) {
         local.push("Product.review has a reviewRating but no reviewBody");
       }
+      const missing = missingRichResultField(product);
+      if (missing) local.push(missing);
       const brandName = product.brand && typeof product.brand === "object" ? product.brand.name : "";
       const expected = resolvedBrandIndex().get(recordIdFromUrl(product.url));
       if (expected !== undefined && brandName && brandName !== expected) {
@@ -190,6 +216,29 @@ function selfTest() {
     "rating-no-body",
     `<script type="application/ld+json">[{"@context":"https://schema.org","@type":"Product","name":"X","review":{"@type":"Review","reviewRating":{"@type":"Rating","ratingValue":8.4,"bestRating":10}}}]</script>`,
     false,
+  );
+
+  // Google Product snippet rule: a bare Product (no review, no aggregateRating,
+  // no offers) is invalid.
+  probe(
+    "bare-product",
+    `<script type="application/ld+json">[{"@context":"https://schema.org","@type":"Product","name":"X","brand":{"@type":"Brand","name":"B"},"url":"https://example.com/products/x"}]</script>`,
+    false,
+  );
+
+  // Valid under the same rule: a Product whose only rich-result field is a
+  // nested editorial Review (the unresolved-review itemReviewed shape).
+  probe(
+    "product-with-nested-review",
+    `<script type="application/ld+json">[{"@context":"https://schema.org","@type":"Review","itemReviewed":{"@type":"Product","name":"X","review":{"@type":"Review","author":{"@type":"Organization","name":"KidsTravelLab Editorial Team"},"reviewRating":{"@type":"Rating","ratingValue":8.1,"bestRating":10},"reviewBody":"A solid choice."}},"reviewRating":{"@type":"Rating","ratingValue":8.1,"bestRating":10}}]</script>`,
+    true,
+  );
+
+  // Valid: aggregateRating alone satisfies the rule.
+  probe(
+    "aggregate-rating-only",
+    `<script type="application/ld+json">[{"@context":"https://schema.org","@type":"Product","name":"X","aggregateRating":{"@type":"AggregateRating","ratingValue":4.7,"bestRating":5,"worstRating":1,"ratingCount":1598}}]</script>`,
+    true,
   );
 
   // Brand parity, tested against the resolver contract rather than a page.
@@ -243,6 +292,8 @@ function scanHtmlString(where, html) {
     if (review && review.reviewRating && !review.reviewBody) {
       fail(where, "Product.review has a reviewRating but no reviewBody — fabricated-looking rating");
     }
+    const missing = missingRichResultField(product);
+    if (missing) fail(where, missing);
     const brandName = product.brand && typeof product.brand === "object" ? product.brand.name : "";
     const recordId = recordIdFromUrl(product.url);
     const expected = resolvedBrandIndex().get(recordId);

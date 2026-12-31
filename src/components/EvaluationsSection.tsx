@@ -27,8 +27,14 @@ import { resolveProductDetailCategorySlug } from "../lib/productCategoryPaths";
 import { mergedProductFallbackHref } from "../data/mergedReviewPages";
 import { cleanVisibleSourceText } from "../lib/visibleText";
 import { credibleReviewCount } from "../lib/reviewSignal";
-import { buildReviewFaqs, reviewScoreRows, reviewOverallScore, type ReviewFaqProduct } from "../lib/reviewFaq";
+import { buildReviewFaqs, reviewScoreRows, reviewOverallScore, reviewSubjectName, type ReviewFaqProduct } from "../lib/reviewFaq";
 import { faqPageSchema, FAQ_MIN_QUESTIONS } from "../lib/productFaq";
+import {
+  buildItemReviewedEditorialReview,
+  EDITORIAL_TEAM_NAME,
+  resolveReviewReferenceProduct,
+} from "../lib/reviewProductReference";
+import { resolveProductRatingPair } from "../lib/productRating";
 
 function SafetyRadarChart({ product, evaluation, lang = "zh", isDark = false }: { product?: Product; evaluation?: Evaluation; lang: "zh" | "en", isDark?: boolean }) {
   const clampScore = (value: unknown, fallback: number) => {
@@ -1019,18 +1025,11 @@ export function buildGeneratedEvaluations(productsData: Product[]): Evaluation[]
 }
 
 export function getFrontVisibleEvaluations(evaluationsData: Evaluation[], productsData: Product[]): Evaluation[] {
-  const resolveProductByReference = (rawId?: string) => {
-    const normalized = String(rawId || "").trim().toLowerCase();
-    if (!normalized) return null;
-
-    return productsData.find((p) => {
-      const productId = String(p.id || "").trim().toLowerCase();
-      if (!productId) return false;
-      if (productId === normalized) return true;
-      const tail = productId.split("-").pop();
-      return tail === normalized;
-    }) || null;
-  };
+  // Shared review-reference resolver (src/lib/reviewProductReference.ts): the
+  // same prune-survivor / explicit-alias / category-consistency rules the
+  // prerender uses, so both renderers link the same product for a review.
+  const resolveProductByReference = (rawId?: string) =>
+    resolveReviewReferenceProduct(rawId, productsData);
 
   const isMultiEvaluation = (ev: Evaluation) => ev.type === "compare" && (ev.productIds?.length || 0) > 1;
 
@@ -1039,7 +1038,14 @@ export function getFrontVisibleEvaluations(evaluationsData: Evaluation[], produc
   const currentEvaluations = evaluationsData.filter((ev) => {
     if (ev.status !== "published" || generatedIds.has(ev.id)) return false;
     const ids = (ev.productIds && ev.productIds.length > 0 ? ev.productIds : [ev.productId]).filter(Boolean);
-    return ids.some((id) => Boolean(resolveProductByReference(String(id))));
+    if (ids.some((id) => Boolean(resolveProductByReference(String(id))))) return true;
+    // A published CMS review whose catalogue reference cannot be resolved
+    // still has a prerendered detail page when it carries a keyword slug
+    // (evaluationRoutePath in scripts/prerender-pages.ts: en → zh → slug →
+    // title, machine ids rejected). Keeping it here lets the hydrated detail
+    // view open for that URL instead of collapsing back to the hub; hub cards
+    // still require a linked product, so it never renders as a product card.
+    return Boolean(evaluationSlug(ev));
   });
 
   const singleKeysFromCurrent = new Set<string>();
@@ -1345,18 +1351,8 @@ export default function EvaluationsSection({
     setActiveTab?.("admin");
   };
 
-  const resolveProductByReference = (rawId?: string) => {
-    const normalized = String(rawId || "").trim().toLowerCase();
-    if (!normalized) return null;
-
-    return productsData.find((p) => {
-      const productId = String(p.id || "").trim().toLowerCase();
-      if (!productId) return false;
-      if (productId === normalized) return true;
-      const tail = productId.split("-").pop();
-      return tail === normalized;
-    }) || null;
-  };
+  const resolveProductByReference = (rawId?: string) =>
+    resolveReviewReferenceProduct(rawId, productsData);
 
   useEffect(() => {
     if (!selectedEvaluation) {
@@ -1375,13 +1371,20 @@ export default function EvaluationsSection({
       //     scores when the record has no stored overallScore (audit H5: 5
       //     reviews visibly printed 8.4 / 7.5 / 8.8 / 8.1 / 8.2 with no
       //     reviewRating in the node);
-      //   - itemReviewed carries the product image (the hero image when the
-      //     reference does not resolve) and the plausibility-gated
-      //     aggregateRating the product page publishes for the same record.
+      //   - itemReviewed is ALWAYS a Product node: the resolved catalogue
+      //     record with its plausibility-gated marketplace aggregateRating,
+      //     or — when the record carries no usable rating (or does not
+      //     resolve at all) — a nested editorial Review carrying the same
+      //     verdict, overall score and editorial-desk author the page shows.
+      //     Google's Product snippet rule (one of offers / review /
+      //     aggregateRating; offers forbidden site-wide) rejects a bare
+      //     Product node, which is what the four reviews in the 2026-12-28
+      //     Search Console report were flagged for;
+      //   - the image travels through the same first-party derivative rule.
       const singleScores = reviewScoreRows(selectedEvaluation.scores);
       const singleOverall = reviewOverallScore(singleScores, reviewedProduct as unknown as ReviewFaqProduct | null);
-      const reviewedRatingValue = Number((reviewedProduct as { rating?: { value?: number } } | null)?.rating?.value);
-      const reviewedRatingCount = credibleReviewCount((reviewedProduct as { reviewCount?: unknown } | null)?.reviewCount);
+      const { ratingValue: reviewedRatingValue, ratingCount: reviewedRatingCount } =
+        resolveProductRatingPair(reviewedProduct);
       const reviewedImageRaw =
         normalizeMediaUrl((reviewedProduct as { imageUrl?: string } | null)?.imageUrl) ||
         normalizeMediaUrl(selectedEvaluation.imageUrl) ||
@@ -1401,32 +1404,68 @@ export default function EvaluationsSection({
         reviewedImageRecord && reviewedImageRecord.fallback && !reviewedImageRecord.src.includes("placeholder")
           ? `${reviewedOrigin}${reviewedImageRecord.src}`
           : reviewedImageRaw;
+      const reviewedPublished =
+        String(selectedEvaluation.publishedAt || selectedEvaluation.updatedAt || "").slice(0, 10) || "2026-08-15";
+      const mergedHref = reviewedProduct ? mergedProductFallbackHref(reviewedProduct.id) : null;
+      const reviewedProductUrl =
+        reviewedProduct && !mergedHref
+          ? `${reviewedOrigin}/products/${resolveProductDetailCategorySlug(reviewedProduct as unknown as Record<string, unknown>)}/${reviewedProduct.id}`
+          : canonicalUrl;
+      const translatedProduct = reviewedProduct ? translateProduct(reviewedProduct, lang) : null;
+      const reviewedName =
+        String(translatedProduct?.name || "").trim() ||
+        reviewSubjectName(
+          { id: selectedEvaluation.id, en: selectedEvaluation.en, zh: selectedEvaluation.zh },
+          null,
+        ) ||
+        String(langModel.title || "");
+      const reviewedBrandName = reviewedProduct
+        ? resolveProductBrand(
+            reviewedProduct as unknown as Parameters<typeof resolveProductBrand>[0],
+            String(
+              (reviewedProduct as { en?: { brandText?: string } }).en?.brandText ||
+                translatedProduct?.brand ||
+                reviewedProduct.brand ||
+                "",
+            ).trim(),
+          )
+        : "";
+      const reviewedAggregateRating =
+        reviewedRatingValue && reviewedRatingCount != null
+          ? {
+              "@type": "AggregateRating",
+              ratingValue: Number(reviewedRatingValue.toFixed(2)),
+              bestRating: 5,
+              worstRating: 1,
+              ratingCount: reviewedRatingCount,
+            }
+          : null;
+      const reviewedNestedReview = reviewedAggregateRating
+        ? null
+        : buildItemReviewedEditorialReview({
+            reviewBody: langModel.verdict || langModel.title,
+            ratingValue: singleOverall,
+            url: canonicalUrl,
+            datePublished: reviewedPublished,
+          });
       const reviewSchema = {
         "@context": "https://schema.org",
         "@type": "Review",
         name: langModel.title,
-        reviewBody: langModel.verdict,
+        reviewBody: langModel.verdict || langModel.title,
         inLanguage: lang,
-        itemReviewed: reviewedProduct
-          ? {
-              "@type": "Product",
-              name: translateProduct(reviewedProduct, lang).name,
-              brand: translateProduct(reviewedProduct, lang).brand,
-              ...(reviewedImage ? { image: [reviewedImage] } : {}),
-              ...(reviewedRatingValue > 0 && reviewedRatingCount != null
-                ? {
-                    aggregateRating: {
-                      "@type": "AggregateRating",
-                      ratingValue: Number(reviewedRatingValue.toFixed(2)),
-                      bestRating: 5,
-                      worstRating: 1,
-                      ratingCount: reviewedRatingCount,
-                    },
-                  }
-                : {}),
-              url: canonicalUrl,
-            }
-          : undefined,
+        ...(reviewedPublished ? { datePublished: reviewedPublished } : {}),
+        ...(reviewedImage ? { image: [reviewedImage] } : {}),
+        author: { "@type": "Organization", name: EDITORIAL_TEAM_NAME },
+        itemReviewed: {
+          "@type": "Product",
+          name: reviewedName,
+          ...(reviewedBrandName ? { brand: { "@type": "Brand", name: reviewedBrandName } } : {}),
+          ...(reviewedImage ? { image: [reviewedImage] } : {}),
+          ...(reviewedAggregateRating ? { aggregateRating: reviewedAggregateRating } : {}),
+          ...(reviewedNestedReview ? { review: reviewedNestedReview } : {}),
+          url: reviewedProductUrl,
+        },
         ...(typeof singleOverall === "number" && singleOverall > 0
           ? {
               reviewRating: {
@@ -1472,6 +1511,23 @@ export default function EvaluationsSection({
       setSelectedReviewType(normalizedActiveReviewType);
     }
   }, [activeReviewType, selectedReviewType]);
+
+  // Hydration-probe hook (scripts/seo/hydration-probe.mjs): review detail
+  // views render a beat after the last API response on slow machines. The
+  // probe waits for this attribute instead of guessing a fixed settle time,
+  // then asserts the same content as before (so a route that never opens its
+  // detail still fails, just after the bounded wait).
+  useEffect(() => {
+    const root = document.documentElement;
+    if (selectedEvaluation) {
+      root.dataset.reviewDetail = String(selectedEvaluation.id || "1");
+    } else {
+      delete root.dataset.reviewDetail;
+    }
+    return () => {
+      delete root.dataset.reviewDetail;
+    };
+  }, [selectedEvaluation]);
 
   const handleReviewTypeSelect = (type: string) => {
     const normalizedType = normalizeReviewType(type);
@@ -1979,12 +2035,10 @@ export default function EvaluationsSection({
 
   if (selectedEvaluation && isSelectedSingle) {
     const isTargetedBikeDetail = String(selectedEvaluation.id || "").startsWith("generated_single_bike_1_");
-    const reviewedProduct =
-      resolveProductByReference(selectedEvaluation.productId) ||
-      (selectedEvaluation.productIds || [])
-        .map((id) => resolveProductByReference(String(id)))
-        .find(Boolean) ||
-      null;
+    // Same single rule as the prerender (renderEvaluationDetailPage):
+    // the review's own productId is the only reference that decides which
+    // product it tested. No productIds fallback, no token match.
+    const reviewedProduct = resolveProductByReference(selectedEvaluation.productId);
     const tEv = lang === "zh" ? selectedEvaluation.zh : selectedEvaluation.en;
     const selectedTypeLabel = isTargetedBikeDetail
       ? (lang === "zh" ? "童车评测" : "Kids Bike Reviews")

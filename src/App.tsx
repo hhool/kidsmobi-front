@@ -72,7 +72,7 @@ const PRODUCT_COMPARE_HUB_BY_SLUG: Record<string, string> = {
   "kids-bikes": "/reviews/compare/toddler-bike-parent-picks-compare",
 };
 import { evaluationSlug } from "./lib/evaluationSlug";
-import { credibleReviewCount } from "./lib/reviewSignal";
+import { resolveProductRatingPair } from "./lib/productRating";
 import { evaluationRouteSegment } from "./lib/evaluationSlug";
 import { loadBatchProducts } from "./lib/loadBatchProducts";
 import { loadDefaultProductsData } from "./lib/defaultProductsLoader";
@@ -3030,12 +3030,16 @@ export default function App() {
         // Only emit aggregateRating when the count survives the plausibility
         // gate: a fabricated-looking ratingCount is a structured-data
         // violation and is worse than having no rich result at all.
-        const reviewCount = credibleReviewCount(selectedProduct.reviewCount);
-        if (Number(selectedProduct.rating?.value) > 0 && reviewCount != null) {
+        // Rating + count come from the shared resolver (top-level fields,
+        // else Product_Specifications.Item_Details "Rating"/"Review Count")
+        // — the same pair the prerender and the visible product chip use.
+        const { ratingValue: schemaRatingValue, ratingCount: schemaRatingCount } =
+          resolveProductRatingPair(selectedProduct);
+        if (schemaRatingValue && schemaRatingCount != null) {
           productSchema.aggregateRating = {
             "@type": "AggregateRating",
-            ratingValue: Math.round(Number(selectedProduct.rating!.value) * 10) / 10,
-            reviewCount,
+            ratingValue: Number(schemaRatingValue.toFixed(2)),
+            reviewCount: schemaRatingCount,
             bestRating: 5,
             worstRating: 1,
           };

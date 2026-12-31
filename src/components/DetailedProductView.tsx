@@ -27,6 +27,8 @@ import { getSpecFieldLabel, normalizeSpecDisplayValue, toSpecKey } from "../lib/
 import { buildProductFaqsFromDisplayFields } from "../lib/productFaq";
 import { resolveProductAgeRange } from "../lib/productAgeRange";
 import { resolveProductBrand } from "../lib/productBrand";
+import { resolveProductRatingValue, resolveProductReviewCount } from "../lib/productRating";
+import { credibleReviewCount } from "../lib/reviewSignal";
 import { cmsCacheBustedUrl } from "../lib/cmsD1Service";
 import ProductCarousel from "./ProductCarousel";
 import Breadcrumbs from "./Breadcrumbs";
@@ -1304,6 +1306,13 @@ export default function DetailedProductView({
 
   const scoresA = getProductScores(product);
   const overallScoreDisplay = formatScoreDisplay(displayProduct.overallScore, "overall");
+  // Marketplace star rating + review count, resolved the same way the
+  // prerendered product chip and the Product JSON-LD resolve them (top-level
+  // fields, else Product_Specifications.Item_Details "Rating"/"Review Count").
+  // Printed as a visible chip so the aggregateRating marked up in structured
+  // data is always shown on the page.
+  const productRatingValue = resolveProductRatingValue(product);
+  const productRatingCount = credibleReviewCount(resolveProductReviewCount(product));
 
   const radarData = lang === "en" ? [
     { subject: "Safety", scoreA: scoresA.safety, key: "safety" },
@@ -1472,6 +1481,21 @@ export default function DetailedProductView({
              <span className="text-[10px] text-slate-600 font-bold block uppercase mb-1">{lang === "en" ? "Overall Score" : "综合评分"}</span>
              <strong className="text-2xl font-black text-orange-500">{overallScoreDisplay}</strong>
           </div>
+          {productRatingValue ? (
+            <div className="bg-slate-50 px-4 py-3 rounded-2xl border border-slate-100 text-center">
+              <span className="text-[10px] text-slate-600 font-bold block uppercase mb-1">
+                {lang === "en" ? "Marketplace Rating" : "市场评分"}
+              </span>
+              <strong className="text-sm font-black text-slate-800 whitespace-nowrap">
+                ★ {productRatingValue.toFixed(1)}/5
+                {productRatingCount ? (
+                  <span className="block text-[10px] font-bold text-slate-500">
+                    {productRatingCount.toLocaleString("en-US")} {lang === "en" ? "ratings" : "条评分"}
+                  </span>
+                ) : null}
+              </strong>
+            </div>
+          ) : null}
           {amazonUrl ? (
             <a
               href={amazonUrl}

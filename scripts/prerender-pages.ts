@@ -280,8 +280,14 @@ import { applyBrandSuffix } from "../src/lib/documentTitle";
 import type { CMSSettings } from "../src/types";
 import { buildProductDetailKeywords, resolveRouteKeywords, CATEGORY_TDK_MAP } from "../src/lib/pageKeywords";
 import { buildProductFaqsFromDisplayFields, faqPageSchema, FAQ_MIN_QUESTIONS, type ProductFaq } from "../src/lib/productFaq";
-import { buildReviewFaqs, reviewScoreRows, reviewOverallScore as reviewFaqOverallScore } from "../src/lib/reviewFaq";
+import { buildReviewFaqs, reviewScoreRows, reviewOverallScore as reviewFaqOverallScore, reviewSubjectName } from "../src/lib/reviewFaq";
+import {
+  buildItemReviewedEditorialReview,
+  EDITORIAL_TEAM_NAME,
+  resolveReviewReferenceProduct,
+} from "../src/lib/reviewProductReference";
 import { articleFaqSchema, extractArticleFaq } from "../src/lib/articleFaq";
+import { resolveProductRatingValue, resolveProductReviewCount } from "../src/lib/productRating";
 import { resolveProductAgeRange } from "../src/lib/productAgeRange";
 import { resolveProductBrand } from "../src/lib/productBrand";
 import { ABOUT_FAQS, GUIDES_FAQS, NEWS_FAQS, REVIEWS_FAQS, type PageFaq } from "../src/lib/pageFaq";
@@ -2734,24 +2740,16 @@ function renderNewsDetailPage(
  * Resolves a CMS product for an evaluation reference. Mirrors the runtime
  * matcher in EvaluationsSection: exact id match first, then ASIN tail match
  * (e.g. evaluation productId "stroller-b07jr8ty2q" matches product id
- * "stroller-b07jr8ty2q" or a tail ASIN collision).
+ * "stroller-b07jr8ty2q" or a tail ASIN collision), and follows the shared
+ * review-reference resolver (prune survivors + explicit aliases) so the
+ * review's linked product, FAQ facts and itemReviewed agree.
  */
 function resolvePrerenderProduct(
   rawId: string | undefined,
   productMap: Map<string, CmsProductLite>,
 ): CmsProductLite | null {
-  const normalized = String(rawId || "").trim().toLowerCase();
-  if (!normalized) return null;
-  const exact = productMap.get(normalized);
-  if (exact) return exact;
-  const tail = normalized.split("-").pop();
-  if (tail) {
-    for (const product of productMap.values()) {
-      const productId = String(product.id || "").trim().toLowerCase();
-      if (productId && productId.split("-").pop() === tail) return product;
-    }
-  }
-  return null;
+  if (!productMap.size) return null;
+  return resolveReviewReferenceProduct(rawId, productMap.values());
 }
 
 function renderEvaluationDetailPage(
@@ -2785,12 +2783,14 @@ function renderEvaluationDetailPage(
       ? (item.productIds || []).map((rawId) => resolvePrerenderProduct(String(rawId), productMap))
       : [resolvePrerenderProduct(item.productId, productMap)]
   ).filter((p): p is CmsProductLite => Boolean(p));
-  // Fallback when the evaluation's productId reference cannot be resolved:
-  // token-match the review text against the product catalog (same shared
-  // matcher the guides/news pages use) instead of emitting zero links.
-  const fallbackProducts = testedProducts.length
-    ? []
-    : matchProductsForText(
+  // Comparisons with no resolvable productIds keep the token-match fallback so
+  // the page still links the products it compares. Single reviews do NOT: a
+  // token match on "WEIZE helmet" / "Graco TurboBooster" surfaced a different
+  // product (a BMX bike / an Extend2Fit seat) as "Tested Product" and fed its
+  // age range into the FAQ. When the catalogue has no record, the honest
+  // output is no product link and no product-derived FAQ fact.
+  const fallbackProducts = isCompare && !testedProducts.length
+    ? matchProductsForText(
         `${title} ${verdict}`,
         productMap.size
           ? Array.from(productMap.values()).map((product) => ({
@@ -2800,15 +2800,17 @@ function renderEvaluationDetailPage(
               category: product.category,
             }))
           : [],
-        isCompare ? 3 : 1,
-      );
+        3,
+      )
+    : [];
   const linkedProducts = testedProducts.length ? testedProducts : fallbackProducts;
-  // The reviewed product record, resolved the same way the tested-products
-  // block resolves it, feeds the review FAQ (age / price / rated load) and the
-  // overall score shown beside the dimension scores.
+  // The reviewed product record feeds the review FAQ (age / price / rated
+  // load), the overall score shown beside the dimension scores, and the
+  // itemReviewed Product node. Resolved from the review's own reference ONLY:
+  // never from the token-match fallback, so a wrong match cannot leak facts.
   const reviewSubjectProduct = isCompare
     ? null
-    : resolvePrerenderProduct(item.productId, productMap) || linkedProducts[0] || null;
+    : resolvePrerenderProduct(item.productId, productMap);
   // Scores table and FAQ belong to single-product reviews only: a comparison
   // page's score field describes several products, and a "is X worth buying"
   // question would name only the first of them.
@@ -2856,11 +2858,11 @@ function renderEvaluationDetailPage(
           datePublished: published,
           dateModified: pickText(item.updatedAt, item.publishedAt).slice(0, 10) || published,
           ...(image ? { image: [image] } : {}),
-          author: { "@type": "Organization", name: "BalanceBikeToddler Editorial Team" },
+          author: { "@type": "Organization", name: EDITORIAL_TEAM_NAME },
           mainEntityOfPage: url,
           url,
           itemReviewed: (() => {
-            const product = resolvePrerenderProduct(item.productId, productMap);
+            const product = reviewSubjectProduct;
             // Image: the catalogue record's own image travels through the same
             // responsive rewrite every page image gets. When the evaluation
             // references no resolvable catalogue row (5 reviews: the two
@@ -2894,7 +2896,18 @@ function renderEvaluationDetailPage(
                   pickText(product.en?.brandText, product.brand),
                 )
               : "";
-            const reviewedName = String(product?.name || "").trim() || title;
+            // The product the review is about, named the same way the visible
+            // FAQ and score label name it (reviewSubjectName: override names,
+            // product name, else title). Without a catalogue record the old
+            // fallback used the raw page title, which kept the trailing
+            // "Review" ("WEIZE Kids Bikes Helmet Review").
+            const reviewedName =
+              String(product?.name || "").trim() ||
+              reviewSubjectName(
+                item as unknown as Parameters<typeof reviewSubjectName>[0],
+                null,
+              ) ||
+              title;
             // Marketplace rating: only when the resolved record carries a
             // rating AND a review count that survives the plausibility gate —
             // the identical rule the product page uses (productRatingValue +
@@ -2903,30 +2916,43 @@ function renderEvaluationDetailPage(
             // product's page; where the count is missing or implausible (audit
             // H3 13 rows, 36 no-score rows) we emit nothing rather than a
             // fabricated ratingCount.
-            const ratingRaw = product?.rating;
-            const ratingValue =
-              ratingRaw && typeof ratingRaw === "object" && typeof ratingRaw.value === "number"
-                ? ratingRaw.value
-                : typeof ratingRaw === "number"
-                  ? ratingRaw
-                  : null;
-            const ratingCount = product ? credibleReviewCount(product.reviewCount) : null;
+            const ratingValue = product ? resolveProductRatingValue(product) : null;
+            const ratingCount = product
+              ? credibleReviewCount(resolveProductReviewCount(product))
+              : null;
+            const aggregateRating = ratingValue && ratingCount
+              ? {
+                  "@type": "AggregateRating",
+                  ratingValue: Number(ratingValue.toFixed(2)),
+                  bestRating: 5,
+                  worstRating: 1,
+                  ratingCount,
+                }
+              : null;
+            // Google's Product snippet rule: a Product node must carry at least
+            // one of offers / review / aggregateRating, and offers are forbidden
+            // site-wide. When the catalogue record has no usable marketplace
+            // rating (TurboBooster: no record; WEIZE helmet: the only helmet row
+            // is a different product), the Product carries a nested editorial
+            // review instead — the same verdict, 10-point overall score and
+            // editorial-desk author the page visibly shows and the outer Review
+            // repeats. No rating is invented.
+            const itemReviewedReview =
+              aggregateRating
+                ? null
+                : buildItemReviewedEditorialReview({
+                    reviewBody: verdict || title,
+                    ratingValue: reviewOverall,
+                    url,
+                    datePublished: published,
+                  });
             return {
               "@type": "Product",
               name: reviewedName,
               ...(brandName ? { brand: { "@type": "Brand", name: brandName } } : {}),
               ...(productImage ? { image: [productImage] } : {}),
-              ...(ratingValue && ratingCount
-                ? {
-                    aggregateRating: {
-                      "@type": "AggregateRating",
-                      ratingValue: Number(ratingValue.toFixed(2)),
-                      bestRating: 5,
-                      worstRating: 1,
-                      ratingCount,
-                    },
-                  }
-                : {}),
+              ...(aggregateRating ? { aggregateRating } : {}),
+              ...(itemReviewedReview ? { review: itemReviewedReview } : {}),
               // A merged product's detail URL 301s to this review. Pointing
               // itemReviewed at it would publish a self-referential 301 in
               // structured data, so keep the canonical review URL here.
@@ -9217,10 +9243,15 @@ function productDescriptionParagraphs(product: CmsProductFull): string[] {
 }
 
 function productRatingValue(product: CmsProductFull): number | null {
-  const rating = product.rating;
-  if (rating && typeof rating === "object" && typeof rating.value === "number") return rating.value;
-  if (typeof rating === "number") return rating;
-  return null;
+  // Shared resolver: top-level rating first, else the explicit
+  // Product_Specifications.Item_Details "Rating" field (one tricycle listing
+  // carries 4.7 / 1,598 only there). The same helper feeds the SPA product
+  // schema and the visible chip, so all three quote one number.
+  return resolveProductRatingValue(product);
+}
+
+function productReviewCountValue(product: CmsProductFull): number | null {
+  return credibleReviewCount(resolveProductReviewCount(product));
 }
 
 function productPriceValue(product: CmsProductFull): string | null {
@@ -9492,7 +9523,10 @@ function renderProductDetailPage(
       : image;
   const editorialScore = Number(product.overallScore);
   const ratingValue = productRatingValue(product);
-  const reviewCount = credibleReviewCount(product.reviewCount);
+  const reviewCount = productReviewCountValue(product);
+  // A listing whose raw reviewCount existed but failed the plausibility gate
+  // is logged here; a listing whose count was derived from Item_Details goes
+  // through the same gate silently (tricycle: 1,598 — credible).
   if (Number(product.reviewCount) > 0 && reviewCount == null) {
     suppressedReviewCounts.push(`${id} (${Number(product.reviewCount).toLocaleString("en-US")})`);
   }
