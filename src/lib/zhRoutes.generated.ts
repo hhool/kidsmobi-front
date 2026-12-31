@@ -153,10 +153,21 @@ export const ZH_ROUTE_PATHS: readonly string[] = [
   "/zh/news/science/choosing-and-using-child-safety-seats",
 ];
 
-const ZH_ROUTE_SET: ReadonlySet<string> = new Set(ZH_ROUTE_PATHS);
-
 /** Trailing-slash-insensitive, so /zh/guides/ and /zh/guides both match. */
 const normalizeRoute = (path: string): string => (String(path || "").replace(/\/+$/, "") || "/");
+
+// The SET is built from the NORMALIZED form, not the raw list. Five entries
+// (the zh guides category hubs /zh/guides/<category>/) legitimately carry a
+// trailing slash because that is their canonical URL — and the prerender
+// writes them that way. Building the set from the raw strings left those five
+// unreachable: normalizeRoute() stripped the slash off every lookup while the
+// set still held "/zh/guides/stroller/" verbatim. hasGeneratedZhRoute() then
+// answered false for a route the site had actually built, hasZhVariant() fell
+// to the soft-404 branch, and the SPA rewrote an indexable Chinese hub to
+// "页面未找到" + noindex,nofollow on hydration — the exact failure that the
+// prerender comment predicted and that the manifest membership was supposed
+// to prevent (caught 2027-01-01 by the live hydration probe).
+const ZH_ROUTE_SET: ReadonlySet<string> = new Set(ZH_ROUTE_PATHS.map(normalizeRoute));
 
 /**
  * True when the site ships a Chinese edition of this exact path.

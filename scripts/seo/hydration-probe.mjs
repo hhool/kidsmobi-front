@@ -203,11 +203,20 @@ const ROUTES = [
   //   - /guides/kids-electric-car/beginner/ : the other thin sample (3).
   '/guides/kids-electric-car/beginner/',
   '/guides/kids-scooter/scenario/',
-  // 2026-12-31 audit M4: the five Chinese category hubs. Sampled two: one with
-  // a full deck (stroller, 9 zh articles at /zh/guides/<topic>/<slug>) and one
-  // whose zh cards all exist but whose EN composite is thin (balance-bike).
+  // 2026-12-31 audit M4: the five Chinese category hubs. All five are probed:
+  // one with a full deck (stroller, 9 zh articles at /zh/guides/<topic>/<slug>)
+  // and one whose zh cards all exist but whose EN composite is thin
+  // (balance-bike), plus the other three. A 2027-01-01 live probe caught that
+  // only the first two were covered and that both failed — the generated zh
+  // manifest stored these entries with a trailing slash while the lookup
+  // normalized the slash away, so hasZhVariant() answered false and the SPA
+  // rewrote an indexable hub to "页面未找到" + noindex,nofollow. Adding the
+  // remaining three is what keeps that hole closed.
   '/zh/guides/stroller/',
   '/zh/guides/balance-bike/',
+  '/zh/guides/kids-bikes/',
+  '/zh/guides/kids-electric-car/',
+  '/zh/guides/kids-scooter/',
   '/zh/guides/best/best-balance-bike-for-2-year-olds',
   // Batch 4 articles — the newest prerendered detail pages, one per category,
   // each carrying a Chinese edition and a cover from the tight scooter budget.

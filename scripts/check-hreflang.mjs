@@ -28,8 +28,9 @@
  *
  * Run: npm run check:hreflang   (after `npm run build`)
  */
-import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync, writeFileSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
 
 const DIST = resolve(process.env.CHECK_HREFLANG_ROOT || "dist");
 // Follow the deployment origin so the guard stays valid across a domain migration.
@@ -218,6 +219,51 @@ if (!existsSync(manifestFile)) {
   for (const route of listed) {
     if (!builtSet.has(route)) {
       fail("zh-routes", `src/lib/zhRoutes.generated.ts lists ${route} but no such Chinese edition was built — the SPA would advertise a 404`);
+    }
+  }
+
+  // Membership in the LIST is not the property the SPA depends on — the SET
+  // lookup is. hasGeneratedZhRoute() answers via ZH_ROUTE_SET.has(normalizeRoute(path)),
+  // and until 2027-01-01 the module built that set from the raw list while the
+  // lookup stripped the trailing slash. The five zh category hubs are listed
+  // WITH a trailing slash (that is their canonical URL), so the set held
+  // "/zh/guides/stroller/" and every lookup asked for "/zh/guides/stroller":
+  // hasZhVariant() said false for a page the site had built, the SPA rewrote
+  // it to "页面未找到" + noindex,nofollow on hydration, and this guard stayed
+  // green because both sides contained the same strings. So run the real
+  // function over the real list, both with and without the slash, and assert
+  // hasZhVariant() agrees — that is the exact call App.tsx makes at the route
+  // gate (src/App.tsx "if (langPrefix && !hasZhVariant(routePath))").
+  if (listed.size) {
+    const lookupScript = `
+import { hasGeneratedZhRoute } from ${JSON.stringify(resolve(process.cwd(), "src/lib/zhRoutes.generated.ts"))};
+import { hasZhVariant } from ${JSON.stringify(resolve(process.cwd(), "src/lib/languageRoutes.ts"))};
+const routes = JSON.parse(process.argv[2]);
+const broken = [];
+for (const route of routes) {
+  const bare = route.replace(/\\/+$/, "");
+  if (!hasGeneratedZhRoute(route) || !hasGeneratedZhRoute(bare)) broken.push(route + " (hasGeneratedZhRoute false for itself or its slashless form)");
+  else if (!hasZhVariant(route)) broken.push(route + " (hasZhVariant false on the /zh path)");
+  else if (!hasZhVariant(bare.replace(/^\\/zh/, ""))) broken.push(route + " (hasZhVariant false on the English counterpart)");
+}
+console.log(JSON.stringify(broken));
+`;
+    const lookupFile = resolve(process.cwd(), "scripts", ".tmp-hreflang-lookup.mts");
+    writeFileSync(lookupFile, lookupScript);
+    try {
+      const raw = execFileSync("npx", ["tsx", lookupFile, JSON.stringify([...listed])], {
+        cwd: process.cwd(),
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      const broken = JSON.parse(raw.trim().split("\n").pop() || "[]");
+      for (const entry of broken) {
+        fail("zh-routes", `listed in zhRoutes.generated.ts but unreachable through its own lookup: ${entry}`);
+      }
+    } catch (error) {
+      fail("zh-routes", `could not run the generated-route lookup (${String(error.message || error).slice(0, 120)})`);
+    } finally {
+      try { unlinkSync(lookupFile); } catch {}
     }
   }
 }
