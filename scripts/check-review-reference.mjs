@@ -51,6 +51,29 @@ expect("unknown reference stays unresolved", turb === null, "got " + (turb && tu
 const helmet = resolveReviewReferenceProduct("kids_pull_along_wagons-B00L5LDWP8", products);
 expect("category-inconsistent record rejected", !helmet || !/electric_vehicles-b07cjv1975/i.test(String(helmet.id)), "got " + (helmet && helmet.id));
 
+// 5. A retired prune duplicate must lose to the survivor even when the list
+//    still carries it. The SPA merges the pre-prune modelsDataShards fallback
+//    into productsData, so the retired Mompush colourway
+//    (stroller-b0b7nl6kwn, $179.99 / 40 lb) sits next to its survivor
+//    (stroller-b0b7mfs2w4, $189.99 / 0-36 months). Exact-match-first then
+//    returned the retired row, and the hydrated FAQ disagreed with the
+//    prerendered FAQPage (caught by the CI hydration probe 2027-01-01).
+const retiredMompush = { id: "stroller-b0b7nl6kwn", name: "Mompush Lithe V2", categoryId: "stroller", price: 179.99 };
+const mompush = resolveReviewReferenceProduct("stroller-b0b7nl6kwn", [retiredMompush, ...products]);
+expect(
+  "retired prune duplicate never returned",
+  mompush && mompush.id === "stroller-b0b7mfs2w4",
+  "got " + (mompush && mompush.id)
+);
+
+// 6. Same rule for the Evenflo variant pair: the prune key stroller-b08316hk9p
+//    is retired, so the survivor wins no matter which duplicate rows exist.
+expect(
+  "Evenflo survivor still wins with both duplicates present",
+  (() => { const r = resolveReviewReferenceProduct("stroller-b08316hk9p", [workerDup, ...products]); return r && r.id === "stroller-b08316k3lg"; })(),
+  "got " + (resolveReviewReferenceProduct("stroller-b08316hk9p", [workerDup, ...products]) || {}).id
+);
+
 console.log(JSON.stringify({ ok: failures.length === 0, failures }, null, 2));
 process.exit(failures.length === 0 ? 0 : 1);
 `;

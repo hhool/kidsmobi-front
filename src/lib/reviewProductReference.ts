@@ -69,6 +69,28 @@ function pruneSurvivors(): DuplicateMap[] {
 }
 
 /**
+ * Every id the prune plans retired. Written as the prune-key side, lowercased.
+ *
+ * These listings are not part of the published catalogue any more: they were
+ * 301'd into a surviving listing and the prerender's product map (built from
+ * the CMS snapshot) does not contain them. The SPA, however, still merges the
+ * static `modelsDataShards` fallback into productsData, and those shards were
+ * generated before the prune — so the retired rows are present in the browser
+ * and an exact-id lookup can land on one of them. That is what split the
+ * hydrated Mompush review (`stroller-b0b7nl6kwn`, $179.99, 40 lb) from its
+ * prerendered HTML (`stroller-b0b7mfs2w4`, $189.99, 0-36 months) and made the
+ * visible FAQ disagree with the FAQPage schema. A retired id must never be
+ * returned as the reviewed product; the survivor it maps to is the record.
+ */
+function retiredPruneIds(): Set<string> {
+  const out = new Set<string>();
+  for (const map of pruneSurvivors()) {
+    for (const duplicateId of Object.keys(map)) out.add(normalizeRef(duplicateId));
+  }
+  return out;
+}
+
+/**
  * Ordered catalogue ids a review reference stands for:
  * the reference itself, then any prune survivor / explicit alias (matched by
  * full id or bare ASIN tail).
@@ -155,10 +177,14 @@ export function resolveReviewReferenceProduct<
   const candidates = reviewReferenceCandidates(rawId);
   if (!candidates.length) return null;
 
+  const retired = retiredPruneIds();
   const index: Array<{ id: string; item: T }> = [];
   for (const item of products) {
     const id = normalizeRef(item?.id);
-    if (id && isCategoryConsistentReferenceProduct(item)) index.push({ id, item });
+    // A retired duplicate is skipped even when a fallback data source still
+    // carries it — the review's reference to it resolves via the survivor
+    // candidate reviewReferenceCandidates() already appended.
+    if (id && !retired.has(id) && isCategoryConsistentReferenceProduct(item)) index.push({ id, item });
   }
   if (!index.length) return null;
 
