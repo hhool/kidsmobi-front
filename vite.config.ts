@@ -49,6 +49,24 @@ export default defineConfig(() => {
       rollupOptions: {
         output: {
           manualChunks(id) {
+            // Heavy deterministic lookup tables used by the entry shell are
+            // split out of index-*.js so mobile parses several smaller modules
+            // instead of one 1.4 MB bundle (TTI long-task reduction).
+            if (id.includes('/src/lib/responsiveImages.generated')) {
+              return 'image-map-data';
+            }
+            if (id.includes('/src/data/recallData.generated')) {
+              return 'recall-data';
+            }
+            if (id.includes('/src/data/strollerData.generated')) {
+              return 'stroller-data';
+            }
+            if (id.includes('/src/lib/productHubContent') || id.includes('/src/data/categoryGuides') || id.includes('/src/lib/hubGuideLinks') || id.includes('/src/data/guideClusterData.generated') || id.includes('/src/data/guideArticleCategories.generated')) {
+              return 'hub-data';
+            }
+            if (id.includes('/src/lib/pageKeywords') || id.includes('/src/lib/referenceCluster') || id.includes('/src/data/kidsBikeRecalls')) {
+              return 'seo-keywords-data';
+            }
             if (id.includes('/src/config/pageCopy')) {
               return 'copy-data';
             }

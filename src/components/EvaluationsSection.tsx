@@ -1981,6 +1981,23 @@ export default function EvaluationsSection({
   const isSelectedSingle = selectedEvaluation && 
     (selectedEvaluation.type !== "compare" || !selectedEvaluation.productIds || selectedEvaluation.productIds.length <= 1);
 
+  // A review detail route is known synchronously from the URL, but its
+  // evaluation record arrives with the CMS list. Rendering the full reviews
+  // hub in the meantime produces a hub -> detail geometry swap (desktop CLS
+  // 0.0378 on graco) and lets the first-paint cover reveal on the wrong view.
+  // Hold a route-shaped skeleton instead: aria-busy/data-route-fallback are
+  // the structural signals firstPaint.ts already waits on.
+  if (activeEvaluationId && !selectedEvaluation) {
+    return (
+      <div data-route-fallback aria-busy="true" aria-live="polite"
+           className="max-w-6xl mx-auto space-y-8 text-left">
+        <div className="h-5 w-64 rounded-lg bg-slate-200" />
+        <div className="h-[360px] rounded-[48px] bg-slate-900/90" />
+        <div className="h-[360px] rounded-[48px] bg-white" />
+      </div>
+    );
+  }
+
   if (selectedEvaluation && isSelectedSingle) {
     const isTargetedBikeDetail = String(selectedEvaluation.id || "").startsWith("generated_single_bike_1_");
     // Same single rule as the prerender (renderEvaluationDetailPage):
