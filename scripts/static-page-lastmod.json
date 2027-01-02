@@ -1,7 +1,7 @@
 [
   {
     "route": "/kids-bike-recalls/",
-    "lastmod": "2026-12-02",
+    "lastmod": "2027-01-02",
     "sources": [
       "src/data/kidsBikeRecalls.ts",
       "src/components/KidsBikeRecalls.tsx"

@@ -46,15 +46,39 @@ const RETIRED_GUIDE_SLUGS = new Set(["balance-bike-stability"]);
 const hasZhBody = (guide) =>
   Boolean(String(guide?.zh?.title || "").trim() && String(guide?.zh?.content || "").trim());
 
+const CATEGORY_SLUGS = {
+  stroller: "stroller",
+  balance: "balance-bike",
+  bicycle: "kids-bikes",
+  scooter: "kids-scooter",
+  electric_car: "kids-electric-car",
+};
+const CATEGORY_LABELS_ZH = {
+  stroller: "婴儿推车",
+  balance: "平衡车",
+  bicycle: "儿童自行车",
+  scooter: "儿童滑板车",
+  electric_car: "儿童电动车",
+};
+
 const entries = guides
   .filter((guide) => hasZhBody(guide) && !RETIRED_GUIDE_SLUGS.has(String(guide.slug || "").trim()))
   .map((guide) => {
     const topic = String(guide.taxonomy?.topicCategory || guide.category || "beginner").trim() || "beginner";
     const slug = String(guide.slug || "").trim() || slugify(guide.en?.title || guide.zh?.title || guide.id);
+    const category = String(guide.taxonomy?.productCategory || "").trim();
+    const hubSlug = CATEGORY_SLUGS[category];
     return {
       href: `/zh/guides/${topic}/${slug}`,
       title: String(guide.zh.title).trim(),
       topic,
+      // Category hub inlink (2027-01-02 audit P0 #27): every zh guide links
+      // to its own zh category hub, so the five hubs are not discovered only
+      // from /zh/guides.
+      ...(hubSlug ? {
+        categoryHub: `/zh/guides/${hubSlug}/`,
+        categoryHubTitle: `${CATEGORY_LABELS_ZH[category]}中文选购指南`,
+      } : {}),
     };
   })
   .filter((entry) => entry.title)
@@ -83,10 +107,13 @@ export interface ZhGuideRelatedEntry {
   title: string;
   /** Topic axis used to group siblings. */
   topic: string;
+  /** Optional Chinese category hub this article belongs to. */
+  categoryHub?: string;
+  categoryHubTitle?: string;
 }
 
 export const ZH_GUIDE_RELATED: readonly ZhGuideRelatedEntry[] = [
-${entries.map((e) => `  { href: ${JSON.stringify(e.href)}, title: ${JSON.stringify(e.title)}, topic: ${JSON.stringify(e.topic)} },`).join("\n")}
+${entries.map((e) => `  { href: ${JSON.stringify(e.href)}, title: ${JSON.stringify(e.title)}, topic: ${JSON.stringify(e.topic)}${e.categoryHub ? `, categoryHub: ${JSON.stringify(e.categoryHub)}, categoryHubTitle: ${JSON.stringify(e.categoryHubTitle)}` : ""} },`).join("\n")}
 ];
 `;
 

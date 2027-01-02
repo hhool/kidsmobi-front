@@ -60,7 +60,7 @@ import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { registerLazyResolver } from "../lib/lazySection";
-import { applyResponsiveImagesToHtml } from "../lib/responsiveImages";
+import { applyResponsiveImagesToHtml, replaceLegacyMediaUrls } from "../lib/responsiveImages";
 import { sanitizeUnsupportedClaims } from "../lib/unsupportedClaims";
 
 /**
@@ -231,8 +231,8 @@ async function render(): Promise<void> {
   //                                 document has no SPA to take over from,
   //                                 and the cover would sit on top of a page
   //                                 that is already final.
-  const processed = collapseHeroCarousel(
-    applyResponsiveImagesToHtml(sanitizeUnsupportedClaims(markup)),
+  const processed = replaceLegacyMediaUrls(
+    collapseHeroCarousel(applyResponsiveImagesToHtml(sanitizeUnsupportedClaims(markup))),
   );
   process.stdout.write(processed);
 }

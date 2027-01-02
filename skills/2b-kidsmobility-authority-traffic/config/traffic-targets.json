@@ -1,0 +1,105 @@
+{
+  "version": "2026-12-29",
+  "site": "kidstravellab.com",
+  "property": "sc-domain:kidstravellab.com",
+  "baseline": {
+    "end": "2026-12-27",
+    "w1_property_daily": {
+      "window": "2026-12-21→2026-12-27",
+      "observed_days": 6,
+      "impressions": 84,
+      "clicks": 0
+    },
+    "w0_property_daily": {
+      "window": "2026-12-14→2026-12-20",
+      "impressions": 109,
+      "clicks": 3
+    },
+    "c28_property_daily": {
+      "impressions": 4017,
+      "clicks": 37
+    },
+    "w1_query": {
+      "impressions": 33,
+      "clicks": 0,
+      "b2b_impressions": 0,
+      "b2b_clicks": 0
+    },
+    "c28_query": {
+      "impressions": 1991,
+      "clicks": 22,
+      "b2b_impressions": 84,
+      "b2b_clicks": 3,
+      "b2b_share": 0.0422
+    },
+    "consistency_blocking": 17
+  },
+  "metric_contract": {
+    "exposure_source": "daily (property-level, GSC date dimension)",
+    "click_source": "daily (property-level clicks)",
+    "b2b_share_source": "query dimension only (w1_query / c28_query)",
+    "windows_non_additive": true,
+    "stage_judgment": "consistency blockers + weekly property impressions + B2B query share; clicks are the goal KPI evaluated only when sample_size_guard is met",
+    "sample_size_guard": {
+      "min_weekly_impressions_for_click_verdict": 300,
+      "reason": "At 9-27 imp/day and CTR 1%-2%, a 0-click week has 4%-21% probability and no statistical power (2026-12-23 decision)."
+    },
+    "dimension_note": "query-dimension totals are below property totals (privacy threshold); page-dimension totals exceed property totals (multi-URL attribution). Never compare across dimensions or sum windows."
+  },
+  "phases": [
+    {
+      "id": "P0",
+      "name": "止血与基线",
+      "entry": "当前（一致性阻断 17）",
+      "weekly_property_impressions_min": 150,
+      "weekly_property_clicks_min": 1,
+      "weekly_b2b_query_impressions_min": 10,
+      "weekly_b2b_share_min": 0.0,
+      "click_verdict_eligible": false,
+      "exit_condition": "工作流 5 一致性阻断归零",
+      "note": "阻断归零前曝光/点击目标仅作观测，禁止发布新榜单与外链触达"
+    },
+    {
+      "id": "P1",
+      "name": "抓取与索引修复",
+      "entry": "一致性阻断归零后",
+      "weekly_property_impressions_min": 300,
+      "weekly_property_clicks_min": 3,
+      "weekly_b2b_query_impressions_min": 20,
+      "weekly_b2b_share_min": 0.05,
+      "click_verdict_eligible": true,
+      "exit_condition": "核心改动页重抓率 ≥80% 且连续 2 期曝光达标",
+      "note": "零内容改动；300/周沿用 2026-12-23 定案门槛；CTR 1% 对应 3 点击/周"
+    },
+    {
+      "id": "P2",
+      "name": "意图对齐",
+      "entry": "P1 退出后",
+      "weekly_property_impressions_min": 600,
+      "weekly_property_clicks_min": 6,
+      "weekly_b2b_query_impressions_min": 60,
+      "weekly_b2b_share_min": 0.10,
+      "click_verdict_eligible": true,
+      "exit_condition": "连续 2 期曝光与点击达标",
+      "note": "每周期 1 页 1 处；仅用实际有 imp 的 B/C 类 query，不改 A1 直答词标题"
+    },
+    {
+      "id": "P3",
+      "name": "数据资产与 GEO",
+      "entry": "P2 退出后",
+      "weekly_property_impressions_min": 1200,
+      "weekly_property_clicks_min": 12,
+      "weekly_b2b_query_impressions_min": 150,
+      "weekly_b2b_share_min": 0.125,
+      "click_verdict_eligible": true,
+      "exit_condition": "稳定达标（月点击 ≥48）",
+      "note": "季度基准报告与行业触达仅在阻断=0 且 2B imp 连续两期上升后启动"
+    }
+  ],
+  "red_lines": [
+    "禁止把公开规格汇总包装成自有实验室实测结果",
+    "禁止在一致性阻断 >0 时上线新榜单或发送媒体触达邮件",
+    "禁止编造未经标准原文或公开召回记录核实的数值阈值",
+    "ADC 或代理不可用时如实报「无法读取 GSC 数据」，绝不写成 0 展示 / 0 点击"
+  ]
+}

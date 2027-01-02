@@ -49,12 +49,18 @@ function Heading({
   title: string;
   lead?: string;
 }) {
+  // The section label IS the section heading. It used to be a <div>, which
+  // left every card <h3> below it with no <h2> in between — Lighthouse
+  // heading-order failed on the balance-notice card (audit 2027-01-02).
+  // <h2> with the same classes renders identically (the CSS reset makes
+  // headings inherit size/weight). The orange is darkened to orange-700 —
+  // #c2410c on white is 5.2:1, the old orange-500 was 2.9:1.
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-orange-500">
+      <h2 className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-orange-700">
         <Icon className="w-3.5 h-3.5" />
         {title}
-      </div>
+      </h2>
       {lead ? <p className="text-sm text-slate-600 leading-7 max-w-3xl">{lead}</p> : null}
     </div>
   );
@@ -98,7 +104,7 @@ export default function KidsBikeRecalls({ lang = "en" }: Props) {
     <article className="max-w-5xl mx-auto py-8 sm:py-14 text-left px-4 sm:px-6">
       <div className="space-y-10">
         <header className="space-y-5 border-b border-slate-200 pb-8">
-          <div className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] text-red-600">
+          <div className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] text-red-700">
             <ShieldAlert className="w-3.5 h-3.5" />
             {t.eyebrow}
           </div>
@@ -110,11 +116,11 @@ export default function KidsBikeRecalls({ lang = "en" }: Props) {
           </p>
           <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
             <span className="inline-flex items-center gap-1.5">
-              <FileCheck className="w-3.5 h-3.5 text-slate-400" />
+              <FileCheck className="w-3.5 h-3.5 text-slate-500" />
               {t.retrievedLabel}: {kidsRecallCoverage.retrievedAt}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <BookOpen className="w-3.5 h-3.5 text-slate-400" />
+              <BookOpen className="w-3.5 h-3.5 text-slate-500" />
               {t.coverageLabel}: {kidsRecallCoverage.startYear}–{kidsRecallCoverage.endYear}
             </span>
           </div>
@@ -208,7 +214,7 @@ export default function KidsBikeRecalls({ lang = "en" }: Props) {
                     <td className="py-2.5 pl-4 pr-3 text-sm font-bold text-slate-900">{row.brand}</td>
                     <td
                       className={`py-2.5 pr-3 text-sm font-black whitespace-nowrap ${
-                        row.notices > 0 ? "text-orange-600" : "text-slate-400"
+                        row.notices > 0 ? "text-orange-600" : "text-slate-500"
                       }`}
                     >
                       {row.notices}
@@ -219,7 +225,7 @@ export default function KidsBikeRecalls({ lang = "en" }: Props) {
                           {formatDate(row.latestDate)}
                         </a>
                       ) : (
-                        <span className="text-slate-400">{t.lookupNone}</span>
+                        <span className="text-slate-500">{t.lookupNone}</span>
                       )}
                     </td>
                   </tr>
@@ -245,7 +251,7 @@ export default function KidsBikeRecalls({ lang = "en" }: Props) {
                     <span className="text-xs font-black text-slate-500">
                       {formatDate(n.date)} · CPSC #{n.recallNumber}
                     </span>
-                    {n.units ? <span className="text-xs text-slate-400">{n.units}</span> : null}
+                    {n.units ? <span className="text-xs text-slate-500">{n.units}</span> : null}
                   </div>
                   <h3 className="mt-2 text-sm font-black text-slate-950 leading-6">{n.title}</h3>
                   <p className="mt-2 text-xs text-slate-600 leading-6">{n.hazard}</p>
@@ -279,7 +285,7 @@ export default function KidsBikeRecalls({ lang = "en" }: Props) {
                     {formatDate(n.date)} · CPSC #{n.recallNumber}
                   </span>
                   {n.units ? (
-                    <span className="text-xs text-slate-400">{n.units}</span>
+                    <span className="text-xs text-slate-500">{n.units}</span>
                   ) : null}
                 </div>
                 <h3 className="mt-2 text-sm font-black text-slate-950 leading-6">{n.title}</h3>
@@ -450,16 +456,23 @@ export default function KidsBikeRecalls({ lang = "en" }: Props) {
           lang={lang}
           heading={t.clusterTitle}
         />
-        <footer className="border-t border-slate-200 pt-6 text-[11px] text-slate-400 leading-6">
-          <p className="byline text-[11px] text-slate-400">
+        <footer className="border-t border-slate-200 pt-6 text-[11px] text-slate-500 leading-6">
+          <p className="byline text-[11px] text-slate-500">
             {lang === "zh" ? "内容由" : "Content by"}{" "}
-            <a href="/transparency/editorial-team/" className="text-orange-600 hover:underline">
+            <a href="/transparency/editorial-team/" className="text-orange-700 font-bold underline underline-offset-2">
               {lang === "zh" ? "BalanceBikeToddler 编辑团队" : "BalanceBikeToddler Editorial Team"}
             </a>
           </p>
-          {t.sourceLabel}: {kidsRecallCoverage.name} ·{" "}
-          <a href={kidsRecallCoverage.publisher} className="hover:underline">
-            {kidsRecallCoverage.publisher}
+          {/* Link text is the source's own name, not the raw URL: Lighthouse
+              link-text flagged the bare https://www.cpsc.gov/Recalls string
+              (audit 2027-01-02), and link-in-text-block wants the inline link
+              distinguishable without colour — the underline does that. */}
+          {t.sourceLabel}:{" "}
+          <a
+            href={kidsRecallCoverage.publisher}
+            className="text-orange-700 font-bold underline underline-offset-2 hover:decoration-2"
+          >
+            {kidsRecallCoverage.name}
           </a>{" "}
           · {t.retrievedLabel} {kidsRecallCoverage.retrievedAt}
         </footer>

@@ -6,13 +6,14 @@ import { guideArticles } from "../src/data/guidesData";
 import { newsArticles } from "../src/data/newsData";
 import { TRANSPARENCY_PAGES } from "../src/data/transparencyPages";
 import { credibleReviewCount, MAX_PLAUSIBLE_REVIEW_COUNT } from "../src/lib/reviewSignal";
-import { applyResponsiveImagesToHtml, responsiveImageFor, RESPONSIVE_SIZES } from "../src/lib/responsiveImages";
+import { applyResponsiveImagesToHtml, responsiveImageFor, RESPONSIVE_SIZES , replaceLegacyMediaUrls } from "../src/lib/responsiveImages";
 import { applyFirstPaintToHtml } from "../src/lib/firstPaint";
 import { applyEntityGraphToHtml, SITE_SAME_AS, CONTACT_EMAIL } from "../src/lib/entityGraph";
 import { rewriteSiteOrigin } from "./siteOriginRewrite.mjs";
 import { languageModifiedStamp } from "./lib/langFreshness.mjs";
 import { renderGuideCategoryIndexHtml } from "../src/lib/guideCategoryIndexHtml";
 import { renderZhGuideCategoryNavHtml, zhGuideCategoryHref } from "../src/lib/zhGuideCategoryNavHtml";
+import { zhCategoryFaqs } from "../src/lib/zhGuideCategoryFaq";
 import { HERO_BG_IMAGES } from "../src/lib/heroImages";
 import {
   amazonAffiliateUrl,
@@ -731,6 +732,10 @@ function applySiteOriginToHtml(html: string): string {
   // which let the old domain ride along inside every encoded share link.
   if (target !== DEFAULT_ORIGIN) out = rewriteSiteOrigin(out, DEFAULT_ORIGIN, target);
   if (SITE_BRAND !== DEFAULT_BRAND) out = out.split(DEFAULT_BRAND).join(SITE_BRAND);
+  // P2 media migration: rewrite every remaining old-host media URL (og:image,
+  // twitter:image, JSON-LD image, data-fallback, sitemap image:loc) to its
+  // first-party derivative before the page or sitemap is written.
+  out = replaceLegacyMediaUrls(out, target);
   return out;
 }
 
@@ -4376,6 +4381,21 @@ function renderGuidesCategoryPages(cmsGuides: CmsGuide[] = []): RoutePage[] {
         <h2 style="margin: 0 0 14px; font-size: 1.5rem;">${escapeHtml(copy.listHeading)}</h2>
         ${filterCardGrid(cards, "No guides in this combination yet — the parent topic page lists everything published so far.")}
       </section>
+      ${
+        copy.faqs.length
+          ? `<section style="padding: 22px 0; border-top: 1px solid #e2e8f0;">
+        <h2 style="margin: 0 0 12px; font-size: 1.5rem;">Common questions</h2>
+        ${copy.faqs
+          .map(
+            (faq) => `<div style="padding: 10px 0; border-top: 1px solid #f1f5f9;">
+          <h3 style="margin: 0 0 6px; font-size: 1.05rem; color: #0f172a;">${escapeHtml(faq.q)}</h3>
+          <p style="margin: 0; color: #334155;">${escapeHtml(faq.a)}</p>
+        </div>`,
+          )
+          .join("")}
+      </section>`
+          : ""
+      }
       <section style="padding: 22px 0; border-top: 1px solid #e2e8f0;">
         <h2 style="margin: 0 0 12px; font-size: 1.35rem;">Keep reading</h2>
         <ul style="margin: 0; padding-left: 1.2rem;">
@@ -4393,8 +4413,8 @@ function renderGuidesCategoryPages(cmsGuides: CmsGuide[] = []): RoutePage[] {
           `${copy.h1} | BalanceBikeToddler`,
           copy.description,
           cards,
-          [],
-        ).filter((node) => (node as { "@type"?: string })["@type"] !== "FAQPage"),
+          copy.faqs,
+        ).filter((node) => (node as { "@type"?: string })["@type"] !== "FAQPage" || copy.faqs.length > 0),
       });
     }
   }
@@ -4476,6 +4496,7 @@ function renderZhGuideCategoryPages(cmsGuides: CmsGuide[] = []): RoutePage[] {
     const zhCopy = buildGuidesCategoryCopy(category, "zh");
     const cards = sortCards(zhCardsByCategory.get(category) || []);
     const canonical = `${PUBLIC_SITE_BASE}${route}`;
+    const faqs = zhCategoryFaqs(category);
 
     // Same date derivation as filterListSchemas: datePublished is the oldest
     // publication a card prints, dateModified the newest write a card carries.
@@ -4523,6 +4544,23 @@ function renderZhGuideCategoryPages(cmsGuides: CmsGuide[] = []): RoutePage[] {
         <h2 style="margin: 0 0 14px; font-size: 1.5rem;">${escapeHtml(zhCopy.h1)}</h2>
         ${filterCardGrid(cards, `暂无${labelZh}中文指南，敬请期待。`)}
       </section>
+      ${
+        faqs.length
+          ? `<section style="padding: 22px 0; border-top: 1px solid #e2e8f0;">
+        <h2 style="margin: 0 0 12px; font-size: 1.5rem;">选购要点小结</h2>
+        <p style="margin: 0 0 14px; font-size: 0.95rem; color: #334155; line-height: 1.8;">以上 ${cards.length} 篇指南依据公开规格、标准框架与公开召回记录整理，不开展自有测试。先从使用者的身高、体重与出行场景出发，再逐项对照车型公开参数，比只看年龄标签更稳妥。</p>
+        <h2 style="margin: 18px 0 12px; font-size: 1.5rem;">常见问题</h2>
+        ${faqs
+          .map(
+            (faq) => `<div style="padding: 10px 0; border-top: 1px solid #f1f5f9;">
+          <h3 style="margin: 0 0 6px; font-size: 1.05rem; color: #0f172a;">${escapeHtml(faq.q)}</h3>
+          <p style="margin: 0; color: #334155; line-height: 1.8;">${escapeHtml(faq.a)}</p>
+        </div>`,
+          )
+          .join("")}
+      </section>`
+          : ""
+      }
       ${renderZhGuideCategoryNavHtml(category)}
       <section style="padding: 22px 0; border-top: 1px solid #e2e8f0;">
         <h2 style="margin: 0 0 12px; font-size: 1.5rem;">其他品类</h2>
@@ -4571,6 +4609,20 @@ function renderZhGuideCategoryPages(cmsGuides: CmsGuide[] = []): RoutePage[] {
             })),
           },
         },
+        ...(faqs.length
+          ? [
+              {
+                "@context": "https://schema.org",
+                "@type": "FAQPage",
+                inLanguage: "zh-CN",
+                mainEntity: faqs.map((faq) => ({
+                  "@type": "Question",
+                  name: faq.q,
+                  acceptedAnswer: { "@type": "Answer", text: faq.a },
+                })),
+              },
+            ]
+          : []),
       ],
     });
   }
@@ -6910,7 +6962,7 @@ function renderKidsBikeRecallsPage(): RoutePage[] {
       <tr style="border-bottom:1px solid #f1f5f9;">
         <td style="padding:10px 12px 10px 0;font-size:0.82rem;font-weight:700;color:#0f172a;">${escapeHtml(f.firm)}</td>
         <td style="padding:10px 12px 10px 0;font-size:0.82rem;font-weight:800;color:#0f172a;white-space:nowrap;">${f.notices}</td>
-        <td style="padding:10px 0;font-size:0.75rem;white-space:nowrap;"><a href="${escapeHtml(f.latestUrl)}" style="color:#ea580c;font-weight:700;">${escapeHtml(f.latestDate)}</a></td>
+        <td style="padding:10px 0;font-size:0.75rem;white-space:nowrap;"><a href="${escapeHtml(f.latestUrl)}" style="color:#c2410c;font-weight:700;">${escapeHtml(f.latestDate)}</a></td>
       </tr>`,
     )
     .join("");
@@ -6920,11 +6972,11 @@ function renderKidsBikeRecallsPage(): RoutePage[] {
       (row) => `
       <tr style="border-bottom:1px solid #f1f5f9;">
         <td style="padding:10px 12px 10px 0;font-size:0.82rem;font-weight:700;color:#0f172a;">${escapeHtml(row.brand)}</td>
-        <td style="padding:10px 12px 10px 0;font-size:0.82rem;font-weight:800;white-space:nowrap;color:${row.notices > 0 ? "#ea580c" : "#94a3b8"};">${row.notices}</td>
+        <td style="padding:10px 12px 10px 0;font-size:0.82rem;font-weight:800;white-space:nowrap;color:${row.notices > 0 ? "#c2410c" : "#64748b"};">${row.notices}</td>
         <td style="padding:10px 0;font-size:0.75rem;white-space:nowrap;">${
           row.latestUrl && row.latestDate
-            ? `<a href="${escapeHtml(row.latestUrl)}" style="color:#ea580c;font-weight:700;">${escapeHtml(row.latestDate)}</a>`
-            : `<span style="color:#94a3b8;">${escapeHtml(t.lookupNone)}</span>`
+            ? `<a href="${escapeHtml(row.latestUrl)}" style="color:#c2410c;font-weight:700;">${escapeHtml(row.latestDate)}</a>`
+            : `<span style="color:#64748b;">${escapeHtml(t.lookupNone)}</span>`
         }</td>
       </tr>`,
     )
@@ -6939,7 +6991,7 @@ function renderKidsBikeRecallsPage(): RoutePage[] {
         <h3 style="margin:8px 0 0;font-size:0.9rem;font-weight:800;color:#0f172a;line-height:1.5;">${escapeHtml(n.title)}</h3>
         <p style="margin:8px 0 0;font-size:0.78rem;color:#475569;line-height:1.6;">${escapeHtml(n.hazard)}</p>
         <p style="margin:8px 0 0;font-size:0.78rem;color:#475569;line-height:1.6;"><strong style="color:#0f172a;">${escapeHtml(t.remedyLabel)}:</strong> ${escapeHtml(n.remedy)}</p>
-        <a href="${escapeHtml(n.url)}" style="display:inline-block;margin-top:12px;font-size:0.75rem;font-weight:800;color:#ea580c;">${escapeHtml(t.openNotice)} &rarr;</a>
+        <a href="${escapeHtml(n.url)}" style="display:inline-block;margin-top:12px;font-size:0.75rem;font-weight:800;color:#c2410c;">${escapeHtml(t.openNotice)} &rarr;</a>
       </article>`,
         )
         .join("")
@@ -6964,7 +7016,7 @@ function renderKidsBikeRecallsPage(): RoutePage[] {
         <h3 style="margin:8px 0 0;font-size:0.9rem;font-weight:800;color:#0f172a;line-height:1.5;">${escapeHtml(n.title)}</h3>
         <p style="margin:8px 0 0;font-size:0.78rem;color:#475569;line-height:1.6;">${escapeHtml(n.hazard)}</p>
         <p style="margin:8px 0 0;font-size:0.72rem;color:#64748b;font-weight:700;">${escapeHtml(n.party)}</p>
-        <a href="${escapeHtml(n.url)}" style="display:inline-block;margin-top:12px;font-size:0.75rem;font-weight:800;color:#ea580c;">${escapeHtml(t.openNotice)} &rarr;</a>
+        <a href="${escapeHtml(n.url)}" style="display:inline-block;margin-top:12px;font-size:0.75rem;font-weight:800;color:#c2410c;">${escapeHtml(t.openNotice)} &rarr;</a>
       </article>`,
     )
     .join("");
@@ -6983,7 +7035,7 @@ function renderKidsBikeRecallsPage(): RoutePage[] {
     .map(
       (row) => `
       <tr style="border-bottom:1px solid #f1f5f9;${row.year === latestYear ? "background:#fff7ed;" : ""}">
-        <td style="padding:8px 12px 8px 0;font-size:0.8rem;color:#334155;white-space:nowrap;">${row.year}${row.year === latestYear ? ` <span style="font-size:0.6rem;font-weight:800;text-transform:uppercase;letter-spacing:0.1em;color:#ea580c;">in progress</span>` : ""}</td>
+        <td style="padding:8px 12px 8px 0;font-size:0.8rem;color:#334155;white-space:nowrap;">${row.year}${row.year === latestYear ? ` <span style="font-size:0.6rem;font-weight:800;text-transform:uppercase;letter-spacing:0.1em;color:#c2410c;">in progress</span>` : ""}</td>
         <td style="padding:8px 0;font-size:0.8rem;font-weight:800;color:#0f172a;white-space:nowrap;">${row.notices}</td>
       </tr>`,
     )
@@ -7003,7 +7055,7 @@ function renderKidsBikeRecallsPage(): RoutePage[] {
     <article style="max-width:64rem;margin:0 auto;padding:32px 24px 56px;text-align:left;">
       <div style="display:flex;flex-direction:column;gap:40px;">
         <header style="display:flex;flex-direction:column;gap:20px;border-bottom:1px solid #e2e8f0;padding-bottom:32px;">
-          <div style="display:inline-flex;align-items:center;gap:8px;align-self:flex-start;border:1px solid #fecaca;background:#fef2f2;padding:4px 12px;border-radius:9999px;font-size:0.6rem;font-weight:800;letter-spacing:0.2em;text-transform:uppercase;color:#dc2626;">${escapeHtml(t.eyebrow)}</div>
+          <div style="display:inline-flex;align-items:center;gap:8px;align-self:flex-start;border:1px solid #fecaca;background:#fef2f2;padding:4px 12px;border-radius:9999px;font-size:0.6rem;font-weight:800;letter-spacing:0.2em;text-transform:uppercase;color:#b91c1c;">${escapeHtml(t.eyebrow)}</div>
           <h1 style="font-size:2rem;font-weight:900;color:#0f172a;line-height:1.15;margin:0;max-width:48rem;">${escapeHtml(t.heroTitle)}</h1>
           <p style="font-size:1.05rem;color:#475569;line-height:1.7;margin:0;max-width:48rem;font-weight:500;">${escapeHtml(fillTemplate(t.heroLead, vars))}</p>
           <div style="display:flex;flex-wrap:wrap;gap:24px 48px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:16px;padding:12px 16px;font-size:0.75rem;color:#475569;">
@@ -7027,7 +7079,7 @@ function renderKidsBikeRecallsPage(): RoutePage[] {
               <tbody>
                 <tr style="border-bottom:1px solid #f1f5f9;">
                   <td style="padding:10px 12px 10px 0;font-size:0.82rem;font-weight:700;color:#0f172a;">${escapeHtml(t.scopeKids)}</td>
-                  <td style="padding:10px 0;font-size:0.82rem;font-weight:800;color:#ea580c;white-space:nowrap;">${kidsRecallTotal}</td>
+                  <td style="padding:10px 0;font-size:0.82rem;font-weight:800;color:#c2410c;white-space:nowrap;">${kidsRecallTotal}</td>
                 </tr>
                 <tr style="border-bottom:1px solid #f1f5f9;">
                   <td style="padding:10px 12px 10px 0;font-size:0.82rem;color:#334155;">${escapeHtml(t.scopeHelmet)}</td>
@@ -7148,7 +7200,7 @@ function renderKidsBikeRecallsPage(): RoutePage[] {
             ${t.checkBody
               .map(
                 (line) =>
-                  `<li style="display:flex;align-items:flex-start;gap:10px;margin-bottom:10px;"><span style="color:#ea580c;font-weight:800;line-height:1.6;">&#9679;</span><span>${escapeHtml(line)}</span></li>`,
+                  `<li style="display:flex;align-items:flex-start;gap:10px;margin-bottom:10px;"><span style="color:#c2410c;font-weight:800;line-height:1.6;">&#9679;</span><span>${escapeHtml(line)}</span></li>`,
               )
               .join("")}
           </ul>
@@ -7174,8 +7226,8 @@ function renderKidsBikeRecallsPage(): RoutePage[] {
           </ul>
         </section>
 
-        <footer style="border-top:1px solid #e2e8f0;padding-top:24px;font-size:0.7rem;color:#94a3b8;line-height:1.6;">
-          ${escapeHtml(t.sourceLabel)}: ${escapeHtml(kidsRecallCoverage.name)} · <a href="${escapeHtml(kidsRecallCoverage.publisher)}" style="color:#94a3b8;">${escapeHtml(kidsRecallCoverage.publisher)}</a> · ${escapeHtml(t.retrievedLabel)} ${escapeHtml(kidsRecallCoverage.retrievedAt)}
+        <footer style="border-top:1px solid #e2e8f0;padding-top:24px;font-size:0.7rem;color:#64748b;line-height:1.6;">
+          ${escapeHtml(t.sourceLabel)}: <a href="${escapeHtml(kidsRecallCoverage.publisher)}" style="color:#c2410c;font-weight:700;text-decoration:underline;">${escapeHtml(kidsRecallCoverage.name)}</a> · ${escapeHtml(t.retrievedLabel)} ${escapeHtml(kidsRecallCoverage.retrievedAt)}
         </footer>
       </div>
     </article>
@@ -9489,25 +9541,49 @@ function renderProductDetailPage(
     "Evidence-based review with safety score, specs, and age fit for this kids mobility product.";
   const descSource = pickText(summary, paragraphs[0], FALLBACK_DESCRIPTION);
   const baseDescription = capSeoText(descSource, DESCRIPTION_MAX_CHARS);
-  // Two SKUs of one model (colour variants) can carry an identical cardSummary.
-  // Truncation to 158 chars then removes the only differing token (usually the
-  // price) and both pages ship the same meta description — a Semrush "duplicate
-  // meta description" warning. When that happens, lead with the model so the
-  // snippets stay unique and keyword-first.
+  // Two listings can carry an identical cardSummary (a template shared by two
+  // unrelated strollers, or colour variants of one model). Truncation to 158
+  // removes the only token that differed, so both pages would ship the same
+  // meta description — a Semrush "duplicate meta description" warning. When
+  // that happens, lead with the product's own shortened name so the snippets
+  // stay unique and keyword-first.
+  //
+  // The prefix used to be `${titleShort} (model ${asin}) — `. The 2027-01-02
+  // braking-template rewrite made two unrelated strollers collide (their
+  // cardSummary had differed only in "braking is yes"), and the ASIN prefix
+  // put an Amazon model code into both meta descriptions — which is exactly
+  // what check:titles' `asin-in-description` rule forbids (an ID code in a
+  // SERP snippet is a fingerprint of machine-assembled pages). The shortened
+  // name already differs for that pair; where it does not (same-name colour
+  // siblings, whose titles carry the variant label) the label is used instead.
+  const sourceOf = (other: CmsProductFull): string =>
+    pickText(pickText(other.en?.cardSummary), productDescriptionParagraphs(other)[0], FALLBACK_DESCRIPTION);
   const descCollides = allProducts.some((other) => {
     const otherId = String(other.id || "").trim();
     if (!otherId || otherId === id) return false;
-    const otherSource = pickText(
-      pickText(other.en?.cardSummary),
-      productDescriptionParagraphs(other)[0],
-      FALLBACK_DESCRIPTION,
-    );
-    return capSeoText(otherSource, DESCRIPTION_MAX_CHARS) === baseDescription;
+    return capSeoText(sourceOf(other), DESCRIPTION_MAX_CHARS) === baseDescription;
   });
-  const DESC_MODEL_PREFIX = `${titleShort} (model ${asin}) — `;
-  const metaDescription = descCollides
-    ? `${DESC_MODEL_PREFIX}${capSeoText(descSource, 158 - DESC_MODEL_PREFIX.length)}`
-    : baseDescription;
+  const otherShortName = (other: CmsProductFull): string => {
+    const otherId = String(other.id || "").trim();
+    const otherName = pickText(other.en?.name, other.name, otherId);
+    return capSeoText(shortenCardTitle(otherName, 36) || productDisplayTitle(other), 36);
+  };
+  const withLead = (shortName: string, source: string, suffix = ""): string => {
+    const lead = `${shortName}${suffix} — `;
+    return `${lead}${capSeoText(source, 158 - lead.length)}`;
+  };
+  let metaDescription = baseDescription;
+  if (descCollides) {
+    metaDescription = withLead(titleShort, descSource);
+    const nameClash = allProducts.some((other) => {
+      const otherId = String(other.id || "").trim();
+      if (!otherId || otherId === id) return false;
+      return withLead(otherShortName(other), sourceOf(other)) === metaDescription;
+    });
+    if (nameClash) {
+      metaDescription = withLead(titleShort, descSource, ` (${variantLabel || asin})`);
+    }
+  }
   const image = toAbsoluteMediaUrl(product.imageUrl);
   // Product structured-data image: point at the first-party WebP derivative
   // when the generated map has a real one. The CMS imageUrl still lives on the
@@ -9663,6 +9739,60 @@ function renderProductDetailPage(
       return value ? `<tr><td style="padding: 6px 10px; border: 1px solid #e2e8f0; color: #64748b;">${escapeHtml(label)}</td><td style="padding: 6px 10px; border: 1px solid #e2e8f0;">${escapeHtml(value)}</td></tr>` : "";
     })
     .filter(Boolean);
+  // Published-spec context paragraph (2027-01-02 audit P2, L3: 25/173 product
+  // pages under 400 words). Every clause is derived from the same resolved
+  // spec values shown in the Key specs table above, plus the distribution of
+  // published item weights inside this product's own catalogue category. No
+  // laboratory or hands-on claims, no invented compatibility statements.
+  const notesParts: string[] = [];
+  for (const [key, label] of [
+    ["recommendedAge", "Recommended age"],
+    ["itemWeight", "Item weight"],
+    ["weightLimit", "Weight limit"],
+    ["wheelSize", "Wheel size"],
+    ["brakeSystem", "Brake system"],
+    ["Minimum User Height", "Minimum user height"],
+    ["frameMaterial", "Frame material"],
+    ["dimensions", "Dimensions"],
+  ] as const) {
+    const value = key === "recommendedAge"
+      ? resolveProductAgeRange(product, "en")
+      : resolveSpecValue(product, key);
+    if (value && value.length < 120) notesParts.push(`${label.toLowerCase()} ${value}`);
+  }
+  const asLb = (raw: string): number | null => {
+    const m = /(?:^|[^\d])(\d+(?:\.\d+)?)\s*(kg|kilograms?|lb|lbs|pounds?)/i.exec(raw || "");
+    if (!m) return null;
+    const n = Number(m[1]);
+    if (!Number.isFinite(n) || n <= 0 || n > 250) return null;
+    return /^kg/i.test(m[2]) ? n * 2.20462 : n;
+  };
+  const ownWeightLb = asLb(resolveSpecValue(product, "itemWeight"));
+  const categoryWeights = allProducts
+    .filter((other) => String(other.category || "") === String(product.category || ""))
+    .map((other) => asLb(resolveSpecValue(other, "itemWeight")))
+    .filter((v): v is number => v !== null)
+    .sort((a, b) => a - b);
+  const specNotesHtml = notesParts.length || categoryWeights.length >= 3
+    ? `<section style="margin: 0 0 22px;">
+        <h2 style="margin: 0 0 10px; font-size: 1.2rem;">Published specifications and fit notes</h2>
+        ${
+          notesParts.length
+            ? `<p style="margin: 0 0 12px; color: #334155;">The catalogue lists ${notesParts.join("; ")} for this model.</p>`
+            : ""
+        }
+        ${
+          categoryWeights.length >= 3
+            ? `<p style="margin: 0 0 12px; color: #334155;">Across the ${escapeHtml(categoryLabel)} listings in this catalogue with a published item weight (${categoryWeights.length} models), values range from ${categoryWeights[0].toFixed(1)} to ${categoryWeights[categoryWeights.length - 1].toFixed(1)} lb, with a median of ${categoryWeights[Math.floor(categoryWeights.length / 2)].toFixed(1)} lb. ${
+                ownWeightLb !== null
+                  ? `At ${ownWeightLb.toFixed(1)} lb, this listing sits ${ownWeightLb > categoryWeights[Math.floor(categoryWeights.length / 2)] ? "above" : ownWeightLb < categoryWeights[Math.floor(categoryWeights.length / 2)] ? "below" : "at"} that median.`
+                  : "This listing does not publish an item weight, so compare its listed dimensions, weight limit and brake specification instead."
+              } Where a field is not published, treat it as unknown rather than assuming the feature is present, and confirm fit against the rider's measurements and the manufacturer's instructions before purchase.</p>`
+            : `<p style="margin: 0 0 12px; color: #334155;">Where a specification is not published, treat it as unknown rather than assuming the feature is present, and confirm fit against the rider's measurements and the manufacturer's instructions before purchase.</p>`
+        }
+      </section>`
+    : "";
+
   const specsHtml = specRows.length
     ? `<section style="margin: 0 0 22px;">
         <h2 style="margin: 0 0 10px; font-size: 1.2rem;">Key specs</h2>
@@ -9774,6 +9904,7 @@ function renderProductDetailPage(
         ${featuresHtml}
         ${prosConsHtml}
         ${verdictHtml}
+        ${specNotesHtml}
         ${specsHtml}
         ${faqHtml}
         ${relatedReviewsHtml}

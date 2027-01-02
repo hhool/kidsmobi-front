@@ -1,14 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { Award, Filter, ShieldCheck, Scale, CheckCircle, Flame, Star, Zap, BookOpen, ArrowRight } from "lucide-react";
-import {
-  Radar,
-  RadarChart,
-  PolarGrid,
-  PolarAngleAxis,
-  PolarRadiusAxis,
-  ResponsiveContainer,
-  Tooltip,
-} from "recharts";
+import LazySafetyRadarChart from "./LazySafetyRadarChart";
 import { Product, Evaluation, ChildProfile, CMSSettings } from "../types";
 import { translateProduct } from "../lib/translate";
 import { resolveProductImages, normalizeMediaUrl } from "../lib/productImages";
@@ -96,61 +88,17 @@ function SafetyRadarChart({ product, evaluation, lang = "zh", isDark = false }: 
     ];
   }, [evaluation?.scores, fallbackScores, lang, product?.geometryScore, product?.safetyScore, product?.weightScore]);
 
-  const CustomRadarTooltip = ({ active, payload }: any) => {
-    if (!active || !payload || payload.length === 0) return null;
-    const data = payload[0].payload;
-    return (
-      <div className="bg-white border border-slate-200 p-4 rounded-2xl shadow-xl space-y-2 text-xs pointer-events-none z-50">
-        <div className="font-bold text-slate-800 border-b border-slate-50 pb-2 flex items-center gap-2">
-          <div className="w-1.5 h-1.5 rounded-full bg-orange-500"></div>
-          {data.subject}
-        </div>
-        <div className="flex items-center justify-between gap-8">
-          <span className="text-slate-500 font-medium">Score:</span>
-          <span className="text-orange-600 font-black text-right">{Number(data.scoreA).toFixed(1)} / 10</span>
-        </div>
-      </div>
-    );
-  };
-
   const radarAriaLabel = getPageCopy(lang).reviews.radarAriaLabel;
   const seriesName = lang === "zh" ? "维度得分" : "Dimension Score";
 
   return (
-    <div className={`h-[300px] w-full rounded-[32px] border p-4 ${isDark ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-100"}`} role="img" aria-label={radarAriaLabel}>
-      <ResponsiveContainer width="100%" height="100%">
-        <RadarChart cx="50%" cy="50%" outerRadius="80%" data={radarData}>
-          <PolarGrid stroke="#e2e8f0" />
-          <PolarAngleAxis
-            dataKey="subject"
-            tick={(props: any) => {
-              const { payload, x, y, textAnchor, ...rest } = props;
-              return (
-                <text
-                  {...rest}
-                  x={x}
-                  y={y}
-                  textAnchor={textAnchor}
-                  className={`font-bold text-[11px] ${isDark ? "fill-slate-300" : "fill-slate-400"}`}
-                >
-                  {payload.value}
-                </text>
-              );
-            }}
-          />
-          <PolarRadiusAxis domain={[0, 10]} tick={false} axisLine={false} />
-          <Tooltip content={<CustomRadarTooltip />} />
-          <Radar
-            name={seriesName}
-            dataKey="scoreA"
-            stroke="#f97316"
-            fill="#f97316"
-            fillOpacity={0.2}
-            strokeWidth={3}
-          />
-        </RadarChart>
-      </ResponsiveContainer>
-    </div>
+    <LazySafetyRadarChart
+      radarData={radarData}
+      seriesName={seriesName}
+      isDark={isDark}
+      ariaLabel={radarAriaLabel}
+      tooltipVariant="review"
+    />
   );
 }
 
@@ -2113,7 +2061,7 @@ export default function EvaluationsSection({
                   priority
                 />
                 <div className="text-center mt-4">
-                  <p className="text-[10px] uppercase font-black text-slate-400 tracking-widest">{detailBrandLabel}</p>
+                  <p className="text-[10px] uppercase font-black text-slate-600 tracking-widest">{detailBrandLabel}</p>
                   <h2 className="font-black text-slate-900 text-xl leading-tight mt-1">{detailProductTitle}</h2>
                 </div>
               </div>
@@ -2126,13 +2074,13 @@ export default function EvaluationsSection({
             <h2 className="km-section-title text-slate-900">{reviewsCopy.summaryTitle}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="bg-emerald-50 rounded-[28px] p-5 border border-emerald-100">
-                <h3 className="text-xs font-black text-emerald-600 uppercase tracking-widest mb-3">{reviewsCopy.prosTitle}</h3>
+                <h3 className="text-xs font-black text-emerald-700 uppercase tracking-widest mb-3">{reviewsCopy.prosTitle}</h3>
                 <ul className="space-y-2 text-sm font-bold text-slate-700">
                   {(tEv.pros || []).slice(0, 4).map((item, index) => <li key={index}>{item}</li>)}
                 </ul>
               </div>
               <div className="bg-rose-50 rounded-[28px] p-5 border border-rose-100">
-                <h3 className="text-xs font-black text-rose-600 uppercase tracking-widest mb-3">{reviewsCopy.consTitle}</h3>
+                <h3 className="text-xs font-black text-rose-700 uppercase tracking-widest mb-3">{reviewsCopy.consTitle}</h3>
                 <ul className="space-y-2 text-sm font-bold text-slate-700">
                   {(tEv.cons || []).slice(0, 4).map((item, index) => <li key={index}>{item}</li>)}
                 </ul>
@@ -2152,7 +2100,7 @@ export default function EvaluationsSection({
                 <a
                   href={mergedProductFallbackHref(reviewedProduct.id)
                     ?? `/products/${resolveProductDetailCategorySlug(reviewedProduct as unknown as Record<string, unknown>)}/${reviewedProduct.id}`}
-                  className="block text-center text-xs font-bold text-orange-400 hover:text-orange-300 underline underline-offset-2"
+                  className="block text-center text-xs font-bold text-orange-700 hover:text-orange-600 underline underline-offset-2"
                   onClick={(event) => {
                     // The retired product's link now goes to the category hub;
                     // don't intercept it with the inline product view.
@@ -2220,7 +2168,7 @@ export default function EvaluationsSection({
                 <span className="text-[10px] font-black px-2 py-1 rounded-full bg-slate-50 text-slate-500 border border-slate-200">
                   {detailScoringStandards.length}
                 </span>
-                <span className="text-slate-400 text-xs font-black transition-transform group-open:rotate-180">⌄</span>
+                <span className="text-slate-600 text-xs font-black transition-transform group-open:rotate-180">⌄</span>
               </span>
             </summary>
 
@@ -2233,7 +2181,7 @@ export default function EvaluationsSection({
                     <div className="space-y-3">
                       {standard.evidence.map((evidence, index) => (
                         <div key={`${standard.key || standard.label}-${index}`} className="rounded-2xl bg-white border border-slate-200 px-5 py-4 space-y-1">
-                          {evidence.source && <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">{evidence.source}</p>}
+                          {evidence.source && <p className="text-[10px] font-black uppercase tracking-widest text-slate-600">{evidence.source}</p>}
                           <p className="km-body-copy text-sm sm:text-base text-slate-700 font-semibold leading-relaxed break-words">{evidence.text}</p>
                         </div>
                       ))}
@@ -2432,15 +2380,15 @@ export default function EvaluationsSection({
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[10px] text-orange-500 font-black uppercase tracking-wider block">{dp.brand}</span>
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase border ${isMultiEvaluation(ev) ? "text-sky-600 border-sky-200 bg-sky-50" : "text-emerald-600 border-emerald-200 bg-emerald-50"}`}>
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase border ${isMultiEvaluation(ev) ? "text-sky-700 border-sky-200 bg-sky-50" : "text-emerald-700 border-emerald-200 bg-emerald-50"}`}>
                           {getReviewModeLabel(ev)}
                         </span>
                       </div>
                       <h3 className="km-card-title text-slate-900 group-hover:text-orange-500 transition-colors">{stripBrandPrefix(evLang.title, String(dp.brand || "")) || evLang.title}</h3>
-                      <p className="km-heading-copy km-body-copy text-[11px] text-slate-400 font-semibold">“{clampSummaryForDisplay(evLang.verdict, 180)}”</p>
+                      <p className="km-heading-copy km-body-copy text-[11px] text-slate-600 font-semibold">“{clampSummaryForDisplay(evLang.verdict, 180)}”</p>
                     </div>
                     <div className="flex justify-between items-center pt-4 border-t border-slate-50">
-                      <span className="text-[10px] text-slate-400 font-black uppercase hover:text-orange-500 transition-colors">{getReviewModeMeta(ev)}</span>
+                      <span className="text-[10px] text-slate-600 font-black uppercase hover:text-orange-500 transition-colors">{getReviewModeMeta(ev)}</span>
                       {ev.scores?.safety && (
                         <div className="flex items-center gap-1">
                           <Star className="w-3 h-3 fill-orange-500 text-orange-500" />
@@ -2498,15 +2446,15 @@ export default function EvaluationsSection({
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[10px] text-orange-500 font-black uppercase tracking-wider block">{dp.brand}</span>
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase border ${isMultiEvaluation(ev) ? "text-sky-600 border-sky-200 bg-sky-50" : "text-emerald-600 border-emerald-200 bg-emerald-50"}`}>
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase border ${isMultiEvaluation(ev) ? "text-sky-700 border-sky-200 bg-sky-50" : "text-emerald-700 border-emerald-200 bg-emerald-50"}`}>
                           {getReviewModeLabel(ev)}
                         </span>
                       </div>
                       <h3 className="km-card-title text-slate-900 group-hover:text-orange-500 transition-colors">{stripBrandPrefix(evLang.title, String(dp.brand || "")) || evLang.title}</h3>
-                      <p className="km-heading-copy km-body-copy text-[11px] text-slate-400 font-semibold">“{clampSummaryForDisplay(evLang.verdict, 180)}”</p>
+                      <p className="km-heading-copy km-body-copy text-[11px] text-slate-600 font-semibold">“{clampSummaryForDisplay(evLang.verdict, 180)}”</p>
                     </div>
                     <div className="flex justify-between items-center pt-4 border-t border-slate-50">
-                      <span className="text-[10px] text-slate-400 font-black uppercase hover:text-orange-500 transition-colors">{getReviewModeMeta(ev)}</span>
+                      <span className="text-[10px] text-slate-600 font-black uppercase hover:text-orange-500 transition-colors">{getReviewModeMeta(ev)}</span>
                       {ev.scores?.safety && (
                         <div className="flex items-center gap-1">
                           <Star className="w-3 h-3 fill-orange-500 text-orange-500" />
@@ -2564,15 +2512,15 @@ export default function EvaluationsSection({
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[10px] text-orange-500 font-black uppercase tracking-wider block">{dp.brand}</span>
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase border ${isMultiEvaluation(ev) ? "text-sky-600 border-sky-200 bg-sky-50" : "text-emerald-600 border-emerald-200 bg-emerald-50"}`}>
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase border ${isMultiEvaluation(ev) ? "text-sky-700 border-sky-200 bg-sky-50" : "text-emerald-700 border-emerald-200 bg-emerald-50"}`}>
                           {getReviewModeLabel(ev)}
                         </span>
                       </div>
                       <h3 className="km-card-title text-slate-900 group-hover:text-orange-500 transition-colors">{stripBrandPrefix(evLang.title, String(dp.brand || "")) || evLang.title}</h3>
-                      <p className="km-heading-copy km-body-copy text-[11px] text-slate-400 font-semibold">“{clampSummaryForDisplay(evLang.verdict, 180)}”</p>
+                      <p className="km-heading-copy km-body-copy text-[11px] text-slate-600 font-semibold">“{clampSummaryForDisplay(evLang.verdict, 180)}”</p>
                     </div>
                     <div className="flex justify-between items-center pt-4 border-t border-slate-50">
-                      <span className="text-[10px] text-slate-400 font-black uppercase hover:text-orange-500 transition-colors">{getReviewModeMeta(ev)}</span>
+                      <span className="text-[10px] text-slate-600 font-black uppercase hover:text-orange-500 transition-colors">{getReviewModeMeta(ev)}</span>
                       {ev.scores?.safety && (
                         <div className="flex items-center gap-1">
                           <Star className="w-3 h-3 fill-orange-500 text-orange-500" />
@@ -2630,15 +2578,15 @@ export default function EvaluationsSection({
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[10px] text-orange-500 font-black uppercase tracking-wider block">{dp.brand}</span>
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase border ${isMultiEvaluation(ev) ? "text-sky-600 border-sky-200 bg-sky-50" : "text-emerald-600 border-emerald-200 bg-emerald-50"}`}>
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase border ${isMultiEvaluation(ev) ? "text-sky-700 border-sky-200 bg-sky-50" : "text-emerald-700 border-emerald-200 bg-emerald-50"}`}>
                           {getReviewModeLabel(ev)}
                         </span>
                       </div>
                       <h3 className="km-card-title text-slate-900 group-hover:text-orange-500 transition-colors">{stripBrandPrefix(evLang.title, String(dp.brand || "")) || evLang.title}</h3>
-                      <p className="km-heading-copy km-body-copy text-[11px] text-slate-400 font-semibold">“{clampSummaryForDisplay(evLang.verdict, 180)}”</p>
+                      <p className="km-heading-copy km-body-copy text-[11px] text-slate-600 font-semibold">“{clampSummaryForDisplay(evLang.verdict, 180)}”</p>
                     </div>
                     <div className="flex justify-between items-center pt-4 border-t border-slate-50">
-                      <span className="text-[10px] text-slate-400 font-black uppercase hover:text-orange-500 transition-colors">{getReviewModeMeta(ev)}</span>
+                      <span className="text-[10px] text-slate-600 font-black uppercase hover:text-orange-500 transition-colors">{getReviewModeMeta(ev)}</span>
                       {ev.scores?.safety && (
                         <div className="flex items-center gap-1">
                           <Star className="w-3 h-3 fill-orange-500 text-orange-500" />
@@ -2666,7 +2614,7 @@ export default function EvaluationsSection({
           </div>
 
           {electricCarOnlyReviews.length === 0 ? (
-            <p className="text-slate-400 text-sm italic">{reviewsCopy.sections.noElectricData}</p>
+            <p className="text-slate-600 text-sm italic">{reviewsCopy.sections.noElectricData}</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               {electricCarOnlyReviews.slice(0, 4).map((item: any) => {
@@ -2698,15 +2646,15 @@ export default function EvaluationsSection({
                       <div className="space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-[10px] text-orange-500 font-black uppercase tracking-wider block">{dp.brand}</span>
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase border ${isMultiEvaluation(ev) ? "text-sky-600 border-sky-200 bg-sky-50" : "text-emerald-600 border-emerald-200 bg-emerald-50"}`}>
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase border ${isMultiEvaluation(ev) ? "text-sky-700 border-sky-200 bg-sky-50" : "text-emerald-700 border-emerald-200 bg-emerald-50"}`}>
                             {getReviewModeLabel(ev)}
                           </span>
                         </div>
                         <h3 className="km-card-title text-slate-900 group-hover:text-orange-500 transition-colors">{stripBrandPrefix(evLang.title, String(dp.brand || "")) || evLang.title}</h3>
-                        <p className="km-heading-copy km-body-copy text-[11px] text-slate-400 font-semibold">“{clampSummaryForDisplay(evLang.verdict, 180)}”</p>
+                        <p className="km-heading-copy km-body-copy text-[11px] text-slate-600 font-semibold">“{clampSummaryForDisplay(evLang.verdict, 180)}”</p>
                       </div>
                       <div className="flex justify-between items-center pt-4 border-t border-slate-50">
-                        <span className="text-[10px] text-slate-400 font-black uppercase hover:text-orange-500 transition-colors">{getReviewModeMeta(ev)}</span>
+                        <span className="text-[10px] text-slate-600 font-black uppercase hover:text-orange-500 transition-colors">{getReviewModeMeta(ev)}</span>
                         {ev.scores?.safety && (
                           <div className="flex items-center gap-1">
                             <Star className="w-3 h-3 fill-orange-500 text-orange-500" />
@@ -2725,7 +2673,7 @@ export default function EvaluationsSection({
         <section id="single-reviews" className={`scroll-mt-24 space-y-12 ${displayMode === "single" ? "" : "hidden"}`}>
 
           {cmsSingleReviews.length === 0 ? (
-            <p className="text-slate-400 text-sm italic">{lang === "zh" ? "暂无可展示的单品评测。" : "No publishable single reviews yet."}</p>
+            <p className="text-slate-600 text-sm italic">{lang === "zh" ? "暂无可展示的单品评测。" : "No publishable single reviews yet."}</p>
           ) : (
             <div className="space-y-12">
               {[
@@ -2752,7 +2700,7 @@ export default function EvaluationsSection({
                   </div>
 
                   {group.items.length === 0 ? (
-                    <p className="text-slate-400 text-sm italic">
+                    <p className="text-slate-600 text-sm italic">
                       {lang === "zh" ? "当前分组暂无单品评测条目。" : "No single-review entries in this category yet."}
                     </p>
                   ) : (
@@ -2792,15 +2740,15 @@ export default function EvaluationsSection({
                             <div className="space-y-2">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-[10px] text-orange-500 font-black uppercase tracking-wider block">{dp.brand}</span>
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase border text-emerald-600 border-emerald-200 bg-emerald-50">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase border text-emerald-700 border-emerald-200 bg-emerald-50">
                                   {getSingleCategoryBadge(group.id)}
                                 </span>
                               </div>
                               <h4 className="km-card-title text-slate-900 group-hover:text-orange-500 transition-colors">{stripBrandPrefix(evLang.title, String(dp.brand || "")) || evLang.title}</h4>
-                              <p className="km-heading-copy km-body-copy text-[11px] text-slate-400 font-semibold">“{clampSummaryForDisplay(evLang.verdict, 180)}”</p>
+                              <p className="km-heading-copy km-body-copy text-[11px] text-slate-600 font-semibold">“{clampSummaryForDisplay(evLang.verdict, 180)}”</p>
                             </div>
                             <div className="flex justify-between items-center pt-4 border-t border-slate-50">
-                              <span className="text-[10px] text-slate-400 font-black uppercase hover:text-orange-500 transition-colors">{reviewModeCopy.singleHint}</span>
+                              <span className="text-[10px] text-slate-600 font-black uppercase hover:text-orange-500 transition-colors">{reviewModeCopy.singleHint}</span>
                               {ev.scores?.safety && (
                                 <div className="flex items-center gap-1">
                                   <Star className="w-3 h-3 fill-orange-500 text-orange-500" />
@@ -2842,7 +2790,7 @@ export default function EvaluationsSection({
           ].map((cert, index) => (
             <div key={index} className="flex flex-col items-center gap-1">
               <span className="text-sm font-black text-slate-900 tracking-wider font-display uppercase">{cert.label}</span>
-              <span className="text-[8px] font-bold text-slate-400 block tracking-normal leading-none">{cert.detail}</span>
+              <span className="text-[8px] font-bold text-slate-600 block tracking-normal leading-none">{cert.detail}</span>
             </div>
           ))}
         </div>

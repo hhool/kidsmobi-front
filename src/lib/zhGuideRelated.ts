@@ -42,5 +42,12 @@ export function relatedZhGuides(href: string, limit = 4): readonly ZhGuideRelate
   for (let step = 1; step <= limit && out.length < group.length - 1; step += 1) {
     out.push(group[(index + step) % group.length]);
   }
+  // One in-content link to the article's Chinese category hub, from both
+  // renderers (prerender static HTML + hydrated SPA), so all five
+  // /zh/guides/<category>/ hubs receive inlinks from their own articles.
+  const own = list[start];
+  if (own.categoryHub && own.categoryHubTitle && normalize(own.categoryHub) !== key) {
+    out.push({ href: own.categoryHub, title: own.categoryHubTitle, topic: own.topic });
+  }
   return out;
 }

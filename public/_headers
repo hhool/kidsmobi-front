@@ -1,9 +1,11 @@
 # Security headers for every response served by Cloudflare Pages.
 # Semrush site audit flagged Strict-Transport-Security as missing on / and the
-# product hubs; HSTS is emitted here (max-age only — no includeSubDomains so the
-# media subdomain keeps its own policy).
+# product hubs. The preload prerequisite max-age=63072000 (2 years) is set;
+# includeSubDomains/preload are deliberately NOT set yet because
+# rsend.kidstravellab.com (Resend mail subdomain) currently has no TLS listener
+# — claiming HTTPS-only for it would be false and would fail preload review.
 /*
-  Strict-Transport-Security: max-age=31536000
+  Strict-Transport-Security: max-age=63072000
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   # Cross-origin isolation: pages are same-origin and do not embed third-party
@@ -11,13 +13,16 @@
   # sign-in popup on /auth able to talk back to its opener while still
   # isolating this origin from cross-origin openers.
   Cross-Origin-Opener-Policy: same-origin-allow-popups
-  # CSP: frame-ancestors, object-src and base-uri are all enforceable without
-  # a nonce infrastructure. script-src is deliberately NOT set: the document
+  # Enforced CSP: frame-ancestors, object-src and base-uri need no nonce
+  # infrastructure. script-src is deliberately NOT enforced: the document
   # carries inline first-paint/boot scripts, JSON-LD and inline event
   # handlers (the img onerror fallback), so a script-src without hashes would
-  # block the page's own code; a hash-based policy needs a build step that
-  # rewrites every inline block. Report-Only roll-out tracked as a follow-up.
+  # block the page's own code.
   Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'
+  # Report-Only roll-out for script-src (2027-01-02 audit M15): reports inline
+  # script violations to the browser console without blocking any page code,
+  # giving the exact inventory needed before hashing/nonce enforcement.
+  Content-Security-Policy-Report-Only: script-src 'self' https://www.googletagmanager.com https://www.google-analytics.com; object-src 'none'; base-uri 'self'
   X-Frame-Options: SAMEORIGIN
 
 # Hashed build output (every filename carries a content hash): safe to cache

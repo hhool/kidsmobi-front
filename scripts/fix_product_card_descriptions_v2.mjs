@@ -158,13 +158,58 @@ function weightPhrase(product) {
   return `${w} lb`;
 }
 
+const BRAKE_BOOLEAN = /^(?:yes|no|n\/?a|na|none|nil|unknown|n\/a\.?|true|false|not applicable|no data|[-–—])$/i;
+
+/**
+ * Raw brake field -> readable brake-type phrase, or "" when the field carries
+ * no type at all.
+ *
+ * The first version echoed the raw value into "braking is ${brake}", which
+ * shipped "braking is yes" (30 pages: a "Has Stroller Brake System" checkbox),
+ * "braking is no" (19), "braking is n/a" (1), "braking is rear braking" (5) and
+ * "braking is coaster brake" straight into meta descriptions and og:description
+ * (claude-seo audit 2027-01-02 — 81 pages). Booleans are not a brake type, so
+ * they produce no clause at all; real types become "brake type: <phrase>".
+ */
 function normalizeBrake(raw) {
-  const text = clean(raw);
-  if (!text) return "";
-  if (/hand\s?brake|lever/i.test(text)) return "handbrake";
-  if (/coaster|foot\s?brake/i.test(text)) return "coaster brake";
-  if (/no brake|brakeless/i.test(text)) return "no brake";
-  return text.length <= 30 ? text.toLowerCase() : "";
+  const text = clean(raw).toLowerCase();
+  if (!text || BRAKE_BOOLEAN.test(text) || text.length > 40) return "";
+  if (/no brakes?|brakeless|brake[- ]free/.test(text)) return "none";
+  const parts = [];
+  if (/coaster|foot\s?brake/.test(text)) parts.push("coaster brake");
+  if (/hand[\s-]?brake/.test(text)) parts.push("handbrake");
+  if (/v[\s-]?brake/.test(text)) parts.push("V-brake");
+  if (/caliper/.test(text)) parts.push("caliper brake");
+  if (/\bdisc\b/.test(text)) parts.push("disc brake");
+  if (/\bdrum\b/.test(text)) parts.push("drum brake");
+  if (!parts.length) {
+    const front = /\bfront\b/.test(text);
+    const rear = /\brear\b/.test(text);
+    if (/dual/.test(text)) parts.push("dual brakes");
+    else if (front && rear) parts.push("front and rear brakes");
+    else if (front) parts.push("front brake");
+    else if (rear) parts.push("rear brake");
+  }
+  if (parts.length) return parts.join(" + ");
+  return /^[a-z0-9 +/&-]+$/.test(text) ? text : "";
+}
+
+const BRAKE_ZH = {
+  none: "无制动设计",
+  "coaster brake": "脚刹（倒刹）",
+  handbrake: "手刹制动",
+  "V-brake": "V 刹",
+  "caliper brake": "钳刹",
+  "disc brake": "碟刹",
+  "drum brake": "鼓刹",
+  "front brake": "前刹",
+  "rear brake": "后刹",
+  "dual brakes": "双刹",
+  "front and rear brakes": "前后双刹",
+};
+function brakeZh(brake) {
+  if (!brake) return "";
+  return brake.split(" + ").map((part) => BRAKE_ZH[part] || "").filter(Boolean).join(" + ");
 }
 
 function normalizeTire(raw) {
@@ -209,7 +254,8 @@ function buildCopy(product) {
   const notesEn = [];
   if (w) notesEn.push(`the ${w} build` + (frame ? ` with ${enArticle(frame)} ${frame.toLowerCase()} frame` : ""));
   else if (frame) notesEn.push(`${enArticle(frame)} ${frame.toLowerCase()} frame`);
-  if (brake) notesEn.push(`braking is ${brake}`);
+  if (brake === "none") notesEn.push("no brake fitted");
+  else if (brake) notesEn.push(`brake type: ${brake}`);
   if (tire && !brake) notesEn.push(`it rolls on ${tire}`);
   else if (tire) notesEn.push(`${tire} keep the ride predictable`);
   if (!notesEn.length && pros.length) notesEn.push(clean(pros[0]).replace(/\.$/, "").toLowerCase());
@@ -218,10 +264,8 @@ function buildCopy(product) {
   const notesZh = [];
   if (w) notesZh.push(`整车 ${w}` + (frame ? `，${zhFrame(frame)} 车架` : ""));
   else if (frame) notesZh.push(`${zhFrame(frame)} 车架`);
-  if (brake === "handbrake") notesZh.push("手刹制动");
-  else if (brake === "coaster brake") notesZh.push("脚刹（倒刹）");
-  else if (brake === "no brake") notesZh.push("无制动设计");
-  else if (brake) notesEn.push(`brake: ${brake}`); // unmapped English detail -> keep on EN side only
+  const zhBrake = brakeZh(brake);
+  if (zhBrake) notesZh.push(zhBrake);
   if (tire === "EVA foam tires") notesZh.push("EVA 发泡轮免充气");
   else if (tire === "air-filled rubber tires") notesZh.push("充气橡胶轮减震好");
   else if (tire === "LED light-up wheels") notesZh.push("LED 发光轮");

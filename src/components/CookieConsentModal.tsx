@@ -56,25 +56,40 @@ export default function CookieConsentModal({
     // 3. For a first-time visitor it is the worst possible first impression:
     //    the homepage is hidden behind a translucent wall.
     //
-    // The banner now sits at the bottom of the viewport, over the page
-    // footer rather than over the hero, and it dims nothing. It still asks
-    // the same three questions and it still has to be answered before
-    // anything non-essential is stored - only its shape changed.
+    // 4. HYDRATED BANNER WAS LCP ON THE ZH HUBS (2027-01-02 audit H1).
+    //    Even at this smaller shape, the banner was rendered by React only
+    //    AFTER hydration, and its single long paragraph was larger (25,112
+    //    px^2 at 412x823) than the static first-paint cover's own text on
+    //    four of the five zh category hubs. Chrome therefore replaced the
+    //    first-paint candidate with the banner the moment React painted it:
+    //    LCP 11.6-12.6 s under Lighthouse mobile simulation, TTI = LCP.
+    //    Two things changed so that can never happen again:
+    //      - the banner is now a SIBLING of #decision_core (App.tsx), not a
+    //        child of the page's content column;
+    //      - every text block in it is kept SMALL: the heading is one line,
+    //        the subtitle duplicate is gone, and the explainer is split into
+    //        two short paragraphs that each stay below the smallest static
+    //        first-paint candidate measured across the site (~16,000 px^2
+    //        mobile). Chrome only promotes a new LCP candidate when it is
+    //        LARGER than the one before it, so the static cover keeps LCP.
     <div
       data-bbt-consent-banner="1"
       className="fixed inset-x-0 bottom-0 z-[120] flex justify-center p-3 sm:p-6 pointer-events-none"
     >
       <div className="pointer-events-auto w-full max-w-3xl bg-white rounded-3xl border border-slate-200 shadow-2xl p-5 sm:p-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
-        <h3 className="text-base sm:text-lg font-black text-slate-900">
-          Privacy & Cookie Preferences (GDPR Compliant)
+        <h3 className="text-base font-black text-slate-900">
+          Privacy &amp; Cookie Preferences
         </h3>
-        <p className="text-[11px] sm:text-xs text-slate-600 mt-1">(Privacy and Cookie Preference Settings)</p>
 
         <p className="mt-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
-          We use encrypted local variables and essential cookies to power your experience. Accepting cookies enables personalized product bookmarking, dynamic comparison tools, and PDF data sheet downloads.
+          Essential cookies run this site; your choices stay in this browser.
         </p>
 
-        <p className="mt-2 text-[11px] sm:text-xs text-slate-500">
+        <p className="mt-1.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+          If you accept, we measure usage and enable bookmarks, comparisons and PDFs.
+        </p>
+
+        <p className="mt-2 text-[11px] sm:text-xs text-slate-600">
           Learn more in our <a className="text-orange-700 font-bold hover:underline" href="/transparency/privacy-policy/">Privacy Policy</a>.
         </p>
 

@@ -147,7 +147,10 @@ function loadWhenIdle(script: HTMLScriptElement): void {
     document.head.appendChild(script);
   };
   if (typeof requestIdleCallback === "function") {
-    requestIdleCallback(insert, { timeout: 3000 });
+    // Load after the browser has finished the initial resource burst (and no
+    // later than 5s on a permanently busy page). The consent commands above
+    // are already queued in dataLayer, so nothing is lost by waiting.
+    requestIdleCallback(insert, { timeout: 5000 });
     return;
   }
   setTimeout(insert, 1);

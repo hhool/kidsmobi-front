@@ -96,6 +96,14 @@ const UNSUPPORTED_CLAIM_REWRITES: Array<[RegExp, string]> = [
   // owner feedback (see /transparency/), so none of these may render. The CMS
   // data was bulk-rewritten the same day; these rules are the backstop.
   [/Test notes:/gi, "Spec highlights:"],
+  // P1 (claude-seo audit 2027-01-02): the cardSummary template echoed the raw
+  // brake spec field — "braking is yes" (a "Has Stroller Brake System"
+  // checkbox), "braking is no", "braking is n/a" — into meta/og descriptions
+  // on 81 product pages. Template + CD data fixed; this is the render-time
+  // backstop so the phrase cannot reappear via any writer.
+  [/braking is (?:yes|true)\b/gi, "brakes fitted"],
+  [/braking is (?:no|none|false)\b/gi, "no brake fitted"],
+  [/braking is (?:n\/?a|na|unknown|not applicable)\b/gi, "brake type unlisted"],
   [/in our test(?:ing| group)/gi, "in this category"],
   [/in our ([\w-]+) test group/gi, "for $1s"],
   [/in our group/gi, "in this category"],

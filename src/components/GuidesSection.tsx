@@ -34,6 +34,8 @@ import { relatedZhGuides } from "../lib/zhGuideRelated";
 import { ZH_GUIDE_RELATED } from "../lib/zhGuideRelated.generated";
 import { cleanVisibleSourceText } from "../lib/visibleText";
 import { resolveProductImages, FALLBACK_PRODUCT_IMAGE, normalizeMediaUrl } from "../lib/productImages";
+import { firstPartyMediaUrl } from "../lib/responsiveImages";
+import { zhCategoryFaqs } from "../lib/zhGuideCategoryFaq";
 import { renderRichContent } from "../lib/richContent";
 import { renderGuideCategoryIndexHtml } from "../lib/guideCategoryIndexHtml";
 import { renderZhGuideCategoryNavHtml } from "../lib/zhGuideCategoryNavHtml";
@@ -773,6 +775,7 @@ export default function GuidesSection({
       return {
         ...categoryCopy,
         listHeading: categoryCopy.h1,
+        faqs: [],
       };
     }
     return null;
@@ -1167,7 +1170,7 @@ export default function GuidesSection({
             lang,
             kind: "guide",
           }),
-          image: normalizeMediaUrl(resolveCardImage(found.imageUrl, found.content)) || undefined,
+          image: firstPartyMediaUrl(normalizeMediaUrl(resolveCardImage(found.imageUrl, found.content))) || undefined,
           canonicalPath: typeof window !== "undefined" ? window.location.pathname : "",
           // Pass the URL slug: the resolver is path-only, so without it a
           // stroller guide inherits the balance-bike topic keywords (the
@@ -1583,8 +1586,8 @@ export default function GuidesSection({
 
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 border-b border-slate-50 pb-8 mb-8 relative z-10">
             <div className="space-y-6 text-left">
-              <span className="inline-flex items-center gap-2 px-4 py-1.5 bg-orange-500/15 border border-orange-500/30 text-orange-500 text-[10px] font-black uppercase tracking-widest rounded-full shadow-lg">
-                <Zap className="w-4 h-4 text-orange-500 fill-orange-500 animate-pulse" />
+              <span className="inline-flex items-center gap-2 px-4 py-1.5 bg-orange-500/15 border border-orange-500/30 text-orange-800 text-[10px] font-black uppercase tracking-widest rounded-full shadow-lg">
+                <Zap className="w-4 h-4 text-orange-800 fill-orange-500 animate-pulse" />
                 {lang === "en" ? "Smart Wizard" : "智能选车助手"}
               </span>
             {compositeCopy ? (
@@ -1598,6 +1601,15 @@ export default function GuidesSection({
                 <p className="km-heading-copy km-body-copy text-sm md:text-base text-slate-500 font-semibold max-w-4xl leading-relaxed">
                   {compositeCopy.intro}
                 </p>
+                {compositeCopy.faqs?.length ? (
+                  <div className="max-w-4xl">
+                    <SectionFaq
+                      route={`/guides/${activeProductCategory ?? ""}/${activeCategory ?? ""}`}
+                      lang={lang}
+                      faqs={compositeCopy.faqs}
+                    />
+                  </div>
+                ) : null}
               </>
             ) : topicPage ? (
               // /guides/<topic>: mirror the prerendered heading.
@@ -1636,7 +1648,7 @@ export default function GuidesSection({
             ) : (
               <>
                 <h1 className="km-page-title km-home-statement-title text-slate-900 max-w-5xl flex items-center gap-2">
-                  <Calculator className="w-6 h-6 text-orange-500 shrink-0" />
+                  <Calculator className="w-6 h-6 text-orange-700 shrink-0" />
                   {GUIDES_WIZARD_H1[lang]}
                 </h1>
                 <p className="km-heading-copy km-body-copy text-sm md:text-base text-slate-500 font-semibold max-w-4xl leading-relaxed">
@@ -1745,14 +1757,14 @@ export default function GuidesSection({
             {/* Simulated logic matching results list */}
             <div className="space-y-3 relative z-10">
               <div className="flex justify-between items-center px-2">
-                <h3 className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em]">
+                <h3 className="text-[11px] font-black text-slate-600 uppercase tracking-[0.2em]">
                   {lang === "en" 
                     ? `Matching Models (${matchRecommendations.matches.length})` 
                     : `为您精准推荐 (${matchRecommendations.matches.length})`}
                 </h3>
                 <button 
                   onClick={handleApplyWizardToProfile} 
-                  className="text-[11px] text-orange-500 hover:text-orange-600 font-black flex items-center gap-1 transition-all hover:gap-2"
+                  className="text-[11px] text-orange-700 hover:text-orange-600 font-black flex items-center gap-1 transition-all hover:gap-2"
                 >
                   {lang === "en" ? "Apply to Profile" : "同步参数并应用"} <ChevronRight className="w-3 h-3" />
                 </button>
@@ -1760,7 +1772,7 @@ export default function GuidesSection({
 
               {matchRecommendations.matches.length === 0 ? (
                 <div className="p-12 text-center bg-slate-50 rounded-4xl border border-slate-100 shadow-inner">
-                  <AlertTriangle className="w-12 h-12 text-orange-500 mx-auto mb-4 animate-bounce" />
+                  <AlertTriangle className="w-12 h-12 text-orange-700 mx-auto mb-4 animate-bounce" />
                   <span className="text-slate-900 font-black block text-lg mb-2">
                     {lang === "en" ? "No matches found" : "哎呀，没找到完美匹配"}
                   </span>
@@ -1829,11 +1841,11 @@ export default function GuidesSection({
 
                                   <div className="space-y-2.5">
                                     <div className="flex justify-between items-center">
-                                      <span className="text-slate-400 font-bold text-[11px]">{lang === "en" ? "Weight" : "产品自重"}</span>
-                                      <strong className={`${isPerfectWeight ? "text-emerald-500" : "text-orange-500"} text-[13px] font-black`}>{formatWeight(dispProduct.weight, currencyData.code)}</strong>
+                                      <span className="text-slate-600 font-bold text-[11px]">{lang === "en" ? "Weight" : "产品自重"}</span>
+                                      <strong className={`${isPerfectWeight ? "text-emerald-700" : "text-orange-700"} text-[13px] font-black`}>{formatWeight(dispProduct.weight, currencyData.code)}</strong>
                                     </div>
                                     <div className="flex justify-between items-center">
-                                      <span className="text-slate-400 font-bold text-[11px]">{lang === "en" ? "Price" : "参考售价"}</span>
+                                      <span className="text-slate-600 font-bold text-[11px]">{lang === "en" ? "Price" : "参考售价"}</span>
                                       <strong className="text-slate-900 font-black text-[13px]">{formatCurrencyFromUsd(dispProduct.price, currencyData, lang)}</strong>
                                     </div>
                                   </div>
@@ -1845,7 +1857,7 @@ export default function GuidesSection({
                                       e.stopPropagation();
                                       openProductDetail();
                                     }}
-                                    className="w-full py-3 bg-white border border-slate-200/90 hover:border-orange-300 text-slate-600 hover:text-orange-500 font-black text-[11px] uppercase rounded-full transition-all active:scale-[0.99] cursor-pointer text-center"
+                                    className="w-full py-3 bg-white border border-slate-200/90 hover:border-orange-300 text-slate-600 hover:text-orange-700 font-black text-[11px] uppercase rounded-full transition-all active:scale-[0.99] cursor-pointer text-center"
                                   >
                                     {lang === "en" ? "View Report ➔" : "查看详情 ➔"}
                                   </button>
@@ -1925,7 +1937,7 @@ export default function GuidesSection({
             
             {/* Category selection tab bar: Stroller (Default) and remaining categories */}
             <div className="pb-6 border-b border-slate-100">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-3.5 pl-1 font-sans">
+              <span className="text-[10px] font-black text-slate-600 uppercase tracking-widest block mb-3.5 pl-1 font-sans">
                 {lang === "en" ? "Step 1: Select Kid's Ride-On Category" : "第一步：选择您要测评的宝宝座驾品类"}
               </span>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
@@ -1966,7 +1978,12 @@ export default function GuidesSection({
                       event.preventDefault();
                       handleProductCategoryClick(cat.id);
                     }}
-                    aria-pressed={wizardCategory === cat.id}
+                    // aria-pressed is not allowed on a link (Lighthouse
+                    // aria-allowed-attr, audit 2027-01-02). These chips ARE
+                    // links to real category URLs, so the active one marks
+                    // itself with aria-current="page" — the same state, in
+                    // the attribute the role supports.
+                    aria-current={wizardCategory === cat.id ? "page" : undefined}
                     className={`py-3.5 px-4 rounded-2xl flex items-center justify-center gap-2.5 font-black text-[11px] leading-none transition-all border cursor-pointer active:scale-95 select-none no-underline ${
                       wizardCategory === cat.id
                         ? "bg-slate-900 border-slate-900 text-white shadow-lg shadow-slate-950/15"
@@ -1983,9 +2000,9 @@ export default function GuidesSection({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-xs text-slate-600 text-left">
               {/* Input 1: Age */}
               <div className="bg-slate-50 p-6 rounded-4xl border border-slate-100 space-y-4 shadow-sm hover:shadow-md transition-shadow">
-                <label className="text-slate-400 font-black uppercase tracking-wider flex items-center justify-between text-[10px]">
+                <label className="text-slate-600 font-black uppercase tracking-wider flex items-center justify-between text-[10px]">
                   <span>{lang === "en" ? "2. Age" : "2. 宝宝年龄"}</span>
-                  <span className="text-orange-500 text-sm">{wizardAge} {lang === "en" ? "yrs" : "岁"}</span>
+                  <span className="text-orange-700 text-sm">{wizardAge} {lang === "en" ? "yrs" : "岁"}</span>
                 </label>
                 <div className="border-b border-slate-200 pb-2">
                   <input
@@ -2003,16 +2020,16 @@ export default function GuidesSection({
                     className="w-full accent-orange-500 h-5 bg-transparent border-0 rounded-none appearance-none cursor-pointer"
                   />
                 </div>
-                <span className="text-[10px] text-slate-400 font-medium block">
+                <span className="text-[10px] text-slate-600 font-medium block">
                   {lang === "en" ? "Calculates critical safety threshold" : "用于实时更新安全称重死线"}
                 </span>
               </div>
 
               {/* Input 2: Height */}
               <div className="bg-slate-50 p-6 rounded-4xl border border-slate-100 space-y-4 shadow-sm hover:shadow-md transition-shadow">
-                <label className="text-slate-400 font-black uppercase tracking-wider flex items-center justify-between text-[10px]">
+                <label className="text-slate-600 font-black uppercase tracking-wider flex items-center justify-between text-[10px]">
                   <span>{lang === "en" ? "3. Height" : "3. 身高"}</span>
-                  <span className="text-orange-500 text-sm">{formatHeight(wizardHeight, currencyData.code)}</span>
+                  <span className="text-orange-700 text-sm">{formatHeight(wizardHeight, currencyData.code)}</span>
                 </label>
                 <div className="border-b border-slate-200 pb-2">
                   <input
@@ -2035,9 +2052,9 @@ export default function GuidesSection({
 
               {/* Input 3: Inseam */}
               <div className="bg-slate-50 p-6 rounded-4xl border border-slate-100 space-y-4 shadow-sm hover:shadow-md transition-shadow">
-                <label className="text-slate-400 font-black uppercase tracking-wider flex items-center justify-between text-[10px]">
+                <label className="text-slate-600 font-black uppercase tracking-wider flex items-center justify-between text-[10px]">
                   <span>{lang === "en" ? "4. Inseam" : "4. 跨高"}</span>
-                  <span className="text-orange-500 text-sm">{formatHeight(wizardInseam, currencyData.code)}</span>
+                  <span className="text-orange-700 text-sm">{formatHeight(wizardInseam, currencyData.code)}</span>
                 </label>
                 <div className="border-b border-slate-200 pb-2">
                   <input
@@ -2056,9 +2073,9 @@ export default function GuidesSection({
 
               {/* Input 4: Weight */}
               <div className="bg-slate-50 p-6 rounded-4xl border border-slate-100 space-y-4 shadow-sm hover:shadow-md transition-shadow">
-                <label className="text-slate-400 font-black uppercase tracking-wider flex items-center justify-between text-[10px]">
+                <label className="text-slate-600 font-black uppercase tracking-wider flex items-center justify-between text-[10px]">
                   <span>{lang === "en" ? "5. Weight" : "5. 体重"}</span>
-                  <span className="text-rose-500 text-sm font-black">{formatWeight(wizardWeight, currencyData.code)}</span>
+                  <span className="text-rose-700 text-sm font-black">{formatWeight(wizardWeight, currencyData.code)}</span>
                 </label>
                 <div className="border-b border-slate-200 pb-2">
                   <input
@@ -2076,16 +2093,16 @@ export default function GuidesSection({
                     className="w-full accent-orange-500 h-5 bg-transparent border-0 rounded-none appearance-none cursor-pointer"
                   />
                 </div>
-                <span className="text-[10px] text-slate-400 font-medium block">
+                <span className="text-[10px] text-slate-600 font-medium block">
                   {lang === "en" ? "Calculates 30% safety threshold" : "用于实时更新安全称重死线"}
                 </span>
               </div>
 
               {/* Input 5: Budget */}
               <div className="bg-slate-50 p-6 rounded-4xl border border-slate-100 space-y-4 shadow-sm hover:shadow-md transition-shadow sm:col-span-2">
-                <label className="text-slate-400 font-black uppercase tracking-wider flex items-center justify-between text-[10px]">
+                <label className="text-slate-600 font-black uppercase tracking-wider flex items-center justify-between text-[10px]">
                   <span>{lang === "en" ? "6. Purchase Budget Limit" : "6. 近期购车预算上限"}</span>
-                  <span className="text-emerald-500 text-sm font-black">
+                  <span className="text-emerald-700 text-sm font-black">
                     {formatCurrencyFromUsd(wizardBudget, currencyData, lang, 2)}
                   </span>
                 </label>
@@ -2106,7 +2123,7 @@ export default function GuidesSection({
 
               {/* Input 6: Scenario */}
               <div className="bg-slate-50 p-6 rounded-4xl border border-slate-100 space-y-4 shadow-sm hover:shadow-md transition-shadow sm:col-span-2">
-                <label className="text-slate-400 font-black uppercase tracking-wider block text-[10px]">
+                <label className="text-slate-600 font-black uppercase tracking-wider block text-[10px]">
                   {lang === "en" ? "7. Primary Usage Scenario" : "7. 核心日常使用环境"}
                 </label>
                 <select
@@ -2166,6 +2183,22 @@ export default function GuidesSection({
         </section>
       )}
 
+      {/* Chinese category-hub FAQ (2027-01-02 audit P2): same zhCategoryFaqs
+          objects the prerender publishes as FAQPage JSON-LD on the five
+          /zh/guides/<category>/ pages. */}
+      {lang === "zh" &&
+        isGuideCategoryId(activeProductCategory) &&
+        !activeArticleId &&
+        !topicPage && (
+          <div className="max-w-4xl">
+            <SectionFaq
+              route={`/zh/guides/${activeProductCategory}`}
+              lang={lang}
+              faqs={zhCategoryFaqs(activeProductCategory)}
+            />
+          </div>
+        )}
+
       {/* The hub's two questions, read from the module the prerender also
           reads. They were published in the FAQPage node while the SPA rendered
           no Q&A at all, so the crawler document answered questions the reader
@@ -2204,7 +2237,7 @@ export default function GuidesSection({
                 row to en makes the hydrated zh hub match its static document
                 and stops it handing a Chinese reader English destinations. */}
             <div className="flex flex-wrap items-center gap-2 pt-6">
-              <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">
+              <span className="text-[11px] font-black uppercase tracking-widest text-slate-600">
                 {lang === "en" ? "Browse by topic:" : "按主题浏览："}
               </span>
               {GUIDES_TOPIC_PAGE_IDS.map((topic) => (
@@ -2220,7 +2253,7 @@ export default function GuidesSection({
                       window.location.href = path;
                     }
                   }}
-                  className="px-3.5 py-1.5 rounded-full border border-slate-200 bg-white text-[11px] font-bold text-slate-600 hover:text-orange-500 hover:border-orange-300 transition-colors"
+                  className="px-3.5 py-1.5 rounded-full border border-slate-200 bg-white text-[11px] font-bold text-slate-600 hover:text-orange-700 hover:border-orange-300 transition-colors"
                 >
                   {GUIDE_CATEGORY_LABELS[topic]?.[lang] || GUIDES_TOPIC_PAGES[topic].h1}
                 </a>
@@ -2262,7 +2295,7 @@ export default function GuidesSection({
             <div className="max-w-3xl mx-auto bg-white border border-slate-100 rounded-[40px] p-8 sm:p-12 space-y-8 shadow-2xl relative animate-fade-in text-left">
               <button
                 onClick={handleArticleClose}
-                className="flex items-center gap-2 text-xs text-orange-500 hover:text-orange-600 font-black uppercase pb-6 border-b border-slate-50 mb-6"
+                className="flex items-center gap-2 text-xs text-orange-700 hover:text-orange-600 font-black uppercase pb-6 border-b border-slate-50 mb-6"
               >
                 <ArrowLeft className="w-4 h-4" />
                 {lang === "en" ? "Back to Guides" : "返回指南目录"}
@@ -2284,15 +2317,15 @@ export default function GuidesSection({
 
                 <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 font-bold">
                   <span className="flex items-center gap-1.5">
-                    <Briefcase className="w-4 h-4 text-orange-500" />
+                    <Briefcase className="w-4 h-4 text-orange-700" />
                     {guide.author}
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <Calendar className="w-4 h-4 text-orange-500" />
+                    <Calendar className="w-4 h-4 text-orange-700" />
                     {guide.publishDate}
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-orange-500" />
+                    <Clock className="w-4 h-4 text-orange-700" />
                     {guide.readTime}
                   </span>
                 </div>
@@ -2340,7 +2373,7 @@ export default function GuidesSection({
 
               {relatedReviews.length > 0 && onOpenReviewPath && (
                 <div className="pt-8 border-t border-slate-50 space-y-3">
-                  <p className="text-xs font-black uppercase tracking-widest text-slate-400">
+                  <p className="text-xs font-black uppercase tracking-widest text-slate-600">
                     {lang === "en" ? "Related Reviews" : "相关评测"}
                   </p>
                   <div className="grid sm:grid-cols-2 gap-3">
@@ -2353,7 +2386,7 @@ export default function GuidesSection({
                         <span className="text-sm font-bold text-slate-700 group-hover:text-orange-600 leading-snug">
                           {review.title}
                         </span>
-                        <ChevronRight className="w-4 h-4 shrink-0 text-slate-300 group-hover:text-orange-500" />
+                        <ChevronRight className="w-4 h-4 shrink-0 text-slate-300 group-hover:text-orange-700" />
                       </button>
                     ))}
                   </div>
@@ -2374,7 +2407,7 @@ export default function GuidesSection({
                 if (!siblings.length) return null;
                 return (
                   <div className="pt-8 border-t border-slate-50 space-y-3">
-                    <p className="text-xs font-black uppercase tracking-widest text-slate-400">
+                    <p className="text-xs font-black uppercase tracking-widest text-slate-600">
                       相关中文指南
                     </p>
                     <div className="grid sm:grid-cols-2 gap-3">
@@ -2409,7 +2442,7 @@ export default function GuidesSection({
                 const byId = new Map((productsData || []).map((p) => [String(p.id || ""), p]));
                 return (
                   <div className="pt-8 border-t border-slate-50 space-y-3">
-                    <p className="text-xs font-black uppercase tracking-widest text-slate-400">
+                    <p className="text-xs font-black uppercase tracking-widest text-slate-600">
                       {lang === "en" ? "Products Mentioned in This Guide" : "指南中提到的产品"}
                     </p>
                     <div className="grid sm:grid-cols-2 gap-3">
@@ -2435,7 +2468,7 @@ export default function GuidesSection({
                             className="px-5 py-4 bg-slate-50 hover:bg-orange-50 border border-slate-100 hover:border-orange-200 rounded-2xl block transition-all"
                           >
                             <span className="text-sm font-bold text-slate-700 hover:text-orange-600 leading-snug">{label}</span>
-                            <span className="block mt-1 text-xs text-slate-400 font-semibold">
+                            <span className="block mt-1 text-xs text-slate-600 font-semibold">
                               {lang === "en" ? "Score, specs & safety checklist" : "评分、规格与安全清单"}
                             </span>
                           </a>
@@ -2468,7 +2501,7 @@ export default function GuidesSection({
 
               {/* Related reading — cross-section internal links */}
               <div className="flex flex-wrap items-center gap-2.5 pt-6">
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <span className="text-[10px] font-black uppercase tracking-widest text-slate-600">
                   {lang === "zh" ? "相关阅读：" : "Related reading:"}
                 </span>
                 {([
@@ -2490,7 +2523,7 @@ export default function GuidesSection({
                         window.location.href = link.href;
                       }
                     }}
-                    className="px-3.5 py-1.5 rounded-full border border-slate-200 bg-white text-[11px] font-bold text-slate-600 hover:text-orange-500 hover:border-orange-300 transition-colors"
+                    className="px-3.5 py-1.5 rounded-full border border-slate-200 bg-white text-[11px] font-bold text-slate-600 hover:text-orange-700 hover:border-orange-300 transition-colors"
                   >
                     {link.label}
                   </a>
@@ -2571,7 +2604,7 @@ export default function GuidesSection({
 
                 <div className="p-6 sm:p-8 bg-white text-slate-900">
                   <div className="relative mb-6">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-4 top-4" />
+                    <Search className="w-4 h-4 text-slate-600 absolute left-4 top-4" />
                     <input
                       type="text"
                       value={searchQuery}
@@ -2617,15 +2650,15 @@ export default function GuidesSection({
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-start gap-3 min-w-0">
-                              <span className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 transition-all ${selectedCategory === c.id ? "bg-white/20 text-white shadow-md shadow-white/20" : "bg-orange-50 text-orange-500 group-hover:bg-orange-100 group-hover:shadow-md group-hover:shadow-orange-500/10"}`}>
+                              <span className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 transition-all ${selectedCategory === c.id ? "bg-white/20 text-white shadow-md shadow-white/20" : "bg-orange-50 text-orange-700 group-hover:bg-orange-100 group-hover:shadow-md group-hover:shadow-orange-500/10"}`}>
                                 <Icon className="w-5 h-5" />
                               </span>
                               <span className="min-w-0">
                                 <span className="block text-sm font-black leading-tight">{c.label}</span>
-                                <span className={`block text-[11px] font-bold mt-1 leading-snug ${selectedCategory === c.id ? "text-white/80" : "text-slate-400"}`}>{c.deck}</span>
+                                <span className={`block text-[11px] font-bold mt-1 leading-snug ${selectedCategory === c.id ? "text-white/80" : "text-slate-600"}`}>{c.deck}</span>
                               </span>
                             </div>
-                            <span className={`text-[10px] font-black rounded-full px-2.5 py-1 shrink-0 border transition-colors ${selectedCategory === c.id ? "bg-white/15 border-white/20 text-white" : "bg-slate-50 border-slate-100 text-slate-400 group-hover:bg-orange-50 group-hover:border-orange-100"}`}>{count}</span>
+                            <span className={`text-[10px] font-black rounded-full px-2.5 py-1 shrink-0 border transition-colors ${selectedCategory === c.id ? "bg-white/15 border-white/20 text-white" : "bg-slate-50 border-slate-100 text-slate-600 group-hover:bg-orange-50 group-hover:border-orange-100"}`}>{count}</span>
                           </div>
                         </a>
                       );
@@ -2637,7 +2670,7 @@ export default function GuidesSection({
 
             {filteredGuides.length === 0 ? (
               <div className="p-16 text-center bg-gradient-to-br from-orange-50/80 to-amber-50/60 border border-orange-100 rounded-[48px] shadow-lg shadow-orange-500/10 space-y-6">
-                <p className="text-slate-400 font-medium">
+                <p className="text-slate-600 font-medium">
                   {searchQuery
                     ? (lang === "en"
                         ? `No match found for search query "${searchQuery}".`
@@ -2722,7 +2755,7 @@ export default function GuidesSection({
                           <span className="text-slate-600">{pagedGuides[0].publishDate}</span>
                           <span className="text-slate-600 flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{pagedGuides[0].readTime}</span>
                         </div>
-                        <h3 className="km-card-title text-slate-950 group-hover:text-orange-500 transition-colors">
+                        <h3 className="km-card-title text-slate-950 group-hover:text-orange-700 transition-colors">
                           {pagedGuides[0].title}
                         </h3>
                         <p className="km-heading-copy km-body-copy text-sm text-slate-500 font-medium line-clamp-3">
@@ -2782,10 +2815,10 @@ export default function GuidesSection({
                           <span className="bg-slate-50 text-slate-500 px-3 py-1 rounded-full font-black uppercase border border-slate-100 group-hover:bg-orange-50 group-hover:text-orange-600 group-hover:border-orange-100 transition-colors">
                             {guide.categoryLabel}
                           </span>
-                          <span className="text-slate-400 font-bold shrink-0">{guide.publishDate}</span>
+                          <span className="text-slate-600 font-bold shrink-0">{guide.publishDate}</span>
                         </div>
 
-                        <h3 className="km-card-title text-slate-900 group-hover:text-orange-500 transition-colors line-clamp-2">
+                        <h3 className="km-card-title text-slate-900 group-hover:text-orange-700 transition-colors line-clamp-2">
                           {guide.title}
                         </h3>
                         <p className="km-heading-copy km-body-copy text-slate-500 text-xs line-clamp-2 font-medium">
@@ -2793,8 +2826,8 @@ export default function GuidesSection({
                         </p>
                       </div>
 
-                      <div className="flex justify-end items-center text-[10px] text-slate-400 pt-2 border-t border-slate-50 font-bold">
-                        <span className="text-orange-500 font-black flex items-center gap-1 shrink-0">
+                      <div className="flex justify-end items-center text-[10px] text-slate-600 pt-2 border-t border-slate-50 font-bold">
+                        <span className="text-orange-700 font-black flex items-center gap-1 shrink-0">
                           {lang === "en" ? "Read" : "阅读"}<ChevronRight className="w-3.5 h-3.5" />
                         </span>
                       </div>
@@ -2809,7 +2842,7 @@ export default function GuidesSection({
                     <button
                       onClick={() => handleGuidesPageNavigate(Math.max(1, safePage - 1))}
                       disabled={safePage <= 1}
-                      className="w-10 h-10 rounded-2xl border border-orange-200 bg-white hover:bg-orange-50 text-orange-500 disabled:opacity-30 disabled:bg-slate-50 disabled:border-slate-200 disabled:text-slate-300 flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                      className="w-10 h-10 rounded-2xl border border-orange-200 bg-white hover:bg-orange-50 text-orange-700 disabled:opacity-30 disabled:bg-slate-50 disabled:border-slate-200 disabled:text-slate-300 flex items-center justify-center transition-all cursor-pointer active:scale-95"
                       aria-label={lang === "en" ? "Go to previous page" : "上一页"}
                     >
                       <svg aria-hidden="true" viewBox="0 0 20 20" className="w-4 h-4" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -2832,7 +2865,7 @@ export default function GuidesSection({
                     <button
                       onClick={() => handleGuidesPageNavigate(Math.min(totalPages, safePage + 1))}
                       disabled={safePage >= totalPages}
-                      className="w-10 h-10 rounded-2xl border border-orange-200 bg-white hover:bg-orange-50 text-orange-500 disabled:opacity-30 disabled:bg-slate-50 disabled:border-slate-200 disabled:text-slate-300 flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                      className="w-10 h-10 rounded-2xl border border-orange-200 bg-white hover:bg-orange-50 text-orange-700 disabled:opacity-30 disabled:bg-slate-50 disabled:border-slate-200 disabled:text-slate-300 flex items-center justify-center transition-all cursor-pointer active:scale-95"
                       aria-label={lang === "en" ? "Go to next page" : "下一页"}
                     >
                       <svg aria-hidden="true" viewBox="0 0 20 20" className="w-4 h-4" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -2846,7 +2879,7 @@ export default function GuidesSection({
                   {lang === "en" ? (
                     <>
                       After checking your child's fit, compare published handling specs in our{" "}
-                      <a href="/reviews" className="text-orange-500 hover:text-orange-600 font-black underline decoration-orange-200 underline-offset-4">
+                      <a href="/reviews" className="text-orange-700 hover:text-orange-600 font-black underline decoration-orange-200 underline-offset-4">
                         evidence-based jogging stroller reviews
                       </a>
                       . We compare published braking, frame, and comfort specs so parents can move from sizing advice to safer product decisions.
@@ -2854,7 +2887,7 @@ export default function GuidesSection({
                   ) : (
                     <>
                       完成尺寸和场景判断后，可继续查看我们的{" "}
-                      <a href="/reviews" className="text-orange-500 hover:text-orange-600 font-black underline decoration-orange-200 underline-offset-4">
+                      <a href="/reviews" className="text-orange-700 hover:text-orange-600 font-black underline decoration-orange-200 underline-offset-4">
                         童车评测
                       </a>
                       ，用公开规格中的制动、车架与舒适度配置完成下一步筛选。

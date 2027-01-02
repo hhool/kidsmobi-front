@@ -132,6 +132,12 @@ function waitForAppStylesheet(): Promise<void> {
   ).filter((link) => {
     const href = link.getAttribute('href') || '';
     if (!href) return false;
+    // Only the app's own hashed CSS bundle needs to be present before React
+    // mounts. The self-hosted font sheet (/fonts/fonts.css, 645 KB / 606
+    // Noto Sans SC slices) is a progressive enhancement: gating hydration on
+    // it delayed TTI by seconds on Chinese pages (2027-01-02 audit H2/M9),
+    // while the critical CSS already provides the fallback font stack.
+    if (href.startsWith('/fonts/')) return false;
     try {
       return new URL(href, window.location.href).origin === window.location.origin;
     } catch {

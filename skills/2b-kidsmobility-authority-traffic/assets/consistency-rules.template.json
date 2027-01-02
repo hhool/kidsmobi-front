@@ -1,0 +1,53 @@
+{
+  "version": "1.0.0",
+  "site": "ReplaceWithSiteBrand",
+  "evidence_boundary": "Based on published specifications and public recall records; not laboratory measurements.",
+  "scope": {
+    "dist_html": "dist/**/*.html",
+    "dist_text": ["dist/llms.txt"],
+    "src_files": ["src/**/*.ts", "src/**/*.tsx"],
+    "cms_snapshot": "scripts/cms-snapshots/products.json"
+  },
+  "policy_anchors": [
+    {
+      "id": "ANCHOR-EVIDENCE",
+      "file": "src/config/pageCopy.ts",
+      "regex": "published specification sheet, not from our own instruments",
+      "note": "FAQ evidence boundary"
+    }
+  ],
+  "wording_rules": [
+    {
+      "id": "R-WORD-01",
+      "label": "implied-first-party-measurement",
+      "regex": "\\btest weights\\b",
+      "flags": "gi",
+      "targets": ["dist_html", "dist_text", "src_files"],
+      "fix": "Replace with 'published weights' or 'listed weights'."
+    }
+  ],
+  "ranking_rules": [
+    {
+      "id": "R-RANK-01",
+      "name": "faq-coaster-brake-vs-ranking",
+      "policy_regex": "strongly discourage pedal-back coaster brakes",
+      "section_heading": "Best Kids Bikes",
+      "forbidden_field_regex": "coaster",
+      "fix": "Filter violating models from the ranking or scope the FAQ to a stated age segment and log the change in Methodology."
+    }
+  ],
+  "category_rules": [
+    {
+      "id": "R-CAT-01",
+      "name": "jogging-stroller-featured-membership",
+      "shelf_marker": "jogging stroller picks",
+      "forbidden_title_regex": "\\b(?:travel system|3-in-1)\\b",
+      "fix": "Re-shelf the item or correct the shelf label."
+    }
+  ],
+  "declared_thresholds": [
+    { "value": "42mm", "context": "brake lever grip reach", "source": "site FAQ" },
+    { "value": "30%", "context": "product weight vs child body weight", "source": "site FAQ + Methodology" }
+  ],
+  "allowlist": []
+}

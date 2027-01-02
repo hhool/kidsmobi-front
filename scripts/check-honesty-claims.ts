@@ -230,6 +230,18 @@ const FORBIDDEN: Entry[] = [
     sanitized: false,
     note: "fake 'quality inspection group' persona removed from guidesData; kept as a watch phrase (no sanitizer rule — it is a byline, not a testing claim)",
   },
+  // P1 (claude-seo audit 2027-01-02): the cardSummary template printed the raw
+  // brake field — "braking is yes" (30), "braking is no" (19), "braking is n/a"
+  // (1), "braking is rear braking" (5) — into meta/og descriptions on 81 pages.
+  // The template (scripts/fix_product_card_descriptions_v2.mjs), the live CMS
+  // rows (scripts/fix_braking_sentence.mjs, 88 rewritten) and a sanitizer rule
+  // are all fixed; this is the dist-level backstop.
+  {
+    text: "braking is <boolean/n-a>",
+    sample: "Spec highlights: the 11.6 lb build; braking is yes.",
+    regex: /braking is (?:yes|no|n\/?a|na|none|unknown|true|false)\b/gi,
+    sanitized: true,
+  },
 ];
 
 const distDir = resolve(process.cwd(), "dist");

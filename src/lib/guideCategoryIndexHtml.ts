@@ -52,7 +52,7 @@ const esc = (value: string): string =>
 
 const LINK_STYLE = "color:#334155;text-decoration:none;";
 const SUB_STYLE = "margin:0 0 8px;color:#475569;";
-const NAV_LINK_STYLE = "color:#ea580c;font-weight:700;text-decoration:none;";
+const NAV_LINK_STYLE = "color:#c2410c;font-weight:700;text-decoration:none;";
 
 /**
  * The six wizard chips, as crawlable links in the STATIC document.
@@ -123,7 +123,7 @@ export function renderGuideCategoryIndexHtml(): string {
         )
         .join("\n            ");
       const hubs = group.hubs.length
-        ? `<p style="margin:12px 0 6px;font-size:0.8rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#94a3b8;">Category buying guides</p>
+        ? `<p style="margin:12px 0 6px;font-size:0.8rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#475569;">Category buying guides</p>
           <ul style="margin:0;padding-left:1.15rem;">
             ${group.hubs
               .map(
@@ -134,15 +134,15 @@ export function renderGuideCategoryIndexHtml(): string {
           </ul>`
         : "";
       return `        <details style="border-top:1px solid #e2e8f0;padding:14px 0;">
-          <summary style="cursor:pointer;font-size:1.05rem;font-weight:800;color:#0f172a;">${esc(group.keyword)} <span style="font-size:0.8rem;font-weight:600;color:#94a3b8;">· ${group.articles.length} guides</span></summary>
-          <p style="${SUB_STYLE}margin-top:12px;"><a href="${esc(group.featuredHref)}" style="color:#ea580c;font-weight:700;">${esc(
+          <summary style="cursor:pointer;font-size:1.05rem;font-weight:800;color:#0f172a;">${esc(group.keyword)} <span style="font-size:0.8rem;font-weight:600;color:#475569;">· ${group.articles.length} guides</span></summary>
+          <p style="${SUB_STYLE}margin-top:12px;"><a href="${esc(group.featuredHref)}" style="color:#c2410c;font-weight:700;">${esc(
             group.articles.find((a) => a.href === group.featuredHref)?.title || group.keyword,
           )}</a></p>
           <ul style="margin:0;padding-left:1.15rem;">
             ${articles}
           </ul>
           ${hubs}
-          <p style="margin:12px 0 0;"><a href="${esc(group.picksHref)}" style="color:#ea580c;font-weight:700;">Browse ${esc(group.keyword)} picks</a></p>
+          <p style="margin:12px 0 0;"><a href="${esc(group.picksHref)}" style="color:#c2410c;font-weight:700;">Browse ${esc(group.keyword)} picks</a></p>
         </details>`;
     })
     .join("\n");
@@ -158,8 +158,8 @@ export function renderGuideCategoryIndexHtml(): string {
   return `<section id="guide_category_index" style="padding:22px 0;border-top:1px solid #e2e8f0;" data-guide-index-schema="${INDEX.schema}">
   <h2 style="margin:0 0 6px;font-size:1.5rem;">Buying guides by category</h2>
   <p style="margin:0 0 14px;color:#475569;">Every published guide grouped by the product family it covers. Open a family to see its articles and category buying guides.</p>
-  <p style="margin:0 0 16px;line-height:1.9;font-size:0.9rem;"><span style="font-size:0.8rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#94a3b8;">Browse by category:</span> ${categoryNav}</p>
-  <p style="margin:0 0 18px;line-height:1.9;font-size:0.9rem;"><span style="font-size:0.8rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#94a3b8;">Every guide in a family:</span> ${axisNav}</p>
+  <p style="margin:0 0 16px;line-height:1.9;font-size:0.9rem;"><span style="font-size:0.8rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#475569;">Browse by category:</span> ${categoryNav}</p>
+  <p style="margin:0 0 18px;line-height:1.9;font-size:0.9rem;"><span style="font-size:0.8rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#475569;">Every guide in a family:</span> ${axisNav}</p>
 ${groups}
 </section>`;
 }

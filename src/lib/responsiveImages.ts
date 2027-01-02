@@ -19,6 +19,43 @@ export function responsiveImageFor(src: string | undefined | null): ResponsiveIm
   return RESPONSIVE_IMAGES[src] || null;
 }
 
+const LEGACY_MEDIA_URL = /https:\/\/store\.balancebiketoddler\.com\/[^\s"'<>\\]+/g;
+
+/**
+ * First-party derivative URL for any legacy store media URL that the
+ * generated map covers. Used by og:image, twitter:image, JSON-LD `image` and
+ * sitemap `image:loc` — places where an <img> srcset cannot help because no
+ * <img> is emitted at all (2027-01-02 audit Images M15: 416 pages / 463
+ * image:loc still pointed at the old host).
+ */
+export function firstPartyMediaUrl(raw: string | undefined | null): string {
+  if (!raw) return "";
+  const record = responsiveImageFor(raw);
+  return record ? record.src : raw;
+}
+
+/**
+ * Rewrite every remaining legacy media URL in a rendered document or sitemap
+ * to its first-party derivative. Applied at the single write point alongside
+ * the site-origin rewrite, so the two outputs cannot drift.
+ */
+export function replaceLegacyMediaUrls(text: string, origin = ""): string {
+  const base = origin.replace(/\/$/, "");
+  let out = text.replace(LEGACY_MEDIA_URL, (url) => {
+    const clean = url.replace(/&amp;/g, "&");
+    const mapped = firstPartyMediaUrl(clean);
+    return mapped === clean ? clean : `${base}${mapped}`;
+  });
+  // check:newscovers requires og:image to be absolute AND to match a <img>
+  // src or data-fallback on the page. Once the legacy data-fallback is gone,
+  // promote the first-party derivative in data-fallback to the same absolute
+  // origin as og:image so both stay aligned.
+  if (base) {
+    out = out.replace(/(\bdata-fallback=")(\/images\/derived\/[^"]*)(")/g, `$1${base}$2$3`);
+  }
+  return out;
+}
+
 function escapeAttr(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -85,7 +122,15 @@ export function applyResponsiveImagesToHtml(html: string): string {
     next = applyDimensions(next, record);
     next += ` srcset="${escapeAttr(record.srcset)}" sizes="${RESPONSIVE_SIZES}"`;
     if (record.fallback) {
-      next += ` data-fallback="${escapeAttr(record.fallback)}"`;
+      // Never publish the legacy store host in data-fallback either: if the
+      // WebP cannot be decoded, fall back to a first-party derivative. A
+      // first-party fallback is kept verbatim so check:newscovers can still
+      // match the page's og:image against its visible <img>.
+      const fallback = decodeAttr(record.fallback);
+      const safeFallback = fallback.startsWith("https://store.balancebiketoddler.com/")
+        ? firstPartyMediaUrl(fallback)
+        : fallback;
+      next += ` data-fallback="${escapeAttr(safeFallback)}"`;
       next += ` onerror="this.onerror=null;this.src=this.dataset.fallback"`;
     }
     return `<img${next}>`;
@@ -106,7 +151,12 @@ export function upgradeDomImage(img: HTMLImageElement): void {
     img.setAttribute("width", String(record.width));
     img.setAttribute("height", String(record.height));
   }
-  if (record.fallback) img.dataset.fallback = record.fallback;
+  if (record.fallback) {
+    const fallback = record.fallback;
+    img.dataset.fallback = fallback.startsWith("https://store.balancebiketoddler.com/")
+      ? firstPartyMediaUrl(fallback)
+      : fallback;
+  }
   img.src = record.src;
 }
 

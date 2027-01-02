@@ -37,7 +37,7 @@ import { ChildProfile, Product, ChatMessage, CMSSettings, Evaluation, CMSPageCon
 import { translations, translateProduct, translateNewsArticle, translateGuideArticle, getCurrencyData } from "./lib/translate";
 import { formatWeight, formatHeight } from "./lib/units";
 import { resolveProductImages, normalizeMediaUrl } from "./lib/productImages";
-import { responsiveImageFor } from "./lib/responsiveImages";
+import { firstPartyMediaUrl, responsiveImageFor } from "./lib/responsiveImages";
 import { getProductDisplayTitle, getProductImageAlt, getProductsPageSeoTitle } from "./lib/productSeoText";
 import { productPageOverride } from "./lib/productPageOverrides";
 import { productCategoryPath, productDetailPath, productCategoryUrlSlug, productDetailUrlSlug } from "./lib/productCategoryPaths";
@@ -2765,7 +2765,8 @@ export default function App() {
       return `${origin}${DEFAULT_OG_IMAGE_PATH}`;
     }
     if (/^https?:\/\//i.test(source)) {
-      return source;
+      const mapped = firstPartyMediaUrl(source);
+      return mapped.startsWith("/") ? `${origin}${mapped}` : mapped;
     }
     return `${origin}${source.startsWith("/") ? source : `/${source}`}`;
   };
@@ -4755,6 +4756,13 @@ Would you like to compare brands like Woom, Specialized, or Decathlon, or should
   };
 
   return (
+    <>
+    {/* The cookie banner is a SIBLING of #decision_core, not a child.
+        As a child it entered the page's content column; on the zh hubs its
+        hydrated paragraph (25,112 px^2) was bigger than the static cover's
+        first-paint candidate, so Chrome promoted it to LCP at hydration
+        (audit 2027-01-02 H1). The fragment keeps #decision_core exactly as
+        it was for every selector, while the fixed banner lives outside it. */}
     <div id="decision_core" className="relative min-h-screen overflow-hidden bg-slate-50 text-slate-900 font-sans selection:bg-orange-200 selection:text-slate-900 flex flex-col justify-between">
       
       {/* 2026 Consumer Safe Notice banner */}
@@ -6489,14 +6497,15 @@ Would you like to compare brands like Woom, Specialized, or Decathlon, or should
           </button>
         )}
 
-      {showCookieConsent && (
-        <CookieConsentModal
-          lang={lang}
-          onAcceptAll={() => persistCookieConsent("all", { analytics: true, functional: true })}
-          onEssentialOnly={() => persistCookieConsent("essential", { analytics: false, functional: false })}
-          onSavePreferences={(preferences) => persistCookieConsent("custom", preferences)}
-        />
-      )}
     </div>
+    {showCookieConsent && (
+      <CookieConsentModal
+        lang={lang}
+        onAcceptAll={() => persistCookieConsent("all", { analytics: true, functional: true })}
+        onEssentialOnly={() => persistCookieConsent("essential", { analytics: false, functional: false })}
+        onSavePreferences={(preferences) => persistCookieConsent("custom", preferences)}
+      />
+    )}
+    </>
   );
 }

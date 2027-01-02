@@ -7,15 +7,7 @@ import {
   Maximize2
 } from "lucide-react";
 import ReferenceClusterNav from "./ReferenceClusterNav";
-import { 
-  Radar, 
-  RadarChart, 
-  PolarGrid, 
-  PolarAngleAxis, 
-  PolarRadiusAxis, 
-  ResponsiveContainer, 
-  Tooltip 
-} from "recharts";
+import LazySafetyRadarChart from "./LazySafetyRadarChart";
 import { Product, CMSSettings } from "../types";
 import { translateProduct } from "../lib/translate";
 import { amazonAffiliateUrl, resolveAmazonTag } from "../lib/trackingConfig";
@@ -1386,29 +1378,6 @@ export default function DetailedProductView({
     return true;
   });
 
-  const CustomRadarTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      const data = payload[0].payload;
-      return (
-        <div className="bg-white border border-slate-200 p-4 rounded-2xl shadow-xl space-y-2 text-xs pointer-events-none z-50">
-          <div className="font-bold text-slate-800 border-b border-slate-50 pb-2 flex items-center gap-2">
-            <div className="w-1.5 h-1.5 rounded-full bg-orange-500"></div>
-            {data.subject}
-          </div>
-          <div className="space-y-1.5">
-            {payload.map((item: any, idx: number) => (
-              <div key={idx} className="flex items-center justify-between gap-8">
-                <span className="text-slate-500 font-medium">{item.name}:</span>
-                <span className={`${item.dataKey === "scoreA" ? "text-orange-600" : "text-indigo-600"} font-black text-right`}>{item.value} / 10</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      );
-    }
-    return null;
-  };
-
   return (
     <div id="detailed_product_view" className="max-w-4xl mx-auto space-y-8 animate-fade-in text-left">
       <Breadcrumbs
@@ -1622,46 +1591,15 @@ export default function DetailedProductView({
                 </div>
              </div>
 
-             <div className="h-75 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <RadarChart cx="50%" cy="50%" outerRadius="80%" data={radarData}>
-                    <PolarGrid stroke="#e2e8f0" />
-                    <PolarAngleAxis 
-                      dataKey="subject" 
-                      tick={(props: any) => {
-                        const { payload, x, y, textAnchor, verticalAnchor, ...rest } = props;
-                        return (
-                          <text
-                            {...rest}
-                            x={x}
-                            y={y}
-                            textAnchor={textAnchor}
-                            className="font-bold text-[11px] fill-slate-400"
-                          >
-                            {payload.value}
-                          </text>
-                        );
-                      }}
-                    />
-                    <PolarRadiusAxis domain={[0, 10]} tick={false} axisLine={false} />
-                    <Tooltip content={<CustomRadarTooltip />} />
-                    <Radar
-                      // Tooltip renders {item.name}, so this is a visible brand
-                      // surface: reading product.brand here would print the
-                      // clipped "Green"/"Baby" on hover while the spec table
-                      // right below shows the resolved "Campior". Same record,
-                      // two values. Always read the resolved displayProduct.
-                      name={displayProduct.brand}
-                      dataKey="scoreA"
-                      stroke="#f97316"
-                      fill="#f97316"
-                      fillOpacity={0.2}
-                      strokeWidth={3}
-                    />
-                  </RadarChart>
-                </ResponsiveContainer>
-             </div>
-
+             <LazySafetyRadarChart
+                radarData={radarData}
+                seriesName={displayProduct.brand}
+                className="h-75 w-full"
+                ariaLabel={lang === "en" ? "Performance radar chart" : "测评效能雷达图"}
+                tooltipVariant="detail"
+                tickClassName="font-bold text-[11px] fill-slate-400"
+                bare
+             />
              {/* Product Basic Info Section */}
              <div id="product_basic_info_section" className="space-y-4 pt-6 border-t border-slate-50 scroll-mt-24">
                <h3 className="flex items-center gap-2 text-xs font-black text-slate-700 uppercase tracking-widest">
