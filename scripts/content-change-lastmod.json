@@ -1,7 +1,7 @@
 [
   {
     "id": "reviews-faq-score-table-2026-12-21",
-    "lastmod": "2027-01-02",
+    "lastmod": "2027-01-03",
     "routes": [
       "/reviews/single/besrey-kick-scooter-reviews-for-kids-ages-3-10",
       "/reviews/single/chicco-bravo-trio-travel-system-review",
@@ -32,7 +32,7 @@
       "src/lib/reviewFaq.ts",
       "src/components/EvaluationsSection.tsx"
     ],
-    "why": "7ea495d added a Review scores table, a visible FAQ and FAQPage JSON-LD to every single-product review; the CMS evaluation rows were not re-saved, so their updatedAt (2026-09-27 to 2026-12-18) predates the rendered change. Sitemap lastmod must not regress below 2026-12-21 On 2026-12-31 the review JSON-LD gained aggregateRating/reviewRating from the resolved product and the FAQ index moved after the schemas array (audit H5/M11); both touch these review pages (all 24 single reviews after the 3 that were outside the original group were included)."
+    "why": "7ea495d added a Review scores table, a visible FAQ and FAQPage JSON-LD to every single-product review; the CMS evaluation rows were not re-saved, so their updatedAt (2026-09-27 to 2026-12-18) predates the rendered change. Sitemap lastmod must not regress below 2026-12-21 On 2026-12-31 the review JSON-LD gained aggregateRating/reviewRating from the resolved product and the FAQ index moved after the schemas array (audit H5/M11); both touch these review pages (all 24 single reviews after the 3 that were outside the original group were included). On 2027-01-03 EvaluationsSection.tsx gained a route-shaped pending fallback so single-review routes no longer swap the hub for the detail view (desktop CLS 0.0378 -> 0.0034)."
   },
   {
     "id": "products-faq-age-weight-2026-12-21",

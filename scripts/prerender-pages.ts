@@ -819,7 +819,7 @@ function breadcrumbTrail(crumbs: Crumb[]): string {
     if (last || !crumb.href) {
       return `${separator}<span aria-current="page" style="color: #c2410c;">${label}</span>`;
     }
-    return `${separator}<a href="${escapeHtml(crumb.href)}" style="color: #c2410c; text-decoration: none;">${label}</a>`;
+    return `${separator}<a href="${escapeHtml(crumb.href)}" style="color: #c2410c; text-decoration: underline; text-underline-offset: 2px;">${label}</a>`;
   });
   return `<nav aria-label="Breadcrumb" style="margin: 0 0 18px; font-size: 0.86rem; color: #64748b;">${segments.join("")}</nav>`;
 }
